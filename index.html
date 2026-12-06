@@ -1445,7 +1445,7 @@ const VOYAGER_ASSETS = {
 };
 const VOYAGER_BACK_ASSET = "voyager-back.webp";
 /* ボイジャー原画（最高画質・フル解像度）：公開GCSバケットのベースURL。空の間は「最高画質で見る」リンクを表示しない。例: "https://storage.googleapis.com/<bucket>/" */
-const VOYAGER_FULLRES_BASE = "";
+const VOYAGER_FULLRES_BASE = "https://raw.githubusercontent.com/msakikg-max/numenos-card-reading/main/assets/voyager-fullres/";
 function voyagerAssetFor(card, deckKey) {
   if (deckKey !== "voyager" || !card) return null;
   if (card.minorKey) return VOYAGER_ASSETS[card.minorKey] || null;
