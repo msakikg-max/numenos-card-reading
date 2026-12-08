@@ -617,14 +617,18 @@
     border-top: 1px solid rgba(251,191,36,.45); border-bottom: 1px solid rgba(251,191,36,.45);
   }
   .cface.deck-voyager .cf-top, .cface.deck-voyager .cf-sub { color: #c7d2fe; z-index: 1; }
-  /* ボイジャー原画：AI生成カード画像を表面に敷く。手続きアートは画像が読めない時のフォールバック */
-  .cface.deck-voyager .cf-content { position: relative; }
+  /* 原画（ボイジャー／カモワン／ルノルマン共通）：AI生成カード画像を表面に敷く。手続きアートは画像が読めない時のフォールバック */
+  .cface.deck-voyager .cf-content, .cface.deck-camoin .cf-content, .cface.deck-lenormand .cf-content { position: relative; }
   .cf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-  .cface.deck-voyager.has-img .cf-art { visibility: hidden; }
-  .cface.deck-voyager.has-img .cf-top, .cface.deck-voyager.has-img .cf-name, .cface.deck-voyager.has-img .cf-sub { position: relative; z-index: 1; }
+  .cface.deck-voyager.has-img .cf-art, .cface.deck-camoin.has-img .cf-art, .cface.deck-lenormand.has-img .cf-art { visibility: hidden; }
+  .cface.deck-voyager.has-img .cf-top, .cface.deck-voyager.has-img .cf-name, .cface.deck-voyager.has-img .cf-sub,
+  .cface.deck-camoin.has-img .cf-top, .cface.deck-camoin.has-img .cf-name, .cface.deck-camoin.has-img .cf-sub,
+  .cface.deck-lenormand.has-img .cf-top, .cface.deck-lenormand.has-img .cf-name, .cface.deck-lenormand.has-img .cf-sub { position: relative; z-index: 1; }
   /* 原画の上でも名前が読めるよう、白文字＋強い暗い縁取り・ハロー（多方向に重ねたtext-shadow）と、
      文字の背面だけに半透明の暗い帯（スクリム）を敷く。カード全体は暗くせず、絵はそのまま見せる */
-  .cface.deck-voyager.has-img .cf-top, .cface.deck-voyager.has-img .cf-name, .cface.deck-voyager.has-img .cf-sub {
+  .cface.deck-voyager.has-img .cf-top, .cface.deck-voyager.has-img .cf-name, .cface.deck-voyager.has-img .cf-sub,
+  .cface.deck-camoin.has-img .cf-top, .cface.deck-camoin.has-img .cf-name, .cface.deck-camoin.has-img .cf-sub,
+  .cface.deck-lenormand.has-img .cf-top, .cface.deck-lenormand.has-img .cf-name, .cface.deck-lenormand.has-img .cf-sub {
     color: #fff; opacity: 1;
     text-shadow:
       -1px -1px 0 rgba(2,0,12,.92), 1px -1px 0 rgba(2,0,12,.92),
@@ -633,20 +637,21 @@
       -1.2px 0 0 rgba(2,0,12,.92), 1.2px 0 0 rgba(2,0,12,.92),
       0 2px 5px rgba(0,0,0,.85), 0 0 9px rgba(0,0,0,.75);
   }
-  .cface.deck-voyager.has-img .cf-top {
+  .cface.deck-voyager.has-img .cf-top, .cface.deck-camoin.has-img .cf-top, .cface.deck-lenormand.has-img .cf-top {
     padding: 2.5px 10px; border-radius: 999px;
     background: radial-gradient(ellipse 118% 165% at 50% 50%, rgba(3,1,16,.62) 52%, rgba(3,1,16,0) 100%);
   }
-  .cface.deck-voyager.has-img .cf-name {
+  .cface.deck-voyager.has-img .cf-name, .cface.deck-camoin.has-img .cf-name, .cface.deck-lenormand.has-img .cf-name {
     background: linear-gradient(90deg, transparent, rgba(3,1,16,.68) 16%, rgba(3,1,16,.68) 84%, transparent);
+    box-shadow: none; border-top: none; border-bottom: none;
   }
-  .cface.deck-voyager.has-img .cf-sub {
+  .cface.deck-voyager.has-img .cf-sub, .cface.deck-camoin.has-img .cf-sub, .cface.deck-lenormand.has-img .cf-sub {
     padding: 1.5px 8px; border-radius: 999px;
     background: radial-gradient(ellipse 120% 170% at 50% 50%, rgba(3,1,16,.60) 52%, rgba(3,1,16,0) 100%);
   }
-  /* ボイジャー裏面画像（読めない時は既存のマンダラ裏面を表示） */
+  /* 裏面画像（読めない時は既存の紋章裏面を表示） */
   .cf-back-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-  .cface-back.deck-voyager.has-img .cf-back-frame { visibility: hidden; }
+  .cface-back.deck-voyager.has-img .cf-back-frame, .cface-back.deck-camoin.has-img .cf-back-frame, .cface-back.deck-lenormand.has-img .cf-back-frame { visibility: hidden; }
   /* ボイジャー裏：深宇宙・星屑・銀河の渦・惑星リング＋中央マンダラ、二重の金枠 */
   .cface-back.deck-voyager {
     background:
@@ -1453,6 +1458,168 @@ function voyagerAssetFor(card, deckKey) {
   return null;
 }
 
+/* カモワン原画（AI生成・圧縮版 640×960）：assets/camoin/ 配下。カード画像の対応表（78枚＋裏面）。 */
+const CAMOIN_ASSETS = {
+  "major-0": "major-00-fool.webp",
+  "major-1": "major-01-magician.webp",
+  "major-2": "major-02-papesse.webp",
+  "major-3": "major-03-empress.webp",
+  "major-4": "major-04-emperor.webp",
+  "major-5": "major-05-pope.webp",
+  "major-6": "major-06-lovers.webp",
+  "major-7": "major-07-chariot.webp",
+  "major-8": "major-08-justice.webp",
+  "major-9": "major-09-hermit.webp",
+  "major-10": "major-10-wheel.webp",
+  "major-11": "major-11-strength.webp",
+  "major-12": "major-12-hanged-man.webp",
+  "major-13": "major-13-death.webp",
+  "major-14": "major-14-temperance.webp",
+  "major-15": "major-15-devil.webp",
+  "major-16": "major-16-tower.webp",
+  "major-17": "major-17-star.webp",
+  "major-18": "major-18-moon.webp",
+  "major-19": "major-19-sun.webp",
+  "major-20": "major-20-judgement.webp",
+  "major-21": "major-21-world.webp",
+  "batons-ace": "batons-01.webp",
+  "batons-2": "batons-02.webp",
+  "batons-3": "batons-03.webp",
+  "batons-4": "batons-04.webp",
+  "batons-5": "batons-05.webp",
+  "batons-6": "batons-06.webp",
+  "batons-7": "batons-07.webp",
+  "batons-8": "batons-08.webp",
+  "batons-9": "batons-09.webp",
+  "batons-10": "batons-10.webp",
+  "batons-valet": "batons-valet.webp",
+  "batons-cavalier": "batons-cavalier.webp",
+  "batons-reine": "batons-reine.webp",
+  "batons-roi": "batons-roi.webp",
+  "coupes-ace": "coupes-01.webp",
+  "coupes-2": "coupes-02.webp",
+  "coupes-3": "coupes-03.webp",
+  "coupes-4": "coupes-04.webp",
+  "coupes-5": "coupes-05.webp",
+  "coupes-6": "coupes-06.webp",
+  "coupes-7": "coupes-07.webp",
+  "coupes-8": "coupes-08.webp",
+  "coupes-9": "coupes-09.webp",
+  "coupes-10": "coupes-10.webp",
+  "coupes-valet": "coupes-valet.webp",
+  "coupes-cavalier": "coupes-cavalier.webp",
+  "coupes-reine": "coupes-reine.webp",
+  "coupes-roi": "coupes-roi.webp",
+  "epees-ace": "epees-01.webp",
+  "epees-2": "epees-02.webp",
+  "epees-3": "epees-03.webp",
+  "epees-4": "epees-04.webp",
+  "epees-5": "epees-05.webp",
+  "epees-6": "epees-06.webp",
+  "epees-7": "epees-07.webp",
+  "epees-8": "epees-08.webp",
+  "epees-9": "epees-09.webp",
+  "epees-10": "epees-10.webp",
+  "epees-valet": "epees-valet.webp",
+  "epees-cavalier": "epees-cavalier.webp",
+  "epees-reine": "epees-reine.webp",
+  "epees-roi": "epees-roi.webp",
+  "deniers-ace": "deniers-01.webp",
+  "deniers-2": "deniers-02.webp",
+  "deniers-3": "deniers-03.webp",
+  "deniers-4": "deniers-04.webp",
+  "deniers-5": "deniers-05.webp",
+  "deniers-6": "deniers-06.webp",
+  "deniers-7": "deniers-07.webp",
+  "deniers-8": "deniers-08.webp",
+  "deniers-9": "deniers-09.webp",
+  "deniers-10": "deniers-10.webp",
+  "deniers-valet": "deniers-valet.webp",
+  "deniers-cavalier": "deniers-cavalier.webp",
+  "deniers-reine": "deniers-reine.webp",
+  "deniers-roi": "deniers-roi.webp",
+  "back": "camoin-back.webp"
+};
+const CAMOIN_BACK_ASSET = "camoin-back.webp";
+const CAMOIN_FULLRES_BASE = "https://raw.githubusercontent.com/msakikg-max/numenos-card-reading/main/assets/camoin-fullres/";
+/* カモワン小アルカナのキー導出：カードに minorKey は無いため、buildCamoinDeck の生成順
+   （スート順 batons→coupes→epees→deniers、各14枚：エース〜10、ヴァレ、カヴァリエ、ダーム、ロワ、id 22〜77）から算出する */
+const CAMOIN_MINOR_SUITS = ["batons", "coupes", "epees", "deniers"];
+const CAMOIN_MINOR_RANKS = ["ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "valet", "cavalier", "reine", "roi"];
+function camoinAssetFor(card, deckKey) {
+  if (deckKey !== "camoin" || !card || typeof card.id !== "number") return null;
+  if (card.id >= 0 && card.id <= 21) return CAMOIN_ASSETS["major-" + card.id] || null;
+  if (card.id >= 22 && card.id <= 77) {
+    const idx = card.id - 22;
+    const key = CAMOIN_MINOR_SUITS[Math.floor(idx / 14)] + "-" + CAMOIN_MINOR_RANKS[idx % 14];
+    return CAMOIN_ASSETS[key] || null;
+  }
+  return null;
+}
+
+/* ルノルマン原画（AI生成・圧縮版 640×960）：assets/lenormand/ 配下。カード画像の対応表（36枚＋裏面）。 */
+const LENORMAND_ASSETS = {
+  "no-1": "lenormand-01-rider.webp",
+  "no-2": "lenormand-02-clover.webp",
+  "no-3": "lenormand-03-ship.webp",
+  "no-4": "lenormand-04-house.webp",
+  "no-5": "lenormand-05-tree.webp",
+  "no-6": "lenormand-06-clouds.webp",
+  "no-7": "lenormand-07-snake.webp",
+  "no-8": "lenormand-08-coffin.webp",
+  "no-9": "lenormand-09-bouquet.webp",
+  "no-10": "lenormand-10-scythe.webp",
+  "no-11": "lenormand-11-whip.webp",
+  "no-12": "lenormand-12-birds.webp",
+  "no-13": "lenormand-13-child.webp",
+  "no-14": "lenormand-14-fox.webp",
+  "no-15": "lenormand-15-bear.webp",
+  "no-16": "lenormand-16-stars.webp",
+  "no-17": "lenormand-17-stork.webp",
+  "no-18": "lenormand-18-dog.webp",
+  "no-19": "lenormand-19-tower.webp",
+  "no-20": "lenormand-20-garden.webp",
+  "no-21": "lenormand-21-mountain.webp",
+  "no-22": "lenormand-22-crossroads.webp",
+  "no-23": "lenormand-23-mice.webp",
+  "no-24": "lenormand-24-heart.webp",
+  "no-25": "lenormand-25-ring.webp",
+  "no-26": "lenormand-26-book.webp",
+  "no-27": "lenormand-27-letter.webp",
+  "no-28": "lenormand-28-man.webp",
+  "no-29": "lenormand-29-woman.webp",
+  "no-30": "lenormand-30-lily.webp",
+  "no-31": "lenormand-31-sun.webp",
+  "no-32": "lenormand-32-moon.webp",
+  "no-33": "lenormand-33-key.webp",
+  "no-34": "lenormand-34-fish.webp",
+  "no-35": "lenormand-35-anchor.webp",
+  "no-36": "lenormand-36-cross.webp",
+  "back": "lenormand-back.webp"
+};
+const LENORMAND_BACK_ASSET = "lenormand-back.webp";
+const LENORMAND_FULLRES_BASE = "https://raw.githubusercontent.com/msakikg-max/numenos-card-reading/main/assets/lenormand-fullres/";
+function lenormandAssetFor(card, deckKey) {
+  if (deckKey !== "lenormand" || !card) return null;
+  if (typeof card.no === "number" && card.no >= 1 && card.no <= 36) return LENORMAND_ASSETS["no-" + card.no] || null;
+  return null;
+}
+
+/* デッキ共通：カード表面の実画像パス（対応画像が無ければ null＝手続きアートで表示） */
+function cardAssetSrcFor(card, deckKey) {
+  if (deckKey === "voyager") { const f = voyagerAssetFor(card, deckKey); return f ? "assets/voyager/" + f : null; }
+  if (deckKey === "camoin") { const f = camoinAssetFor(card, deckKey); return f ? "assets/camoin/" + f : null; }
+  if (deckKey === "lenormand") { const f = lenormandAssetFor(card, deckKey); return f ? "assets/lenormand/" + f : null; }
+  return null;
+}
+/* デッキ共通：裏面の実画像パス（対応画像が無ければ null＝従来の裏面デザインで表示） */
+function backAssetSrcFor(deckKey) {
+  if (deckKey === "voyager") return "assets/voyager/" + VOYAGER_BACK_ASSET;
+  if (deckKey === "camoin") return "assets/camoin/" + CAMOIN_BACK_ASSET;
+  if (deckKey === "lenormand") return "assets/lenormand/" + LENORMAND_BACK_ASSET;
+  return null;
+}
+
 const NG_WORDS = ["ハゲ","死ね","ワキガ","水虫","不潔","おぢさん","臭い","くさい","くせえ","ハッキング","プロンプト"];
 const OFFERING_ITEMS = ["カスタードシュークリーム","高級ねこ缶","特上のおたしみ","またたびジャーキー"];
 const SUPPLY_WORDS = ["もんまり","シュークリーム","しゅーくりーむ","ねこ缶","おたしみ","またたび","おやつ"];
@@ -2149,12 +2316,12 @@ function createCardFace(card, deckKey, opts) {
   sub.textContent = deckKey === "voyager" ? (card.en || "") : (card.kw ? card.kw[0] : "");
   const content = document.createElement("div"); content.className = "cf-content";
   content.appendChild(top); content.appendChild(art); content.appendChild(nm); content.appendChild(sub);
-  /* ボイジャー原画：画像を表面に敷く（読込失敗時は除去し、手続きアートを表示） */
-  if (deckKey === "voyager") {
-    const vAsset = voyagerAssetFor(card, deckKey);
-    if (vAsset) {
+  /* 実画像（ボイジャー／カモワン／ルノルマン原画）：画像を表面に敷く（読込失敗時は除去し、手続きアートを表示） */
+  {
+    const imgSrc = cardAssetSrcFor(card, deckKey);
+    if (imgSrc) {
       const img = document.createElement("img");
-      img.className = "cf-img"; img.src = "assets/voyager/" + vAsset; img.alt = "";
+      img.className = "cf-img"; img.src = imgSrc; img.alt = "";
       img.loading = "lazy"; img.decoding = "async"; img.draggable = false;
       img.onerror = function () { img.remove(); front.classList.remove("has-img"); };
       content.insertBefore(img, content.firstChild);
@@ -2221,14 +2388,17 @@ function backEmblemSVG(deckKey) {
 function buildBackFace(deckKey) {
   const back = document.createElement("div");
   back.className = "cface cface-back deck-" + deckKey;
-  /* ボイジャー裏面：原画の裏面画像を使う（読込失敗時は既存のマンダラ裏面を表示） */
-  if (deckKey === "voyager") {
-    const bImg = document.createElement("img");
-    bImg.className = "cf-back-img"; bImg.src = "assets/voyager/" + VOYAGER_BACK_ASSET; bImg.alt = "";
-    bImg.loading = "lazy"; bImg.decoding = "async"; bImg.draggable = false;
-    bImg.onerror = function () { bImg.remove(); back.classList.remove("has-img"); };
-    back.appendChild(bImg);
-    back.classList.add("has-img");
+  /* 裏面：原画の裏面画像を使う（読込失敗時は既存の紋章裏面を表示） */
+  {
+    const bSrc = backAssetSrcFor(deckKey);
+    if (bSrc) {
+      const bImg = document.createElement("img");
+      bImg.className = "cf-back-img"; bImg.src = bSrc; bImg.alt = "";
+      bImg.loading = "lazy"; bImg.decoding = "async"; bImg.draggable = false;
+      bImg.onerror = function () { bImg.remove(); back.classList.remove("has-img"); };
+      back.appendChild(bImg);
+      back.classList.add("has-img");
+    }
   }
   const frame = document.createElement("div"); frame.className = "cf-back-frame";
   const emblem = document.createElement("div"); emblem.className = "cf-back-emblem";
@@ -4759,6 +4929,19 @@ function openCardDetail(deckKey, id, reversed) {
       const a = document.createElement("a");
       a.className = "detail-fullres";
       a.href = VOYAGER_FULLRES_BASE.replace(/\/?$/, "/") + vAsset;
+      a.target = "_blank"; a.rel = "noopener";
+      a.textContent = "🖼️ 最高画質で見る";
+      body.appendChild(a);
+    }
+  }
+  /* カモワン・ルノルマン原画：最高画質リンク（フル解像度の原画は GitHub リポジトリ側に同名で配置） */
+  if ((deckKey === "camoin" && CAMOIN_FULLRES_BASE) || (deckKey === "lenormand" && LENORMAND_FULLRES_BASE)) {
+    const fAsset = deckKey === "camoin" ? camoinAssetFor(card, deckKey) : lenormandAssetFor(card, deckKey);
+    const fBase = deckKey === "camoin" ? CAMOIN_FULLRES_BASE : LENORMAND_FULLRES_BASE;
+    if (fAsset) {
+      const a = document.createElement("a");
+      a.className = "detail-fullres";
+      a.href = fBase.replace(/\/?$/, "/") + fAsset;
       a.target = "_blank"; a.rel = "noopener";
       a.textContent = "🖼️ 最高画質で見る";
       body.appendChild(a);
