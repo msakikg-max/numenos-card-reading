@@ -287,6 +287,27 @@
   #sendBtn {
     width: 42px; height: 42px; min-height: 42px; border-radius: 50%; border: none; color: #fff; cursor: pointer; flex-shrink: 0; font-size: 15px;
   }
+  /* 会話コピーボタン（入力欄の左端・縦レールやセーフエリアには触れない） */
+  #copyChatBtn {
+    width: 48px; height: 42px; min-height: 42px; flex-shrink: 0; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); border-radius: 12px; color: #e2e8f0;
+    padding: 2px 0;
+  }
+  #copyChatBtn:active { background: rgba(255,255,255,.18); }
+  #copyChatBtn .cc-icon { font-size: 15px; line-height: 1.15; }
+  #copyChatBtn .cc-label { font-size: 8.5px; line-height: 1.2; color: #cbd5e1; font-weight: 700; letter-spacing: .04em; }
+  /* コピー結果のトースト（入力欄の少し上に重ねて表示） */
+  #copyToast {
+    position: absolute; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%) translateY(8px);
+    background: rgba(15,23,42,.96); color: #f8fafc; border: 1px solid rgba(255,255,255,.28); border-radius: 999px;
+    padding: 10px 18px; font-size: 13px; font-weight: 700; line-height: 1.5; text-align: center;
+    z-index: 120; opacity: 0; pointer-events: none; transition: opacity .25s ease, transform .25s ease;
+    max-width: calc(100vw - 32px); box-shadow: 0 10px 30px rgba(0,0,0,.55);
+  }
+  #copyToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  @media (prefers-reduced-motion: reduce) { #copyToast { transition: none; } }
 
   /* overlays */
   .overlay {
@@ -1052,10 +1073,13 @@
     </div>
 
     <footer class="inputbar">
+      <button id="copyChatBtn" type="button" aria-label="会話をコピー" title="会話をコピー"><span class="cc-icon" aria-hidden="true">📋</span><span class="cc-label">コピー</span></button>
       <input type="text" id="inputField" placeholder="宇宙との交信…" autocomplete="off" />
       <button id="sendBtn" style="background:#4f46e5" aria-label="送信">➤</button>
     </footer>
   </div>
+
+  <div id="copyToast" role="status" aria-live="polite"></div>
 
   <!-- ===== OVERLAY: KARMA ===== -->
   <div class="overlay" id="karmaOv">
@@ -6400,6 +6424,69 @@ function copyCheckJson() {
   else { ta.focus(); ta.select(); try { document.execCommand("copy") ? done() : fail(); } catch (e) { fail(); } }
 }
 
+/* =========================================================
+   会話コピー（チャットの会話履歴をプレーンテキストでコピー）
+   ========================================================= */
+let copyToastTimer = null;
+function showCopyToast(text) {
+  const t = $('copyToast'); if (!t) return;
+  t.textContent = text;
+  t.classList.add('show');
+  if (copyToastTimer) clearTimeout(copyToastTimer);
+  copyToastTimer = setTimeout(() => { t.classList.remove('show'); }, 2400);
+}
+function buildChatCopyText() {
+  const nu = S.persona === 'nu';
+  const aiName = nu ? 'ぬったん' : 'NUMENOS';
+  const now = new Date();
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  const stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
+  const parts = [];
+  (S.msgs || []).forEach((msg) => {
+    const text = (msg.text || '').trim();
+    if (msg.isSystem || msg.role === 'system') {
+      /* カード結果などのシステム表示は、本文があればそのまま含める */
+      if (text) parts.push(text);
+    } else if (msg.role === 'user') {
+      if (text) parts.push('あなた：' + text);
+      else if (msg.imagePreview) parts.push('あなた：（画像を送りました）');
+    } else if (msg.role === 'ai') {
+      if (text) parts.push(aiName + '：' + text);
+      else if (msg.imagePreview) parts.push(aiName + '：（画像）');
+    }
+  });
+  if (!parts.length) return '';
+  return aiName + 'との会話 ' + stamp + '\n\n' + parts.join('\n\n');
+}
+function fallbackCopyText(text, done, fail) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '0'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.focus(); ta.select();
+  try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  if (ok) done(); else fail();
+}
+function copyChatHistory() {
+  const nu = S.persona === 'nu';
+  const text = buildChatCopyText();
+  if (!text) {
+    showCopyToast(nu ? 'まだ会話がないだぬ！先におしゃべりするだぬ' : 'まだ会話がありません。お話ししてからコピーしてくださいね✨');
+    return;
+  }
+  const done = () => showCopyToast(nu ? 'コピーしただぬ！好きなところに貼るだぬ📋' : '会話をコピーしました✨ LINEなどに貼り付けられます');
+  const fail = () => showCopyToast(nu ? 'コピーできなかっただぬ…もう一度押してみるだぬ' : 'コピーできませんでした…もう一度押してみてください');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopyText(text, done, fail));
+  } else {
+    fallbackCopyText(text, done, fail);
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const rnd = Math.random();
   S.mood = rnd < 0.333 ? 'best' : (rnd < 0.666 ? 'normal' : 'worst');
@@ -6454,6 +6541,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabH = $('tarotTabHistory'); if (tabH) tabH.addEventListener('click', () => setTarotTab('history'));
   const tabD = $('tarotTabDex'); if (tabD) tabD.addEventListener('click', () => setTarotTab('dex'));
   $('sendBtn').addEventListener('click', () => send());
+  const copyChatBtnEl = $('copyChatBtn'); if (copyChatBtnEl) copyChatBtnEl.addEventListener('click', copyChatHistory);
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   $('airconToggle').addEventListener('click', () => { if (!S.isZekkoumon) { S.isAirConOn = !S.isAirConOn; S.airConTurns = 0; renderHeader(); } });
   $('bgmBtn').addEventListener('click', toggleBgm);
