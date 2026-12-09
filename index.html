@@ -2455,6 +2455,35 @@ function createCardBack(deckKey, size) {
    Web Speech API (speechSynthesis・日本語音声優先)。
    外部TTSサービスには一切接続しない。
    ========================================================= */
+/* 読み上げ専用置換辞書：フランス語のカード名・スート名などをカタカナ読みに変える。
+   日本語音声がラテン文字単語を綴り読み（COUPES→「シーオーユー…」）してしまう問題への対策。
+   変換するのは音声に渡す文字列だけで、画面表示・コピー用テキストは一切変えない。
+   対象はアプリ自身が出力する既知語彙のみ（辞書にない単語は推測で読まない）。
+   配列は「長い語から先に」適用されるよう、利用側でキー長の降順に並べ替える
+   （例：「LA ROUE DE FORTUNE」を「DE」等の短い語より先に処理する）。 */
+const SPEECH_READINGS = [
+  /* スート */
+  ["COUPES", "クープ"], ["BÂTONS", "バトン"], ["BATONS", "バトン"],
+  ["ÉPÉES", "エペ"], ["EPEES", "エペ"], ["DENIERS", "ドゥニエ"],
+  /* 大アルカナ */
+  ["LE MAT", "ル・マ"], ["LE BATELEUR", "ル・バトラー"], ["LA PAPESSE", "ラ・パペス"],
+  ["L'IMPÉRATRICE", "ランペラトリス"], ["L'IMPERATRICE", "ランペラトリス"],
+  ["L'EMPEREUR", "ランプルール"], ["LE PAPE", "ル・パプ"], ["L'AMOUREUX", "ラムルー"],
+  ["LE CHARIOT", "ル・シャリオ"], ["LA JUSTICE", "ラ・ジュスティス"], ["L'HERMITE", "レルミット"],
+  ["LA ROUE DE FORTUNE", "ラ・ルー・ドゥ・フォルテューヌ"], ["LA FORCE", "ラ・フォルス"],
+  ["LE PENDU", "ル・パンデュ"], ["LA MORT", "ラ・モール"],
+  ["TEMPÉRANCE", "タンペランス"], ["TEMPERANCE", "タンペランス"],
+  ["LE DIABLE", "ル・ディアブル"], ["LA MAISON DIEU", "ラ・メゾン・デュー"],
+  ["L'ÉTOILE", "レトワール"], ["L'ETOILE", "レトワール"],
+  ["LA LUNE", "ラ・リュヌ"], ["LE SOLEIL", "ル・ソレイユ"],
+  ["LE JUGEMENT", "ル・ジュッジマン"], ["LE MONDE", "ル・モンド"],
+  /* 人物札・ランク */
+  ["AS", "アス"], ["VALET", "ヴァレ"], ["CAVALIER", "カヴァリエ"], ["DAME", "ダーム"], ["ROI", "ロワ"],
+  /* デッキ名など */
+  ["CAMOIN", "カモワン"], ["LENORMAND", "ルノルマン"], ["VOYAGER", "ボイジャー"], ["MARSEILLE", "マルセイユ"],
+  /* 助詞相当：「AS DE COUPES」→「アス ドゥ クープ」と自然に読むため（必ず最後＝最短に適用） */
+  ["DE", "ドゥ"]
+];
 class AudioEngine {
   constructor() {
     this.ctx = null; this.mainGain = null; this.bgmTimer = null;
@@ -2535,14 +2564,32 @@ class AudioEngine {
       return ja[0] || null;
     } catch (e) { return null; }
   }
+  /* 読み上げ専用変換：辞書にあるフランス語などの既知語彙だけをカタカナ読みに置換する。
+     - 大文字小文字の表記ゆれに対応（"Coupes" も "COUPES" も対象）
+     - 単語境界を意識し、ラテン文字の途中では置換しない（例：DENIERS の中の DE は対象外）
+     - 長い語（フレーズ）から先に置換する
+     表示テキストには使わず、speak() の中でのみ呼ぶ。 */
+  toSpeechText(text) {
+    /* アポストロフィの表記ゆれ（’ ‘）を ' にそろえてから辞書を引く */
+    let out = String(text).replace(/[’‘]/g, "'");
+    const entries = SPEECH_READINGS.slice().sort((a, b) => b[0].length - a[0].length);
+    entries.forEach(([src, reading]) => {
+      const esc = src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const re = new RegExp('(^|[^A-Za-z\\u00C0-\\u00FF])(' + esc + ')(?![A-Za-z\\u00C0-\\u00FF])', 'gi');
+      out = out.replace(re, (m, pre) => pre + reading);
+    });
+    return out;
+  }
   speak(text, persona) {
     if (!text || !text.trim()) return;
     if (!('speechSynthesis' in window)) return;
     const cleanText = text.replace(/[「」『』【】🐾👑✨🔮⛩️🎉💥🌌🪐]/g, '').replace(/\s+/g, ' ').trim();
     if (!cleanText) return;
+    /* 音声に渡す文字列だけ、仏語カード名などをカタカナ読みへ置換する（表示は原文のまま） */
+    const speechText = this.toSpeechText(cleanText);
     /* 長文を1つの utterance で読ませると途中で打ち切られる環境があるため、
        文単位の短いチャンクに分けてキューへ順番に入れる（全文を最後まで読む） */
-    this.splitSpeechText(cleanText).forEach(chunk => this.voiceQueue.push({ text: chunk, persona: persona }));
+    this.splitSpeechText(speechText).forEach(chunk => this.voiceQueue.push({ text: chunk, persona: persona }));
     if (!this.isSpeaking) this.playNextVoice();
   }
   /* 読み上げ用に本文を分割する：句点「。」を基本の区切りにし、
