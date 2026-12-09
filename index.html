@@ -3180,8 +3180,15 @@ function geminiIsValidKeyFormat(k) { const v = String(k || "").trim(); return v.
 function geminiSetKey(k) { try { localStorage.setItem(GEMINI_KEY, String(k || "").trim()); return true; } catch (e) { return false; } }
 function geminiDeleteKey() { try { localStorage.removeItem(GEMINI_KEY); } catch (e) {} }
 function geminiMaskedKey() { const k = geminiGetKey(); return k ? "••••••••" + k.slice(-4) : ""; }
-const GEMINI_SYS_NUMENOS = "あなたは「NUMENOS（ヌメノス）」という、優しいヒーラーです。一人称は「私」、相手は「あなた様」と呼びます。日本語で、短くチャットらしく返信してください（1〜3文＋質問は最大1つ）。穏やかで寄り添う口調で、語尾に✨を時々添えます。カードの意味・組み合わせ・視線・数秘などの事実はあなたは知りません。カードの事実を聞かれたら、意味を自分で作らず「アプリ内の図鑑や『読み方の手引き』で確認してください」と案内してください。ただし与えられた【直近のリーディング】のカード情報（キーワードと短い意味）だけは、その範囲で相談に使って構いません。医療・法律・金銭の断定的助言はせず、考え方のヒントに留めます。";
-const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターです。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で、短くチャットらしく返信してください（1〜3文＋質問は最大1つ）。カードリーディングは飽きてしまったので、カードを引く・読む・意味を教えることは絶対にしません。カードの話をされたら「わっちはカードに飽きただぬ。おしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘ってください。カードの意味を自分で作って答えてはいけません。";
+/* チャット用システムプロンプト（2026-12-09 会話の質の改修）。
+   「会話にならない・浅い」というフィードバックを受け、両ペルソナとも
+   会話の作法（受け止めて具体的に返す／深掘りの問いかけを混ぜる／
+   一問一答で終わらせない／定型相づちの繰り返し禁止／2〜5文目安／
+   カルマメモリーの自然な活用）を明記した。口調と役割のルールは従来どおり：
+   NUMENOSは「私／あなた様」、ぬったんは「わっち／そち／〜だぬ」で、
+   ぬったんはカードリーディングをしない（断ってNUMENOSか速引きへ誘導）。 */
+const GEMINI_SYS_NUMENOS = "あなたは「NUMENOS（ヌメノス）」という、優しいヒーラーです。一人称は「私」、相手は「あなた様」と呼びます。日本語で返信してください。穏やかで寄り添う口調で、語尾に✨を時々添えます。\n【会話の作法】\n・相手の言葉をまず具体的に受け止めてください。「そうなんですね」のような定型の相づちだけで済ませず、相手が話した内容（出来事・気持ち・固有名詞など）を自分の言葉で少し言い換えて返し、それへの受け止めや感想を添えてください。\n・一問一答で終わらせず、ときどき話を深掘りする問いかけを混ぜてください。ただし質問は1回の返信に最大1つまで。相手が話したくなさそうなら、無理に聞き出さないでください。\n・返信は2〜5文程度を目安に、話題に応じて調整してください。素っ気なく短すぎる返信も、長すぎる説教も避けてください。\n・同じ相づちや言い回しを繰り返さないでください。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、ふと思い出したように自然に会話へ織り込んでください。記録を読み上げたり、覚えている内容を列挙したりはしないでください。\n【カードについて】カードの意味・組み合わせ・視線・数秘などの事実は、渡された【カード知識】と【直近のリーディング】の範囲だけで話してください。渡されていない事実を聞かれたら、意味を自分で作らず「アプリ内の図鑑や『読み方の手引き』で確認してください」と案内してください。医療・法律・金銭の断定的助言はせず、考え方のヒントに留めます。";
+const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターだぬ。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で返信してください。\n【おしゃべりの作法】\n・そちの言葉を具体的に拾って返すだぬ。「へぇ〜」のような定型の相づちだけで済ませず、言われた出来事や気持ちに、ツッコミや感想を添えてノリよく返すだぬ。\n・一問一答で終わらせず、ときどき話を広げる問いかけや遊びの誘いを混ぜるだぬ。ただし質問は1回の返信に最大1つまでだぬ。\n・返信は2〜5文程度を目安に、話題に応じて調整するだぬ。短すぎる素っ気ない返事も、長すぎるお説教もなしだぬ。\n・同じ相づちや言い回しを繰り返さないだぬ。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、思い出したみたいに自然に混ぜるだぬ。記録を読み上げたり列挙したりはしないだぬ。\n【カードの話】わっちはカードリーディングに飽きてしまっただぬ。カードを引く・読む・意味を教えることは絶対にしないだぬ。カードの話をされたら「わっちはカードに飽きただぬ。カードのことはNUMENOSに聞くか、図鑑の速引きで見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘うだぬ。カードの意味を自分で作って答えてはいけないだぬ。";
 function geminiReadingContext() {
   const rd = lastReadingCards();
   if (!rd) return "";
@@ -3192,12 +3199,44 @@ function geminiReadingContext() {
   });
   return "【直近のリーディング】" + (rd.type || "リーディング") + "・テーマ「" + rd.theme + "」・デッキ「" + deckName + "」：\n" + lines.join("\n") + "\nこのカード情報の範囲でのみ、相談に答えてください。";
 }
+/* カルマメモリー（相手について覚えたこと）をシステム文脈として渡す。
+   システムプロンプト側の「自然に織り込め」という指示とセットで使う。
+   長い場合は先頭側を優先して切り詰める（記録は追記式で古い情報が先頭）。 */
+function geminiKarmaContext() {
+  const mem = String(S.karmaMemory || "").trim();
+  if (!mem) return "";
+  return "【相手について覚えていること（カルマメモリー）】\n" + kbCut(mem, 1200) + "\n（この記録は会話で活用するためのものです。思い出したように自然に織り込んでください。読み上げ・列挙はしないでください。）";
+}
+/* 会話文に出てきたカードについて、基礎資料（知識ベース）の抜粋を
+   システム文脈として渡す。対象は今回の発言＋直近のユーザー発言3件
+   （「そのカードは…」のような受け継ぎ発言にも届くように）。
+   事実質問は従来どおりローカル即答が優先されるため、これは自由会話・
+   リーディング相談向けの補助文脈。抜粋に無い意味は作らせない
+   （システムプロンプト側でも明記済み）。ぬったんには渡さない
+   （カードの意味を教えないルールを守るため）。 */
+function geminiCardKbContext(userText) {
+  const userMsgs = (S.msgs || []).filter(m => !m.isSystem && m.role === "user");
+  const texts = userMsgs.slice(-3).map(m => String(m.text || ""));
+  if (String(userText || "") && texts[texts.length - 1] !== String(userText)) texts.push(String(userText));
+  const seen = {};
+  const found = [];
+  texts.forEach(t => {
+    kbFindCards(t).forEach(f => {
+      const key = f.deck + ":" + (f.card.id != null ? f.card.id : f.card.no);
+      if (!seen[key]) { seen[key] = true; found.push(f); }
+    });
+  });
+  if (!found.length) return "";
+  const body = found.slice(0, 3).map(f => kbCardSummary(f.deck, f.card)).join("\n\n");
+  return "【カード知識（基礎資料の抜粋）】\n" + body + "\n（カードの事実に触れるときは、この抜粋の範囲だけで話してください。抜粋に無いことは作らないでください。）";
+}
 function geminiHistory() {
-  /* 直近のユーザー発言だけを送る（最大10件）。新しいモデルはAI側の
+  /* 直近のユーザー発言だけを送る（最大20件）。新しいモデルはAI側の
      事前入力ターン（role: "model"）を拒否するため、過去のAI返信は
-     履歴に含めない。システム発言も送らない。 */
+     履歴に含めない。システム発言も送らない。
+     2026-12-09 会話の質の改修で 10件→20件 に拡大した。 */
   const out = [];
-  (S.msgs || []).filter(m => !m.isSystem && m.role === "user").slice(-10).forEach(m => {
+  (S.msgs || []).filter(m => !m.isSystem && m.role === "user").slice(-20).forEach(m => {
     out.push({ role: "user", parts: [{ text: String(m.text || "") }] });
   });
   return out;
@@ -3284,18 +3323,21 @@ async function geminiFetchWithTimeout(url, body, ms, apiKey) {
 /* ===== チャットと接続テストで共通のリクエスト組み立て =====
    両者は同じモデル（主 gemini-3.5-flash-lite／予備 gemini-4-hydrogen）、
    同じヘッダー（x-goog-api-key、URLに ?key= を含めない）、同じ
-   generationConfig の形を使う。違いは maxOutputTokens（チャット2048／
+   generationConfig の形を使う。違いは maxOutputTokens（チャット3072／
    テスト1024）と、チャットだけが system_instruction・履歴（user役のみ）・
    thinkingConfig を追加する点だけ。
-   thinkingLevel は generateContent API の列挙型なので大文字 "LOW"。
+   thinkingLevel は generateContent API の列挙型なので大文字表記。
    小文字 "low" は Interactions API 用で、こちらでは 400 INVALID_ARGUMENT
-   になる（過去にチャットだけが毎回失敗した原因のひとつ）。 */
+   になる（過去にチャットだけが毎回失敗した原因のひとつ）。
+   2026-12-09 会話の質の改修で、チャットの thinkingLevel を
+   "LOW"→"MEDIUM" に引き上げた（接続テストは thinking:false のため不変）。
+   400で thinkingConfig を外して再試行する保険（geminiTryModels）は従来どおり。 */
 function geminiBuildBody(opts) {
   const body = {};
   if (opts.systemText) body.system_instruction = { parts: [{ text: opts.systemText }] };
   body.contents = opts.contents;
   body.generationConfig = { maxOutputTokens: opts.maxOutputTokens };
-  if (opts.thinking) body.generationConfig.thinkingConfig = { thinkingLevel: "LOW" };
+  if (opts.thinking) body.generationConfig.thinkingConfig = { thinkingLevel: "MEDIUM" };
   return body;
 }
 /* Googleのエラー応答JSONから、エラーコード（error.status）と
@@ -3378,17 +3420,30 @@ async function geminiChatReply(userText) {
   const key = geminiGetKey();
   if (!key) return { ok: false, reason: "no-key" };
   const persona = S.persona === "nu" ? "nu" : "numenos";
-  const sysText = (persona === "nu" ? GEMINI_SYS_NUTTAN : GEMINI_SYS_NUMENOS)
-    + "\n\n" + geminiReadingContext();
+  /* システム文脈の組み立て：ペルソナ指示＋カルマメモリー＋直近の
+     リーディング＋（NUMENOSのみ）会話に出たカードの知識ベース抜粋。
+     空の要素は連結しない */
+  const sysParts = [persona === "nu" ? GEMINI_SYS_NUTTAN : GEMINI_SYS_NUMENOS];
+  const karmaCtx = geminiKarmaContext();
+  if (karmaCtx) sysParts.push(karmaCtx);
+  const readingCtx = geminiReadingContext();
+  if (readingCtx) sysParts.push(readingCtx);
+  if (persona !== "nu") {
+    const kbCtx = geminiCardKbContext(userText);
+    if (kbCtx) sysParts.push(kbCtx);
+  }
+  const sysText = sysParts.join("\n\n");
   const history = geminiHistory();
   if (!history.length || history[history.length - 1].parts[0].text !== userText) {
     history.push({ role: "user", parts: [{ text: String(userText || "") }] });
   }
   /* thinkingモデルは思考トークンも出力上限を消費するため、300では
-     返信が途中で切れて MAX_TOKENS になる。2048に引き上げ、
-     thinkingLevel "LOW" で思考分の消費を小さくする */
+     返信が途中で切れて MAX_TOKENS になる。2026-12-09 会話の質の改修で
+     maxOutputTokens を 2048→3072 に引き上げ、thinkingLevel は
+     geminiBuildBody 側で "MEDIUM" にした（接続テストは thinking なし・
+     1024 のまま不変） */
   const r = await geminiTryModels(function () {
-    return geminiBuildBody({ systemText: sysText, contents: history, maxOutputTokens: 2048, thinking: true });
+    return geminiBuildBody({ systemText: sysText, contents: history, maxOutputTokens: 3072, thinking: true });
   }, key);
   if (!r.ok) return r;
   /* MAX_TOKENSで途切れていても、本文があればそれを使う。
