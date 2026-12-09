@@ -2460,6 +2460,7 @@ class AudioEngine {
     this.ctx = null; this.mainGain = null; this.bgmTimer = null;
     this.currentMode = 'numenos'; this.isPlaying = false;
     this.voiceQueue = []; this.isSpeaking = false;
+    this.currentUtterance = null; this.resumeTimer = null;
   }
   init() {
     try {
@@ -2537,33 +2538,84 @@ class AudioEngine {
   speak(text, persona) {
     if (!text || !text.trim()) return;
     if (!('speechSynthesis' in window)) return;
-    const cleanText = text.replace(/[「」『』【】🐾👑✨🔮⛩️🎉💥🌌🪐]/g, '').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const cleanText = text.replace(/[「」『』【】🐾👑✨🔮⛩️🎉💥🌌🪐]/g, '').replace(/\s+/g, ' ').trim();
     if (!cleanText) return;
-    this.voiceQueue.push({ text: cleanText, persona: persona });
+    /* 長文を1つの utterance で読ませると途中で打ち切られる環境があるため、
+       文単位の短いチャンクに分けてキューへ順番に入れる（全文を最後まで読む） */
+    this.splitSpeechText(cleanText).forEach(chunk => this.voiceQueue.push({ text: chunk, persona: persona }));
     if (!this.isSpeaking) this.playNextVoice();
   }
+  /* 読み上げ用に本文を分割する：句点「。」を基本の区切りにし、
+     長すぎる文は読点などで補助的に割る。1チャンクは最大100文字。 */
+  splitSpeechText(text) {
+    const MAX = 100;
+    const pieces = [];
+    const sentences = text.match(/[^。！？!?]+[。！？!?]*/g) || [text];
+    sentences.forEach(rs => {
+      let s = (rs || '').trim();
+      while (s.length > MAX) {
+        const head = s.slice(0, MAX);
+        let cut = -1;
+        ['、', '，', ',', '・', ' '].forEach(d => { const i = head.lastIndexOf(d); if (i > cut) cut = i; });
+        if (cut < Math.floor(MAX * 0.4)) cut = MAX - 1;
+        const part = s.slice(0, cut + 1).trim();
+        if (part) pieces.push(part);
+        s = s.slice(cut + 1).trim();
+      }
+      if (s) pieces.push(s);
+    });
+    /* 短い文はまとめて1チャンクにし、細切れになりすぎないようにする */
+    const chunks = [];
+    let buf = '';
+    pieces.forEach(p => {
+      if (!buf) { buf = p; return; }
+      if ((buf + p).length <= MAX) buf += p;
+      else { chunks.push(buf); buf = p; }
+    });
+    if (buf) chunks.push(buf);
+    return chunks.filter(c => c.length > 0);
+  }
+  /* Chrome系で長めの発話が内部的に止まる既知の癖への保険：再生中は定期的に resume() する */
+  startResumeWatchdog() {
+    if (this.resumeTimer) return;
+    this.resumeTimer = setInterval(() => {
+      try {
+        const ss = window.speechSynthesis;
+        if (ss && this.isSpeaking && ss.speaking && !ss.paused) ss.resume();
+      } catch (e) {}
+    }, 10000);
+  }
+  stopResumeWatchdog() {
+    if (this.resumeTimer) { clearInterval(this.resumeTimer); this.resumeTimer = null; }
+  }
   playNextVoice() {
-    if (this.voiceQueue.length === 0) { this.isSpeaking = false; return; }
-    if (!('speechSynthesis' in window)) { this.voiceQueue = []; this.isSpeaking = false; return; }
+    if (this.voiceQueue.length === 0) { this.isSpeaking = false; this.currentUtterance = null; this.stopResumeWatchdog(); return; }
+    if (!('speechSynthesis' in window)) { this.voiceQueue = []; this.isSpeaking = false; this.stopResumeWatchdog(); return; }
     this.isSpeaking = true;
     const item = this.voiceQueue.shift();
     try {
       const u = new SpeechSynthesisUtterance(item.text);
+      /* utterance がGCされて途中で止まる問題への対策：再生終了まで参照を保持する */
+      this.currentUtterance = u;
       u.lang = 'ja-JP';
       const jaVoice = this.pickJaVoice();
       if (jaVoice) u.voice = jaVoice;
       if (item.persona === 'nu') { u.pitch = 1.5; u.rate = 1.12; }
       else { u.pitch = 1.0; u.rate = 0.92; }
-      const next = () => { this.isSpeaking = false; this.playNextVoice(); };
+      const next = () => { if (this.currentUtterance === u) this.currentUtterance = null; this.isSpeaking = false; this.playNextVoice(); };
       u.onend = next;
       u.onerror = next;
       window.speechSynthesis.speak(u);
+      this.startResumeWatchdog();
     } catch (e) {
+      this.currentUtterance = null;
       this.isSpeaking = false; this.playNextVoice();
     }
   }
   clearVoice() {
     this.voiceQueue = [];
+    this.currentUtterance = null;
+    this.stopResumeWatchdog();
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     this.isSpeaking = false;
   }
@@ -2575,6 +2627,7 @@ class AudioEngine {
       window.speechSynthesis.cancel();
       this.voiceQueue = []; this.isSpeaking = false;
       const u = new SpeechSynthesisUtterance("音声テストです。聞こえていますか？");
+      this.currentUtterance = u;
       u.lang = 'ja-JP';
       const jaVoice = this.pickJaVoice();
       if (jaVoice) u.voice = jaVoice;
@@ -2612,7 +2665,7 @@ const S = {
   startedAt: Date.now(),
   recentReplies: [], lastUserText: "", sameInputCount: 0, lastTopic: "", lastSupplyItem: "", lastGameEvent: "", replyTurn: 0,
   topicHistory: [], recentUserTexts: [],
-  tarotHistory: [], tarotSeen: {}, tarotSeenByDeck: { voyager: {}, lenormand: {}, camoin: {} }, currentDeck: "voyager", pendingTarotAction: null, quickKind: "today",
+  tarotHistory: [], tarotSeen: {}, tarotSeenByDeck: { voyager: {}, lenormand: {}, camoin: {} }, currentDeck: "voyager", pendingTarotAction: null, pendingPreset: null, quickKind: "today", quickCards: null, quickDeck: null, quickTheme: null,
   currentTheme: "総合", favorites: { voyager: {}, lenormand: {}, camoin: {} }, dexSearch: "", dexFavOnly: false, histView: "list", calCursor: null, calSelected: "", detailDeck: "voyager", detailId: null, detailReversed: false,
   /* ③ゲームバランス：序盤ガード／一発絶交門防止 */
   turnCount: 0, damageEvents: 0, shieldGraceUsed: false, shieldLowWarned: false,
@@ -4637,6 +4690,7 @@ host.appendChild(b);
 function setDeck(k) {
 if (!DECKS[k] || S.currentDeck === k) { if (DECKS[k]) renderDeckSelectors(); return;}
 S.currentDeck = k;
+S.quickCards = null; /* デッキが変わったら速引き結果の引き継ぎは無効（別デッキのカードを連携しない） */
 saveTarotData();
 renderTarotChrome();
 renderTarotBook();
@@ -5259,6 +5313,10 @@ function quickDraw(kind) {
     S.quickOrients = [drawOrientation(), drawOrientation(), drawOrientation()];
     recordTarotDraw("3枚スプレッド", cards);
   }
+  /* 連携用に「いま引いたカード一式」を保持する（フルモードで同じカードの長文を読むため） */
+  S.quickCards = cards.slice();
+  S.quickDeck = S.currentDeck;
+  S.quickTheme = S.currentTheme || "総合";
   renderQuickResult(type, cards);
 }
 function renderQuickResult(type, cards) {
@@ -5345,15 +5403,26 @@ function renderQuickResult(type, cards) {
   note.textContent = 'この結果は「' + def.label + '」の図鑑・履歴に記録されました。詳しいリーディングは、下のボタンからNUMENOSモード（フル）のチャットで読めます。';
   host.appendChild(note);
 }
+/* 速引きで引いた時のテーマのまま長文リーディングを生成する（生成中だけテーマを差し替えて戻す） */
+function withPresetTheme(preset, fn) {
+  if (!preset || !preset.theme || preset.theme === S.currentTheme) return fn();
+  const prev = S.currentTheme; S.currentTheme = preset.theme;
+  try { return fn(); } finally { S.currentTheme = prev; }
+}
 function quickToFullMode() {
   const kind = S.quickKind || 'today';
+  /* 速引きで引いたカード一式（カード・向き・補い・テーマ）をそのまま引き継ぐ。
+     デッキが途中で切り替わっていたら引き継がず、従来どおり新規に引く。 */
+  const preset = (S.quickCards && S.quickCards.length && S.quickDeck === S.currentDeck)
+    ? { cards: S.quickCards, orients: S.quickOrients || [], extra: S.quickExtra || null, extraOrient: !!S.quickExtraOrient, theme: S.quickTheme || null }
+    : null;
   closeOverlay('quickOv');
-  if (S.screen === 'top') { S.pendingTarotAction = kind; startGame('numenos'); return; }
-  if (kind === 'today') drawTodayCard();
-  else if (kind === 'box9') drawBox9();
-  else if (kind === 'regard') drawRegard();
-  else if (kind === 'spread') drawSpread();
-  else drawTarot();
+  if (S.screen === 'top') { S.pendingTarotAction = kind; S.pendingPreset = preset; startGame('numenos'); return; }
+  if (kind === 'today') drawTodayCard(preset);
+  else if (kind === 'box9') drawBox9(preset);
+  else if (kind === 'regard') drawRegard(preset);
+  else if (kind === 'spread') drawSpread(preset);
+  else drawTarot(preset);
 }
 function setTarotTab(which) {
   const hBtn = document.getElementById("tarotTabHistory"), dBtn = document.getElementById("tarotTabDex");
@@ -5385,11 +5454,13 @@ function startGame(initPersona) {
       detectMohs(g.combined);
       saveKarmaMemory(S.karmaMemory);
       renderHeader();
-      if (S.pendingTarotAction === 'today') { S.pendingTarotAction = null; setTimeout(() => drawTodayCard(), 350); }
-      else if (S.pendingTarotAction === 'spread' || S.pendingTarotAction === 'spread3') { S.pendingTarotAction = null; setTimeout(() => drawSpread(), 350); }
-      else if (S.pendingTarotAction === 'box9') { S.pendingTarotAction = null; setTimeout(() => drawBox9(), 350); }
-      else if (S.pendingTarotAction === 'regard') { S.pendingTarotAction = null; setTimeout(() => drawRegard(), 350); }
-      else if (S.pendingTarotAction === 'one') { S.pendingTarotAction = null; setTimeout(() => drawTarot(), 350); }
+      /* 速引きからの引き継ぎカードがあれば、そのカードのまま長文リーディングを行う */
+      const pendingPreset = S.pendingPreset; S.pendingPreset = null;
+      if (S.pendingTarotAction === 'today') { S.pendingTarotAction = null; setTimeout(() => drawTodayCard(pendingPreset), 350); }
+      else if (S.pendingTarotAction === 'spread' || S.pendingTarotAction === 'spread3') { S.pendingTarotAction = null; setTimeout(() => drawSpread(pendingPreset), 350); }
+      else if (S.pendingTarotAction === 'box9') { S.pendingTarotAction = null; setTimeout(() => drawBox9(pendingPreset), 350); }
+      else if (S.pendingTarotAction === 'regard') { S.pendingTarotAction = null; setTimeout(() => drawRegard(pendingPreset), 350); }
+      else if (S.pendingTarotAction === 'one') { S.pendingTarotAction = null; setTimeout(() => drawTarot(pendingPreset), 350); }
     });
   }, 900);
 }
@@ -5791,31 +5862,32 @@ function tarotGuard() {
   if (S.kupeOccupiedBtn === 'tarot') { return checkToolbarAccess('tarot'); }
   return true;
 }
-async function drawTarot() {
+async function drawTarot(preset) {
   if (!tarotGuard()) return;
   const def = currentDeckDef();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "📜 ヌメノスが" + def.label + "タロットを展開し、高次元宇宙メッセージをチャネリング中...");
   await new Promise(r => setTimeout(r, 1200));
-  const card = pick(currentDeckCards());
-  const orient = drawOrientation();
-  const reading = deckOneReading(card, orient);
+  /* preset（速引きからの引き継ぎ）がある時は引き直さず、そのカードで読む。履歴は速引き時に記録済みなので二重記録しない */
+  const card = (preset && preset.cards && preset.cards[0]) || pick(currentDeckCards());
+  const orient = preset ? !!((preset.orients || [])[0]) : drawOrientation();
+  const reading = withPresetTheme(preset, () => deckOneReading(card, orient));
   S.busy = false;
-  recordTarotDraw("1枚引き", [card]);
+  if (!preset) recordTarotDraw("1枚引き", [card]);
   pushMsg('system', "🔮 【" + def.label + "で引いたカード】『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
   pushMsg('ai', "「" + reading + readingFollowUpSuffix(card) + "」");
   extractKarmaMemoryLocal();
   renderHeader();
 }
-async function drawTodayCard() {
+async function drawTodayCard(preset) {
   if (!tarotGuard()) return;
   const def = currentDeckDef();
-  const card = getTodayCard();
-  const orient = drawOrientation(S.currentDeck + "-today-" + getTodayKey());
+  const card = (preset && preset.cards && preset.cards[0]) || getTodayCard();
+  const orient = preset ? !!((preset.orients || [])[0]) : drawOrientation(S.currentDeck + "-today-" + getTodayKey());
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "🔮 今日の1枚（" + def.label + "／" + getTodayKey() + "・デッキ＋日付で固定）を展開中... 何回引いても今日は同じカードです。");
   await new Promise(r => setTimeout(r, 900));
-  const reading = deckOneReading(card, orient);
+  const reading = withPresetTheme(preset, () => deckOneReading(card, orient));
   S.busy = false;
   if (!hasDrawnToday()) recordTarotDraw("今日の1枚", [card]); else { if (!S.tarotSeenByDeck[S.currentDeck]) S.tarotSeenByDeck[S.currentDeck] = {}; S.tarotSeenByDeck[S.currentDeck][card.id] = true; syncSeenAlias(); saveTarotData(); renderTarotChrome(); }
   pushMsg('system', "🔮 【" + def.label + "で引いたカード】今日の1枚『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
@@ -5823,19 +5895,24 @@ async function drawTodayCard() {
   extractKarmaMemoryLocal();
   renderHeader();
 }
-async function drawSpread() {
+async function drawSpread(preset) {
   if (!tarotGuard()) return;
   const def = currentDeckDef();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', S.currentDeck === "lenormand" ? "🃏 ルノルマン 3枚スプレッド（左・中央・右／組み合わせ読み）を展開中..." : "🃏 3枚スプレッド（過去・現在・未来）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
-  const shuffled = currentDeckCards().slice();
-  for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
-  const cards = shuffled.slice(0, 3);
-  const orients = [drawOrientation(), drawOrientation(), drawOrientation()];
-  const reading = deckSpreadReading(cards, orients);
+  /* preset（速引きからの引き継ぎ）がある時は引き直さず、その3枚で読む。履歴は速引き時に記録済みなので二重記録しない */
+  let cards, orients;
+  if (preset && preset.cards && preset.cards.length === 3) { cards = preset.cards; orients = preset.orients || [false, false, false]; }
+  else {
+    const shuffled = currentDeckCards().slice();
+    for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    cards = shuffled.slice(0, 3);
+    orients = [drawOrientation(), drawOrientation(), drawOrientation()];
+  }
+  const reading = withPresetTheme(preset, () => deckSpreadReading(cards, orients));
   S.busy = false;
-  recordTarotDraw("3枚スプレッド", cards);
+  if (!preset) recordTarotDraw("3枚スプレッド", cards);
   if (S.currentDeck === "lenormand") {
     pushMsg('system', "🃏 【ルノルマン 3枚】左：『" + cards[0].name + "』／ 中央：『" + cards[1].name + "』／ 右：『" + cards[2].name + "』", { cards: [
       { card: cards[0], deck: S.currentDeck, pos: "左（状況）" },
@@ -5853,38 +5930,49 @@ async function drawSpread() {
   extractKarmaMemoryLocal();
   renderHeader();
 }
-async function drawBox9() {
+async function drawBox9(preset) {
   if (!tarotGuard()) return;
-  if (S.currentDeck !== "lenormand") { drawSpread(); return; }
+  if (S.currentDeck !== "lenormand") { drawSpread(preset); return; }
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "🔲 ルノルマン 9枚ボックス（3×3／中心がテーマ）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
-  const shuffled = currentDeckCards().slice();
-  for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
-  const cards = shuffled.slice(0, 9);
-  const reading = buildLenormandBoxReading(cards);
+  /* preset（速引きからの引き継ぎ）がある時は引き直さず、その9枚で読む。履歴は速引き時に記録済みなので二重記録しない */
+  let cards;
+  if (preset && preset.cards && preset.cards.length === 9) { cards = preset.cards; }
+  else {
+    const shuffled = currentDeckCards().slice();
+    for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    cards = shuffled.slice(0, 9);
+  }
+  const reading = withPresetTheme(preset, () => buildLenormandBoxReading(cards));
   S.busy = false;
-  recordTarotDraw("9枚ボックス", cards);
+  if (!preset) recordTarotDraw("9枚ボックス", cards);
   pushMsg('system', "🔲 【ルノルマン 9枚ボックス】中心：『" + cards[4].name + "』／テーマ：" + (S.currentTheme || "総合"), { cards: cards.map((c, i) => ({ card: c, deck: S.currentDeck, pos: BOX9_POS[i] })) });
   pushMsg('ai', "「" + reading + readingFollowUpSuffix(cards[4]) + "」");
   extractKarmaMemoryLocal();
   renderHeader();
 }
-async function drawRegard() {
+async function drawRegard(preset) {
   if (!tarotGuard()) return;
-  if (S.currentDeck !== "camoin") { drawSpread(); return; }
+  if (S.currentDeck !== "camoin") { drawSpread(preset); return; }
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "👀 カモワン ルガール展開（3枚＋視線の補い1枚）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
-  const shuffled = currentDeckCards().slice();
-  for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
-  const cards = shuffled.slice(0, 3);
-  const extra = shuffled[3];
-  const orients = [drawOrientation(), drawOrientation(), drawOrientation()];
-  const extraOrient = drawOrientation();
-  const reading = buildCamoinRegardReading(cards, orients, extra, extraOrient);
+  /* preset（速引きからの引き継ぎ）がある時は引き直さず、その3枚＋補いで読む。履歴は速引き時に記録済みなので二重記録しない */
+  let cards, extra, orients, extraOrient;
+  if (preset && preset.cards && preset.cards.length === 3 && preset.extra) {
+    cards = preset.cards; extra = preset.extra; orients = preset.orients || [false, false, false]; extraOrient = !!preset.extraOrient;
+  } else {
+    const shuffled = currentDeckCards().slice();
+    for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    cards = shuffled.slice(0, 3);
+    extra = shuffled[3];
+    orients = [drawOrientation(), drawOrientation(), drawOrientation()];
+    extraOrient = drawOrientation();
+  }
+  const reading = withPresetTheme(preset, () => buildCamoinRegardReading(cards, orients, extra, extraOrient));
   S.busy = false;
-  recordTarotDraw("ルガール展開", cards.concat([extra]));
+  if (!preset) recordTarotDraw("ルガール展開", cards.concat([extra]));
   pushMsg('system', "👀 【カモワン ルガール展開】左：『" + cards[0].name + "』／ 中央：『" + cards[1].name + "』／ 右：『" + cards[2].name + "』／ 補い：『" + extra.name + "』", { cards: [
     { card: cards[0], deck: S.currentDeck, pos: "左", reversed: orients[0] },
     { card: cards[1], deck: S.currentDeck, pos: "中央", reversed: orients[1] },
