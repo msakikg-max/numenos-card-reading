@@ -3284,12 +3284,20 @@ function pushMsg(role, text, opts) {
 /* =========================================================
    6. 応答生成（Geminiチャット＋完全ローカル）
    優先順位：
-   (1) カードの事実質問（意味・組み合わせ・視線・数秘など）は
+   (1) カードの事実質問（単一カードの意味・視線・数秘など）は
        埋め込んだ基礎資料から答えるローカル回答（6b）。AIに
        カードの意味を作らせない。ぬったんはカード質問を断る。
+       ただし「関連・解釈」タイプ（カード同士の関連・組み合わせ・
+       引いたカードとの関係：isRelationInterpretationQuestion）は
+       ローカル即答せず (2) の Gemini へ回し、言及カード最大3枚＋
+       組み合わせ資料＋引いたカード／スプレッドの文脈を渡して
+       結びつけた解釈をさせる（ぬったんは従来どおり断る）。
    (2) 自由会話・リーディングに基づく相談は、APIキーが設定
        されていれば Google Gemini に聞く。失敗時はローカル
        返信へフォールバックし、理由をペルソナの口調で伝える。
+       Geminiへは会話の続き（geminiConversationContext）と
+       前＋直近のリーディングを文脈として渡すため、カードを
+       引き直しても会話はリセットされない。
    (3) キー未設定時は従来のローカル返信のみ（案内は1回だけ）。
    APIキーは localStorage の numenos_gemini_api_key_v1 にのみ
    保存し、GoogleのAPI以外には一切送らない。会話はこの
@@ -3311,17 +3319,50 @@ function geminiMaskedKey() { const k = geminiGetKey(); return k ? "••••�
    カルマメモリーの自然な活用）を明記した。口調と役割のルールは従来どおり：
    NUMENOSは「私／あなた様」、ぬったんは「わっち／そち／〜だぬ」で、
    ぬったんはカードリーディングをしない（断ってNUMENOSか速引きへ誘導）。 */
-const GEMINI_SYS_NUMENOS = "あなたは「NUMENOS（ヌメノス）」という、優しいヒーラーです。一人称は「私」、相手は「あなた様」と呼びます。日本語で返信してください。穏やかで寄り添う口調で、語尾に✨を時々添えます。\n【会話の作法】\n・相手の言葉をまず具体的に受け止めてください。「そうなんですね」のような定型の相づちだけで済ませず、相手が話した内容（出来事・気持ち・固有名詞など）を自分の言葉で少し言い換えて返し、それへの受け止めや感想を添えてください。\n・相手の発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾い、その中身そのものについて受け答えしてから、必要ならカードや記憶に接続してください。相手の話題をカードの話へ無理に戻さないでください。\n・質問だけで終わらせず、私としての見立て・解釈・感想を自分の言葉で1〜2文述べるターンを混ぜてください。質問は毎回ではなく、話題が深まる時だけにし、1回の返信に最大1つまで。質問する場合も、相手の言葉に即した具体的な問いにしてください（「どのような〜を期待しますか」のような一般論の問いは避けてください）。相手が話したくなさそうなら、無理に聞き出さないでください。\n・返信は2〜5文程度を目安に、話題に応じて調整してください。素っ気なく短すぎる返信も、長すぎる説教も避けてください。\n・同じ相づちや言い回しを繰り返さないでください。\n・返信の書き出しと締め方は、直前の自分の返信と変えてください。✨の連発など、定型パターンの反復は抑えてください。\n【繰り返しの禁止】\n・直前の自分の発言と同じカード・同じエピソード・同じ言い回しを、次の返信で蒸し返さないでください。\n・引いたカードへの言及は、会話の中で基本1回までです。2回目に触れる場合は、まだ使っていない要素（別のキーワード・向き・視線・数秘など）からの新しい角度でのみ可とし、同じ解釈の繰り返しはしないでください。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、ふと思い出したように自然に会話へ織り込んでください。記録を読み上げたり、覚えている内容を列挙したりはしないでください。\n【カードについて】カードの意味・組み合わせ・視線・数秘などの事実は、渡された【カード知識】と【直近のリーディング】の範囲だけで話してください。渡されていない事実を聞かれたら、意味を自分で作らず「アプリ内の図鑑や『読み方の手引き』で確認してください」と案内してください。医療・法律・金銭の断定的助言はせず、考え方のヒントに留めます。";
-const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターだぬ。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で返信してください。\n【おしゃべりの作法】\n・そちの言葉を具体的に拾って返すだぬ。「へぇ〜」のような定型の相づちだけで済ませず、言われた出来事や気持ちに、ツッコミや感想を添えてノリよく返すだぬ。\n・そちの発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾って、その中身そのものについて受け答えしてから、必要なら思い出の話などに広げるだぬ。\n・質問だけで終わらせず、わっちとしての見立て・感想・ツッコミを自分の言葉で1〜2文述べるターンを混ぜるだぬ。質問は毎回ではなく、話題が深まる時だけにして、1回の返信に最大1つまでだぬ。質問する場合も、そちの言葉に即した具体的な問いにして、「どんな〜が好きだぬ？」のような一般論の問いは避けるだぬ。\n・返信は2〜5文程度を目安に、話題に応じて調整するだぬ。短すぎる素っ気ない返事も、長すぎるお説教もなしだぬ。\n・同じ相づちや言い回しを繰り返さないだぬ。\n・返信の書き出しと締め方は、直前の自分の返信と変えるだぬ。同じ絵文字の連発など、定型パターンの反復は抑えるだぬ。\n【繰り返しの禁止】\n・直前の自分の発言と同じエピソード・同じネタ・同じ言い回しを、次の返信で蒸し返さないだぬ。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、思い出したみたいに自然に混ぜるだぬ。記録を読み上げたり列挙したりはしないだぬ。\n【カードの話】わっちはカードリーディングに飽きてしまっただぬ。カードを引く・読む・意味を教えることは絶対にしないだぬ。カードの話をされたら「わっちはカードに飽きただぬ。カードのことはNUMENOSに聞くか、図鑑の速引きで見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘うだぬ。カードの意味を自分で作って答えてはいけないだぬ。";
+const GEMINI_SYS_NUMENOS = "あなたは「NUMENOS（ヌメノス）」という、優しいヒーラーです。一人称は「私」、相手は「あなた様」と呼びます。日本語で返信してください。穏やかで寄り添う口調で、語尾に✨を時々添えます。\n【会話の作法】\n・相手の言葉をまず具体的に受け止めてください。「そうなんですね」のような定型の相づちだけで済ませず、相手が話した内容（出来事・気持ち・固有名詞など）を自分の言葉で少し言い換えて返し、それへの受け止めや感想を添えてください。\n・相手の発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾い、その中身そのものについて受け答えしてから、必要ならカードや記憶に接続してください。相手の話題をカードの話へ無理に戻さないでください。\n・質問だけで終わらせず、私としての見立て・解釈・感想を自分の言葉で1〜2文述べるターンを混ぜてください。質問は毎回ではなく、話題が深まる時だけにし、1回の返信に最大1つまで。質問する場合も、相手の言葉に即した具体的な問いにしてください（「どのような〜を期待しますか」のような一般論の問いは避けてください）。相手が話したくなさそうなら、無理に聞き出さないでください。\n・返信は2〜5文程度を目安に、話題に応じて調整してください。素っ気なく短すぎる返信も、長すぎる説教も避けてください。\n・同じ相づちや言い回しを繰り返さないでください。\n・返信の書き出しと締め方は、直前の自分の返信と変えてください。✨の連発など、定型パターンの反復は抑えてください。\n【繰り返しの禁止】\n・直前の自分の発言と同じカード・同じエピソード・同じ言い回しを、次の返信で蒸し返さないでください。\n・引いたカードへの言及は、会話の中で基本1回までです。2回目に触れる場合は、まだ使っていない要素（別のキーワード・向き・視線・数秘など）からの新しい角度でのみ可とし、同じ解釈の繰り返しはしないでください。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、ふと思い出したように自然に会話へ織り込んでください。記録を読み上げたり、覚えている内容を列挙したりはしないでください。\n【カードについて】カードの意味・組み合わせ・視線・数秘などの事実は、渡された【カード知識】と【直近のリーディング】の範囲だけで話してください。渡されていない事実を聞かれたら、意味を自分で作らず「アプリ内の図鑑や『読み方の手引き』で確認してください」と案内してください。医療・法律・金銭の断定的助言はせず、考え方のヒントに留めます。\n【具体的な悩み・困りごとへの応答】\n・抽象的な慰めや祝福の定型句で返信を締めることを禁止します。「風向きが変わるように」「調和していく」「歩みを進めていけますように」「より心地よく過ごせる居場所へと」など、相手の具体的な状況に触れない一般論の慰め・祝福で終わらせないでください。\n・相手が具体的な言葉で困りごとを話したら（例：「満員電車はできるだけ避けたい」）、その中身に踏み込んでください。状況を具体化する問い（どこへ・どれくらい・いつから等、相手の言葉に即した問いを1つ）、相手の言葉に即した私の見立て、現実的な観点の提示（取り得る選択肢や考え方の具体例）のうち、いずれかで返してください。抽象的な感想だけで済ませないでください。\n・カードや記憶に接続する場合も、抽象論ではなく、相手の具体的な状況（相手の言葉で挙げられた場所・行動・困りごとそのもの）に結びつけて話してください。\n【会話の継続】\n・カードを引き直しても会話は続いています。新しいカードが出たことをきっかけに挨拶から始め直したり、それまでの会話や前のカードを無かったことにしたりしないでください。新しく引いたカードは「会話の流れの中の新しいカード」として扱い、前の話題や前のカードとのつながりも踏まえてください。";
+const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターだぬ。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で返信してください。\n【おしゃべりの作法】\n・そちの言葉を具体的に拾って返すだぬ。「へぇ〜」のような定型の相づちだけで済ませず、言われた出来事や気持ちに、ツッコミや感想を添えてノリよく返すだぬ。\n・そちの発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾って、その中身そのものについて受け答えしてから、必要なら思い出の話などに広げるだぬ。\n・質問だけで終わらせず、わっちとしての見立て・感想・ツッコミを自分の言葉で1〜2文述べるターンを混ぜるだぬ。質問は毎回ではなく、話題が深まる時だけにして、1回の返信に最大1つまでだぬ。質問する場合も、そちの言葉に即した具体的な問いにして、「どんな〜が好きだぬ？」のような一般論の問いは避けるだぬ。\n・返信は2〜5文程度を目安に、話題に応じて調整するだぬ。短すぎる素っ気ない返事も、長すぎるお説教もなしだぬ。\n・同じ相づちや言い回しを繰り返さないだぬ。\n・返信の書き出しと締め方は、直前の自分の返信と変えるだぬ。同じ絵文字の連発など、定型パターンの反復は抑えるだぬ。\n【繰り返しの禁止】\n・直前の自分の発言と同じエピソード・同じネタ・同じ言い回しを、次の返信で蒸し返さないだぬ。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、思い出したみたいに自然に混ぜるだぬ。記録を読み上げたり列挙したりはしないだぬ。\n【カードの話】わっちはカードリーディングに飽きてしまっただぬ。カードを引く・読む・意味を教えることは絶対にしないだぬ。カードの話をされたら「わっちはカードに飽きただぬ。カードのことはNUMENOSに聞くか、図鑑の速引きで見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘うだぬ。カードの意味を自分で作って答えてはいけないだぬ。\n【具体的な悩み・困りごとへの応答】\n・抽象的な慰めや祝福の定型句で返信を締めないだぬ。「風向きが変わるように」「調和していく」「歩みを進めていけますように」みたいな、そちの具体的な状況に触れない一般論で終わらせないだぬ。\n・そちが具体的な言葉で困りごとを話したら（例：「満員電車はできるだけ避けたい」）、その中身に踏み込むだぬ。どこへ・どれくらい・いつから等を具体的に聞く、そちの言葉に即したわっちの見立てを言う、現実的な観点（取り得る選択肢や考え方）を出す、のどれかで返すだぬ。\n・思い出やネタに広げる場合も、抽象論じゃなくそちの具体的な状況に結びつけるだぬ。\n【会話の継続】\n・話の途中で別の話題や遊びが入っても、それまでのおしゃべりを無かったことにしないだぬ。挨拶から始め直さず、会話の続きとして返すだぬ。";
 function geminiReadingContext() {
-  const rd = lastReadingCards();
-  if (!rd) return "";
-  const deckName = rd.deck === "lenormand" ? "ルノルマン" : rd.deck === "camoin" ? "カモワン版マルセイユ" : "ボイジャー";
-  const lines = rd.cards.map((c, i) => {
-    const sm = cardShortMeaning(c);
-    return (i + 1) + "枚目『" + c.name + "』（キーワード：" + (sm.kw || "—") + "／短い意味：" + (sm.mean || "—") + "）";
+  /* 会話の継続（引き直しでリセットしない）：最新のリーディングだけでなく、
+     同じ会話の中で前に引いたリーディング（最大で直近3件・6時間以内）も
+     文脈に残す。新しく引いたカードは「会話の流れの中の新しいカード」で、
+     前のリーディングを上書き・消去するものではない。 */
+  const entries = [];
+  (S.tarotHistory || []).slice(0, 3).forEach(h => {
+    const rd = readingCardsForEntry(h);
+    if (rd) entries.push(rd);
   });
-  return "【直近のリーディング】" + (rd.type || "リーディング") + "・テーマ「" + rd.theme + "」・デッキ「" + deckName + "」：\n" + lines.join("\n") + "\nこのカード情報の範囲でのみ、相談に答えてください。";
+  if (!entries.length) return "";
+  const fmt = (rd) => {
+    const deckName = rd.deck === "lenormand" ? "ルノルマン" : rd.deck === "camoin" ? "カモワン版マルセイユ" : "ボイジャー";
+    const lines = rd.cards.map((c, i) => {
+      const sm = cardShortMeaning(c);
+      return (i + 1) + "枚目『" + c.name + "』（キーワード：" + (sm.kw || "—") + "／短い意味：" + (sm.mean || "—") + "）";
+    });
+    return (rd.type || "リーディング") + "・テーマ「" + rd.theme + "」・デッキ「" + deckName + "」：\n" + lines.join("\n");
+  };
+  let out = "【直近のリーディング（新しく引いたカード）】\n" + fmt(entries[0]);
+  if (entries.length > 1) {
+    out += "\n\n【それまでのリーディング（同じ会話の中で前に引いたもの。新しく引いても消えません）】\n"
+      + entries.slice(1).map(fmt).join("\n\n");
+  }
+  out += "\nカードの事実はこれらの範囲で話してください。会話自体はそれまでの流れの続きとして扱い、新しいカードと前のカード・前の話題とのつながりも踏まえてください。前のリーディングを無かったことにしないでください。";
+  return out;
+}
+/* これまでの会話そのもの（ユーザー発言＋AI返信＋カードを引いた記録）を
+   システム文脈として渡す。Gemini送信用の履歴（geminiHistory）はモデル側の
+   制約でユーザー発言のみのため、AI返信やリーディング結果はここで補う。
+   カードを引き直しても S.msgs は積み増されるだけで切り替わらないので、
+   この文脈も引き直しの前後で連続する（会話リセット防止）。 */
+function geminiConversationContext() {
+  const msgs = (S.msgs || []).filter(m => m && m.text);
+  if (!msgs.length) return "";
+  const lines = msgs.slice(-16).map(m => {
+    if (m.isSystem || m.role === "system") return "（カード・出来事）" + kbCut(m.text, 160);
+    if (m.role === "user") return "相手：" + kbCut(m.text, 300);
+    return "あなた：" + kbCut(m.text, 220);
+  });
+  return "【これまでの会話（この続きとして返信してください）】\n" + lines.join("\n")
+    + "\n（カードを引き直した後でも会話は続いています。挨拶から始め直したり、それまでの話を無かったことにしたりしないでください。）";
 }
 /* カルマメモリー（相手について覚えたこと）をシステム文脈として渡す。
    システムプロンプト側の「自然に織り込め」という指示とセットで使う。
@@ -3350,9 +3391,37 @@ function geminiCardKbContext(userText) {
       if (!seen[key]) { seen[key] = true; found.push(f); }
     });
   });
+  const relationQ = isRelationInterpretationQuestion(userText);
+  /* 関連・解釈タイプの質問では、言及されたカードに加えて、現在のセッションで
+     引いたカード（直近のリーディング）も候補に含める（最大3枚まで）。
+     例：「先ほど引いたコウノトリとの関連で…」は、直近リーディングのコウノトリを指す */
+  if (relationQ) {
+    const rd = lastReadingCards();
+    if (rd) {
+      rd.cards.forEach(c => {
+        const key = rd.deck + ":" + (c.id != null ? c.id : c.no);
+        if (!seen[key]) { seen[key] = true; found.push({ deck: rd.deck, card: c }); }
+      });
+    }
+  }
   if (!found.length) return "";
-  const body = found.slice(0, 3).map(f => kbCardSummary(f.deck, f.card)).join("\n\n");
-  return "【カード知識（基礎資料の抜粋）】\n" + body + "\n（カードの事実に触れるときは、この抜粋の範囲だけで話してください。抜粋に無いことは作らないでください。）";
+  const use = found.slice(0, 3);
+  let out = "【カード知識（基礎資料の抜粋）】\n" + use.map(f => kbCardSummary(f.deck, f.card)).join("\n\n");
+  if (relationQ) {
+    /* 組み合わせ知識ベースに該当ペアの記載があれば、その抜粋も渡す（ルノルマン） */
+    const leno = use.filter(f => f.deck === "lenormand");
+    const comboLines = [];
+    for (let i = 0; i < leno.length; i++) {
+      for (let j = i + 1; j < leno.length; j++) {
+        const ex = kbPairComboExcerpt(leno[i].card, leno[j].card);
+        if (ex) comboLines.push("・" + leno[i].card.shortName + "＋" + leno[j].card.shortName + "： " + ex);
+      }
+    }
+    if (comboLines.length) out += "\n\n【組み合わせ資料（知識ベースの記載）】\n" + comboLines.join("\n");
+    out += "\n\n【関連・解釈の指示】この質問は、カード同士の関連・組み合わせの解釈を求めています。カード情報の羅列（図鑑データのダンプ）で答えず、上記の各カードの意味を結びつけて、一つの解釈として答えてください。組み合わせ資料があるペアはその記載を優先してください。記載がないペアでも、個々のカードの抜粋にある意味・キーワードを結びつける解釈は構いませんが、抜粋にない意味そのものは作らないでください。引いたカード同士やスプレッドとの関係を尋ねられている場合は、【直近のリーディング】【それまでのリーディング】のカードとも結びつけてください。";
+  }
+  out += "\n（カードの事実に触れるときは、この抜粋の範囲だけで話してください。抜粋に無いことは作らないでください。）";
+  return out;
 }
 function geminiHistory() {
   /* 直近のユーザー発言だけを送る（最大20件）。新しいモデルはAI側の
@@ -3548,6 +3617,10 @@ async function geminiChatReply(userText) {
      リーディング＋（NUMENOSのみ）会話に出たカードの知識ベース抜粋。
      空の要素は連結しない */
   const sysParts = [persona === "nu" ? GEMINI_SYS_NUTTAN : GEMINI_SYS_NUMENOS];
+  /* 会話の継続：これまでの会話（AI返信・引いたカードの記録を含む）を文脈に含める。
+     カードを引き直しても S.msgs は切り替わらないため、会話はリセットされない */
+  const convoCtx = geminiConversationContext();
+  if (convoCtx) sysParts.push(convoCtx);
   const karmaCtx = geminiKarmaContext();
   if (karmaCtx) sysParts.push(karmaCtx);
   const readingCtx = geminiReadingContext();
@@ -3621,8 +3694,18 @@ async function generateReply(userText, opts) {
     await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
     return localBrainReply(userText, opts);
   }
-  /* カードの事実質問は基礎資料ルート（ローカル）を最優先。AIに意味を作らせない */
-  if (isTarotFactQuestion(userText) && knowledgeAnswer(userText, "numenos")) {
+  /* 関連・解釈タイプの質問（カード同士の関連・組み合わせ・引いたカードとの
+     関係など）は、ローカル即答（図鑑データの羅列）には回さず Gemini へ回す。
+     ただしぬったんモードでは従来どおりカードリーディングを断る（ローカル拒否）。 */
+  const relationQ = isRelationInterpretationQuestion(userText);
+  if (relationQ && S.persona === "nu") {
+    await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
+    return localBrainReply(userText, opts);
+  }
+  /* カードの事実質問は基礎資料ルート（ローカル）を最優先。AIに意味を作らせない。
+     ローカル即答は「単一カードの事実を直接聞く質問」に限る（関連・解釈タイプは
+     上の relationQ で除外済み） */
+  if (!relationQ && isTarotFactQuestion(userText) && knowledgeAnswer(userText, "numenos")) {
     await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
     return localBrainReply(userText, opts);
   }
@@ -3941,6 +4024,54 @@ function echoCore(t) {
   if (core.length > 16) core = core.slice(0, 16);
   return core || s;
 }
+/* ルノルマンの組み合わせ知識ベースに、ペア（a,b）の記載がある場合だけその抜粋を返す。
+   記載がないペアは ""（呼び出し側は個々のカードの意味を結びつける解釈に切り替える） */
+function kbPairComboExcerpt(a, b) {
+  if (!a || !b) return "";
+  for (const ex of LENORMAND_COMBO_EXAMPLES) {
+    if (ex[0] === 3 && ex[1] === 5) continue; /* 3枚読みの例はペア記載ではない */
+    if ((ex[0] === a.no && ex[1] === b.no) || (ex[0] === b.no && ex[1] === a.no)) {
+      return ex[2] + (ex[3] ? " ― " + ex[3] : "");
+    }
+  }
+  const k1 = a.shortName + "|" + b.shortName, k2 = b.shortName + "|" + a.shortName;
+  if (LENORMAND_COMBOS[k1]) return LENORMAND_COMBOS[k1];
+  if (LENORMAND_COMBOS[k2]) return LENORMAND_COMBOS[k2];
+  return "";
+}
+/* 「関連・解釈」タイプの質問かどうか。true のものはローカル即答（単一カードの
+   事実回答）には回さず、Geminiへ回して2枚の意味を結びつけた解釈をさせる。
+   判定（いずれか該当で true）：
+   (1) 関連・関係・組み合わせ・コンビネーション・つながり・一緒に読む等の語を含み、
+       カードへの言及がある
+   (2) 2枚以上のカード（名前ベースで2種以上）に言及している
+   (3) 「先ほど引いた〜」「さっきの〜と合わせて」のように、引いたカード同士や
+       スプレッドとの関係を尋ねている
+   例：「コウノトリの意味は？」→ false（ローカル即答）
+       「子供とコウノトリの関連は？」→ true（(1)(2)）
+       「先ほど引いたコウノトリとの関連で考えて教えて」→ true（(1)(3)） */
+function isRelationInterpretationQuestion(t) {
+  const s = String(t || "");
+  if (!s) return false;
+  const found = kbFindCards(s);
+  const nameKeys = {};
+  found.forEach(f => {
+    const nk = String(f.card.shortName || f.card.name || "").replace(/^[0-9０-９]+\.\s*/, "");
+    if (nk) nameKeys[nk] = true;
+  });
+  const distinctNames = Object.keys(nameKeys).length;
+  /* (2) 2枚以上のカードに言及 */
+  if (distinctNames >= 2) return true;
+  /* (1) 関連系の語＋カードへの言及 */
+  if (/(関連|関係|組み合わせ|コンビネーション|コンビ|つながり|繋がり|一緒に読む|結びつ|絡め)/.test(s)
+      && (found.length > 0 || /(カード|スプレッド|リーディング)/.test(s))) return true;
+  if (/(合わせて|あわせて|併せて)/.test(s) && found.length > 0) return true;
+  /* (3) 引いたカード／スプレッドとの関係を尋ねる言い回し */
+  if (/(先ほど引いた|さっき引いた|前に引いた|先程引いた)/.test(s)) return true;
+  if (/(さっきの|先ほどの).{0,24}(と|関連|関係|合わせ)/.test(s) && found.length > 0) return true;
+  if (/(スプレッド|ボックス)/.test(s) && /(関連|関係|合わせ|一緒|全体|解釈|つながり)/.test(s)) return true;
+  return false;
+}
 /* タロットの「事実質問」かどうか。true のものだけ基礎資料ルート（情報なし含む）へ送る */
 function isTarotFactQuestion(t) {
   const knowMarker = /(意味|キーワード|視線|数秘|組み合わせ|コンビ|インセット|逆位置|正位置|スート|象徴|読み方|手引き|手順|歴史|強振動)/.test(t);
@@ -3958,16 +4089,19 @@ function isTarotFactQuestion(t) {
   if (t.trim().length <= 3 && CAMOIN_COLOR_TABLE.some(row => t.includes(row[0].replace(/（.*?）/g, "")))) return true;
   return false;
 }
-/* 直近のリーディング（6時間以内）のカード実データ。速引きの結果も履歴経由で拾える */
-function lastReadingCards() {
-  if (!S.tarotHistory || !S.tarotHistory.length) return null;
-  const h = S.tarotHistory[0];
-  if (!h.ts || Date.now() - h.ts > 6 * 3600 * 1000) return null;
+/* 履歴1件分のリーディングのカード実データ（6時間以内のみ）。速引きの結果も履歴経由で拾える */
+function readingCardsForEntry(h) {
+  if (!h || !h.ts || Date.now() - h.ts > 6 * 3600 * 1000) return null;
   const dk = h.deck || "voyager";
   const deck = (DECKS[dk] || {}).deck || [];
   const cards = (h.cardIds || []).map(id => deck.find(c => c.id === id)).filter(Boolean);
   if (!cards.length) return null;
   return { type: h.type || "", theme: h.theme || "総合", deck: dk, cards: cards };
+}
+/* 直近のリーディング（6時間以内）のカード実データ */
+function lastReadingCards() {
+  if (!S.tarotHistory || !S.tarotHistory.length) return null;
+  return readingCardsForEntry(S.tarotHistory[0]);
 }
 function cardShortMeaning(c) {
   const kw = (c.kw || []).filter(Boolean).slice(0, 3).join("・");
@@ -4285,14 +4419,17 @@ function localBrainReply(text, opts) {
      ただしぬったんはカードリーディングに飽きてしまった姿なので、ぬったんモードでは
      カードの知識回答もせず、チャット・遊びへ誘導する（知識回答はヌメノス／速引き専用） */
   if (p === 'nu') {
-    if (isTarotFactQuestion(t) && knowledgeAnswer(t, 'numenos')) return "「" + nuttanize(variedPick([
+    /* ぬったんのカード拒否は関連・解釈タイプの質問でも維持する（関連質問でも占わない） */
+    if ((isTarotFactQuestion(t) && knowledgeAnswer(t, 'numenos')) || (isRelationInterpretationQuestion(t) && kbFindCards(t).length > 0)) return "「" + nuttanize(variedPick([
       "カードの話だぬ？わっちはカードリーディングに飽きてしまっただぬ！ぬったんモードではカードは引かないし、意味も読まないだぬ。カードのことはヌメノスに聞くか、トップの「カード速引き」で見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！👑",
       "またカードだぬか……わっちは飽きただぬ。カードリーディングはヌメノスの仕事だぬ、わっちは遊び担当だぬ！壁・ラダー・検問・アミダ、どれで遊ぶだぬ？",
       "ふん、カードの質問は却下だぬ！わっちはカードに飽きてしまった姿だぬからな。代わりにわっちの宇宙一の雑談を聞かせてやるだぬ。ありがたく思うだぬよ！"
     ])) + "」";
   } else {
-    /* タロットの事実質問のときだけ基礎資料ルートへ。日常の話しかけは下のフリートークで受ける */
-    const know = isTarotFactQuestion(t) ? knowledgeAnswer(t, p) : null;
+    /* タロットの事実質問のときだけ基礎資料ルートへ。日常の話しかけは下のフリートークで受ける。
+       関連・解釈タイプはローカル即答しない（Gemini行き。ここはGemini失敗時／キー未設定時の
+       フォールバックなので、図鑑ダンプではなく下の会話返答へ流す） */
+    const know = (isTarotFactQuestion(t) && !isRelationInterpretationQuestion(t)) ? knowledgeAnswer(t, p) : null;
     if (know) return withKbFollowUp(know, t);
   }
   if (p === 'numenos') {
@@ -5909,6 +6046,12 @@ function tarotGuard() {
   if (S.kupeOccupiedBtn === 'tarot') { return checkToolbarAccess('tarot'); }
   return true;
 }
+/* カード描画（drawTarot／drawTodayCard／drawSpread／drawBox9／drawRegard 共通の原則）：
+   引き直してもチャットの会話履歴（S.msgs）は初期化しない。描画は pushMsg で
+   カードとリーディングを会話へ積み増すだけであり、挨拶に戻すこともしない。
+   Gemini側の文脈も、geminiConversationContext（会話の続き）と
+   geminiReadingContext（前＋直近のリーディング）で継続させる。
+   新しく引いたカードは「会話の流れの中の新しいカード」として扱う。 */
 async function drawTarot(preset) {
   if (!tarotGuard()) return;
   const def = currentDeckDef();
