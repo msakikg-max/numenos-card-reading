@@ -5,6 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
+<!-- ホーム画面アプリ化（PWA）：manifest.json と icon-192.png / icon-512.png は
+     リポジトリ側に別途配置する。無くてもアプリ本体は通常どおり動く（参照のみ） -->
+<link rel="manifest" href="manifest.json" />
+<meta name="theme-color" content="#06030f" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="NUMENOS" />
 <title>NUMENOS カードリーディング</title>
 <style>
   * { box-sizing: border-box; }
@@ -98,6 +107,10 @@
   .gemini-model-opt input { margin-top: 4px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #818cf8; }
   .gemini-model-opt small { display: block; font-size: 11.5px; color: #94a3b8; line-height: 1.6; }
   .gemini-model-note { font-size: 11.5px; color: #94a3b8; line-height: 1.7; margin: 8px 0 0; }
+  /* ===== Gemini API使用量・ホーム画面案内 ===== */
+  .gemini-usage-text { font-size: 12.5px; color: #e2e8f0; line-height: 1.75; margin: 0; }
+  .gemini-usage-text b { color: #fde68a; }
+  .gemini-usage-text small { display: block; margin-top: 4px; color: #94a3b8; font-size: 11px; line-height: 1.65; }
   /* ===== Gemini APIキー はじめてガイド（大きな文字・ゆったり行間） ===== */
   .gemini-help-btn { width: 100%; font-size: 16px; margin: 0 0 12px; background: #0ea5e9; color: #fff; }
   .gemini-help { font-size: 16px; line-height: 2.0; color: #e2e8f0; }
@@ -333,6 +346,9 @@
   .topic-chip:disabled { opacity: .45; }
   #chipRow.nu .topic-chip { background: rgba(219,39,119,.15); border-color: rgba(244,114,182,.55); color: #fbcfe8; }
   #chipRow.nu .topic-chip:active { background: rgba(219,39,119,.32); }
+  /* スプレッド提案のアクションチップ（返信候補より目立つ金色） */
+  .topic-chip.action-chip { background: rgba(251,191,36,.18); border-color: rgba(251,191,36,.8); color: #fde68a; }
+  .topic-chip.action-chip:active { background: rgba(251,191,36,.36); }
   /* ===== 音声入力マイクボタン ===== */
   #micBtn {
     width: 42px; height: 42px; min-height: 42px; border-radius: 50%; flex-shrink: 0; cursor: pointer;
@@ -596,13 +612,16 @@
   .cface-wrap.sz-sm { width: 100%; max-width: 118px; }
   .cface-wrap.sz-xs { width: 84px; }
   .cface-inner { position: relative; width: 100%; aspect-ratio: 5 / 7.4; transform-style: preserve-3d; }
-  /* 裏面の模様が一瞬きちんと見えるよう、裏向きで少し静止してからめくる */
-  .cface-wrap.flip .cface-inner { animation: cardFlip 1.15s cubic-bezier(.3,.7,.3,1) both; }
-  .cface-wrap.flip-fast .cface-inner { animation-duration: .8s; }
+  /* 引く演出：裏向きのままシャッフル風に揺れてからフリップ（裏→表）。
+     表示を遅らせすぎないよう全体で1秒程度以内に収める */
+  .cface-wrap.flip .cface-inner { animation: cardFlip .85s cubic-bezier(.3,.7,.3,1) both; }
+  .cface-wrap.flip-fast .cface-inner { animation-duration: .65s; }
   @keyframes cardFlip {
-    0% { transform: rotateY(180deg) scale(.93); }
-    30% { transform: rotateY(180deg) scale(.965); }
-    68% { transform: rotateY(18deg) scale(1.025); }
+    0% { transform: rotateY(180deg) translateX(-7px) rotateZ(-3.5deg) scale(.94); }
+    16% { transform: rotateY(180deg) translateX(7px) rotateZ(3.5deg) scale(.96); }
+    32% { transform: rotateY(180deg) translateX(-3px) rotateZ(-1.5deg) scale(.98); }
+    44% { transform: rotateY(180deg) translateX(0) rotateZ(0deg) scale(1); }
+    74% { transform: rotateY(16deg) scale(1.03); }
     100% { transform: rotateY(0deg) scale(1); }
   }
   @media (prefers-reduced-motion: reduce) { .cface-wrap.flip .cface-inner { animation: none; } }
@@ -1280,8 +1299,22 @@
       <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="high" /><span>高品質モデル（回数が少なめ・途中で上限に達する可能性あり）<small>文章の質が上がりますが、1日に使える回数が少なめです。上限に達したときは、自動で軽量モデルに切り替えて続けます。</small></span></label>
       <p class="gemini-model-note" id="geminiModelNote"></p>
     </div>
+    <div class="gemini-model-box">
+      <p class="gm-title">📊 API使用量</p>
+      <p class="gemini-usage-text" id="geminiUsageText">読み込み中…</p>
+    </div>
+    <div class="gemini-model-box">
+      <p class="gm-title">🔊 読み上げ</p>
+      <label class="gemini-model-opt"><input type="checkbox" id="autoSpeakToggle" /><span>返信を自動で読み上げる<small>NUMENOS／ぬったんの返信と、Gemini生成リーディングが届いたら自動で読み上げます。カード図鑑の即答（基礎資料の羅列）は読み上げません。</small></span></label>
+    </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
+    <div class="gemini-model-box">
+      <p class="gm-title">📱 ホーム画面に追加</p>
+      <p class="gemini-usage-text">ホーム画面に置くと、アプリのようにすぐ開けます。<br>
+      Android（Chrome）：右上の「⋮」メニュー →「ホーム画面に追加」または「アプリをインストール」→「追加」。<br>
+      iPhone（Safari）：共有ボタン →「ホーム画面に追加」→「追加」。</p>
+    </div>
     <p style="font-size:11px;color:#64748b;line-height:1.7;margin:12px 0 0">会話の内容は、返信を作るためにその都度Googleのサーバーへ送信されます。このアプリのサーバーに会話が保存されることはありません。利用はGoogleのAPI利用規約に従います。</p>
   </div>
 
@@ -2772,6 +2805,10 @@ const S = {
      直前の問いかけに答える候補を優先表示し、送信・引き直しで消す。
      null のときは従来のルールベースのチップにフォールバックする */
   aiChips: null,
+  /* NUMENOSのスプレッド提案（{persona, id}）。悩み相談への返信に付いてきた
+     【提案】マーカーから解析し、アクションチップとして表示する。
+     送信・引き直しで消す。ぬったんモードでは出さない */
+  aiProposal: null,
   /* 人物メモ（自動要約）の生成中フラグ（二重生成防止） */
   personMemoUpdating: false
 };
@@ -3254,7 +3291,7 @@ function renderMsgs() {
         msg.cards.forEach((mc, ci) => {
           const item = document.createElement('div'); item.className = 'mc-item';
           if (mc.pos) { const pl = document.createElement('div'); pl.className = 'mc-pos'; pl.textContent = mc.pos; item.appendChild(pl); }
-          item.appendChild(createCardFace(mc.card, mc.deck || S.currentDeck, { size: msg.cards.length > 1 ? 'xs' : 'lg', flip: doFlip, delay: ci * 180, reversed: !!mc.reversed }));
+          item.appendChild(createCardFace(mc.card, mc.deck || S.currentDeck, { size: msg.cards.length > 1 ? 'xs' : 'lg', flip: doFlip, delay: Math.min(ci * 100, 300), reversed: !!mc.reversed }));
           row.appendChild(item);
         });
         d.appendChild(row);
@@ -3264,6 +3301,7 @@ function renderMsgs() {
     }
     const wrap = document.createElement('div');
     wrap.className = 'msg-wrap ' + (msg.role === 'user' ? 'user' : 'ai');
+    wrap.dataset.mid = msg.id; /* ストリーミング途中経過の吹き出し更新用 */
     if (msg.imagePreview) { const img = document.createElement('img'); img.src = msg.imagePreview; img.alt = '送信した画像'; img.className = 'up'; wrap.appendChild(img); }
     if (msg.text) {
       const bub = document.createElement('div');
@@ -3272,7 +3310,7 @@ function renderMsgs() {
     }
     box.appendChild(wrap);
   });
-  if (S.busy) {
+  if (S.busy && !S.msgs.some(m => m.streaming)) {
     const t = document.createElement('div'); t.className = 'typing';
     t.style.background = S.persona === 'numenos' ? '#e0e7ff' : '#fce7f3';
     const col = S.persona === 'numenos' ? '#1e293b' : '#db2777';
@@ -3325,13 +3363,38 @@ function checkZekkoumon() {
     renderHeader();
   }
 }
+/* AI返信の読み上げ判定。
+   kind: 'chat'（チャット返信）／'reading'（Gemini生成リーディング）／
+         'kb'（ローカル即答の図鑑ダンプ）／null（その他の従来メッセージ）
+   ・自動読み上げトグルON時：chat/reading は確定テキストを自動再生する
+     （再生中に新しい返信が来たら前の読み上げを止める）。kb は読み上げない。
+   ・それ以外は従来どおり Voice ON（S.voiceOn）のときだけ読み上げる。 */
+function maybeSpeakAiReply(text, kind, persona) {
+  if (!text) return;
+  if (autoSpeakEnabled()) {
+    if (kind === 'kb') return;
+    if (kind === 'chat' || kind === 'reading') {
+      audio.clearVoice();
+      audio.speak(text, persona);
+      return;
+    }
+  }
+  if (S.voiceOn) audio.speak(text, persona);
+}
+/* ストリーミング途中経過を既存の吹き出しへ反映する（全体再描画を避ける） */
+function updateMsgBubble(msg) {
+  const bub = document.querySelector('[data-mid="' + msg.id + '"] .bubble');
+  if (bub) { bub.textContent = msg.text; scrollBox(); }
+  else renderMsgs();
+}
 function pushMsg(role, text, opts) {
   opts = opts || {};
   const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null };
   S.msgs.push(msg);
   renderMsgs();
-  /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める */
-  if (role === 'ai') { rememberReply(text); if (S.voiceOn && !opts.noSpeak) audio.speak(text, S.persona); }
+  /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める。
+     opts.speakKind: 自動読み上げトグルの対象判定（maybeSpeakAiReply 参照） */
+  if (role === 'ai') { rememberReply(text); if (!opts.noSpeak) maybeSpeakAiReply(text, opts.speakKind || null, S.persona); }
   return msg;
 }
 
@@ -3391,6 +3454,60 @@ function parseReplyChips(raw) {
   if (closeQuote && body && !body.endsWith("」")) body += "」";
   return { text: body, chips: chips.length >= 2 ? chips.slice(0, 3) : null };
 }
+/* スプレッド提案マーカー【提案】<id> の解析（NUMENOSのチャット返信のみ）。
+   悩み・相談への返信で Gemini が提案したスプレッド種別を受け取り、
+   アクションチップ化する。マーカー行は表示・読み上げ・コピーに含めない。
+   【返信候補】行との前後どちらにあっても解析できるよう、先に提案行を
+   取り除いてから parseReplyChips に渡す。解析失敗時は proposal=null で
+   通常チップのみになる。 */
+function parseReplyMarkers(raw) {
+  let s = String(raw || "");
+  let proposal = null;
+  let strippedQuote = false;
+  const pm = "【提案】";
+  const pIdx = s.lastIndexOf(pm);
+  if (pIdx >= 0) {
+    const rest = s.slice(pIdx + pm.length);
+    const nl = rest.indexOf("\n");
+    let line = (nl >= 0 ? rest.slice(0, nl) : rest).trim();
+    const after = nl >= 0 ? rest.slice(nl + 1) : "";
+    if (line.endsWith("」")) { strippedQuote = true; line = line.slice(0, -1).trim(); }
+    const m = line.match(/^(one|spread3|box9|regard|today)\b/);
+    if (m) proposal = m[1];
+    s = (s.slice(0, pIdx) + (after ? "\n" + after : "")).trim();
+  }
+  const parsed = parseReplyChips(s);
+  let text = parsed.text;
+  /* 提案行が「」の内側にあり閉じ括弧を外した場合は戻す */
+  if (strippedQuote && text.startsWith("「") && !text.endsWith("」")) text += "」";
+  return { text: text, chips: parsed.chips, proposal: proposal };
+}
+/* 提案id→実際に引くスプレッドid。デッキ専用展開（box9/regard）は
+   対応デッキでない場合3枚スプレッドに読み替える（ラベルも実動作に合わせる） */
+function proposalDrawId(id) {
+  if (id === "box9") return S.currentDeck === "lenormand" ? "box9" : "spread3";
+  if (id === "regard") return S.currentDeck === "camoin" ? "regard" : "spread3";
+  return id;
+}
+function proposalChipLabel(id) {
+  switch (proposalDrawId(id)) {
+    case "one": return "🃏 1枚引く";
+    case "box9": return "🔲 ルノルマン9枚ボックスで引く";
+    case "regard": return "👀 ルガール展開で引く";
+    case "today": return "🔮 今日の1枚を引く";
+    default: return "🃏 3枚スプレッドで引く";
+  }
+}
+/* Geminiへのスプレッド提案の出力指示（NUMENOSのチャットのみ。
+   ぬったんはカードリーディングをしないため付けない） */
+function geminiProposalInstruction() {
+  return "【スプレッド提案の出力】\n"
+    + "・相手が悩み・相談・迷いを話していて、カードを引くことが助けになりそうなときは、返信本文の中で自然に「よろしければ、3枚スプレッドで見てみましょうか」のように提案し、本文の最後（【返信候補】行の前）に改行して次の形式の行を1行だけ付けてください：【提案】spread3\n"
+    + "・【提案】の後ろには次のどれか1つだけを書いてください：one（1枚引き・軽い相談や今日の指針）／spread3（3枚スプレッド・過去現在未来の流れ）／box9（ルノルマン9枚ボックス・全体像）／regard（カモワン・ルガール展開・視線の先）／today（今日の1枚）\n"
+    + "・現在のデッキは「" + readingDeckLabel(S.currentDeck) + "」です。box9はルノルマンのとき、regardはカモワンのときにだけ提案してください。それ以外のデッキでは one か spread3 を提案してください。\n"
+    + "・悩み・相談でない通常の会話や、すでにカードを引いた直後の解釈の話では提案しないでください。提案は毎回ではなく、本当に合いそうなときだけにしてください。\n"
+    + "・この行は画面のボタンになるため、本文の中で【提案】行そのものに言及しないでください。";
+}
 const CHIP_SETS = {
   numenos: {
     entry: ["最近仕事がしんどい", "人間関係で悩んでる", "将来が不安", "今日の運勢を聞きたい"],
@@ -3416,12 +3533,27 @@ function renderChips() {
   const aiChips = (S.aiChips && S.aiChips.persona === personaKey && S.aiChips.chips && S.aiChips.chips.length)
     ? S.aiChips.chips : null;
   const chips = inMain ? (aiChips || CHIP_SETS[personaKey][mode] || []) : [];
-  const sig = [inMain, personaKey, mode, S.busy, S.isZekkoumon, aiChips ? aiChips.join("") : ""].join("|");
+  /* スプレッド提案アクションチップ（NUMENOSのみ。ぬったんでは出さない） */
+  const proposal = (inMain && personaKey === 'numenos' && S.aiProposal && S.aiProposal.persona === 'numenos' && S.aiProposal.id)
+    ? S.aiProposal.id : null;
+  const sig = [inMain, personaKey, mode, S.busy, S.isZekkoumon, aiChips ? aiChips.join("") : "", proposal || ""].join("|");
   if (sig === chipRenderSig) return;
   chipRenderSig = sig;
   row.innerHTML = '';
   row.classList.toggle('nu', personaKey === 'nu');
-  row.classList.toggle('empty', !chips.length);
+  row.classList.toggle('empty', !chips.length && !proposal);
+  if (proposal) {
+    const ab = document.createElement('button');
+    ab.type = 'button'; ab.className = 'topic-chip action-chip'; ab.textContent = proposalChipLabel(proposal);
+    ab.disabled = S.busy || S.isZekkoumon;
+    ab.addEventListener('click', () => {
+      if (S.busy || S.isZekkoumon) return;
+      S.aiProposal = null;
+      renderChips();
+      runSpreadById(proposalDrawId(proposal));
+    });
+    row.appendChild(ab);
+  }
   chips.forEach(text => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'topic-chip'; b.textContent = text;
@@ -3548,6 +3680,45 @@ function geminiModelChain() {
 }
 function geminiModelChoiceLabel() {
   return geminiModelChoice() === "high" ? "高品質モデル" : "軽量モデル（推奨）";
+}
+/* API使用量カウンター：Gemini API呼び出し回数を日付ごとに新規キーへ記録する
+   （チャット・リーディング・人物メモ要約・接続テスト・モデル切替の再試行など、
+   実際のfetch1回ごとに数える）。既存の保存データには触れない。
+   目安上限は軽量モデルの約500回/日（Google公式保証ではない）。 */
+const GEMINI_USAGE_KEY = "numenos_gemini_usage_v1";
+const GEMINI_USAGE_DAILY_GUIDE = 500;
+function geminiUsageDateKey(d) {
+  d = d || new Date();
+  const pad = (n) => (n < 10 ? "0" : "") + n;
+  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+}
+function loadGeminiUsage() {
+  try {
+    const o = JSON.parse(localStorage.getItem(GEMINI_USAGE_KEY) || "{}");
+    return (o && typeof o === "object" && !Array.isArray(o)) ? o : {};
+  } catch (e) { return {}; }
+}
+function geminiUsageToday() {
+  return Number(loadGeminiUsage()[geminiUsageDateKey()] || 0) || 0;
+}
+function countGeminiUsage() {
+  try {
+    const o = loadGeminiUsage();
+    const today = geminiUsageDateKey();
+    o[today] = (Number(o[today] || 0) || 0) + 1;
+    /* 古い日付は直近14日分だけ残す */
+    Object.keys(o).sort().slice(0, -14).forEach(k => { delete o[k]; });
+    localStorage.setItem(GEMINI_USAGE_KEY, JSON.stringify(o));
+  } catch (e) {}
+  try { renderGeminiUsage(); } catch (e) {}
+}
+/* 返信の自動読み上げトグル（AI設定・既定オフ・新規キーに保存） */
+const AUTO_SPEAK_KEY = "numenos_auto_speak_v1";
+function autoSpeakEnabled() {
+  try { return localStorage.getItem(AUTO_SPEAK_KEY) === "1"; } catch (e) { return false; }
+}
+function setAutoSpeakEnabled(v) {
+  try { localStorage.setItem(AUTO_SPEAK_KEY, v ? "1" : "0"); return true; } catch (e) { return false; }
 }
 /* 人物メモ（カルマメモリーの自動要約）：会話から作る「相手の最近の悩み・
    関心事・状況」の短い要約を新規キーに保存する。既存のカルマメモリー
@@ -3842,6 +4013,7 @@ function geminiTrimPartial(text) {
   return s;
 }
 async function geminiFetchWithTimeout(url, body, ms, apiKey) {
+  countGeminiUsage(); /* 実際のAPI呼び出し1回ごとに数える */
   const headers = { "Content-Type": "application/json" };
   if (apiKey) headers["x-goog-api-key"] = apiKey;
   if (typeof AbortController !== "undefined") {
@@ -3948,7 +4120,176 @@ async function geminiTryModels(buildBody, key) {
   }
   return lastFail || { ok: false, reason: "model-not-found" };
 }
-async function geminiChatReply(userText) {
+/* =========================================================
+   ストリーミング表示（streamGenerateContent・SSE）
+   チャット返信と長文リーディング生成を streamGenerateContent（alt=sse）で
+   受け取り、途中経過を onPartial(蓄積テキスト) で少しずつ表示する。
+   ・【返信候補】【提案】マーカーは streamVisibleText で表示から除去する
+     （マーカーが途中まで届いた状態でも画面に出さない）。
+   ・モデル切替・フォールバックチェーン・エラー分類・thinkingConfig の
+     400再試行は非ストリーミング（geminiTryModels）と同一規則。
+   ・ストリーミングが失敗したら非ストリーミング呼び出しにフォールバックし、
+     それも失敗したら既存のエラー案内＋定型フォールバックに落とす
+     （キー不正・API未有効は再試行しても直らないため即座に返す）。
+   ・読み上げ・コピーは最終確定テキストに対して行う（呼び出し側）。
+   ========================================================= */
+/* ストリーム途中の蓄積テキストから、マーカー以降と途中までのマーカー断片を
+   取り除いて表示用テキストにする */
+function streamVisibleText(raw) {
+  const markers = ["【返信候補】", "【提案】"];
+  let s = String(raw || "");
+  let cut = s.length;
+  markers.forEach(m => { const i = s.indexOf(m); if (i >= 0 && i < cut) cut = i; });
+  s = s.slice(0, cut);
+  /* 末尾がマーカーの途中まで（例：「【返」）なら、その部分は表示しない */
+  for (let len = Math.min(6, s.length); len >= 1; len--) {
+    const tail = s.slice(s.length - len);
+    if (markers.some(m => tail.length < m.length && m.indexOf(tail) === 0)) {
+      s = s.slice(0, s.length - len);
+      break;
+    }
+  }
+  return s;
+}
+/* SSEチャンクのテキスト抽出（蓄積用にtrimしない） */
+function geminiExtractTextRaw(data) {
+  try {
+    const cands = (data && data.candidates) || [];
+    if (!cands.length) return "";
+    const parts = ((cands[0] || {}).content || {}).parts || [];
+    return parts.map(p => p.text || "").join("");
+  } catch (e) { return ""; }
+}
+/* 1モデル分のストリーミング呼び出し。
+   戻り値：成功 {ok:true,text,finishReason}
+           HTTPエラー {ok:false,status,errText}
+           その他 {ok:false,reason:"network"|"stream-unsupported"|"blocked"|"other",detail} */
+async function geminiStreamOnce(model, bodyToSend, key, onPartial) {
+  countGeminiUsage(); /* 実際のAPI呼び出し1回ごとに数える */
+  const headers = { "Content-Type": "application/json", "x-goog-api-key": key };
+  const url = GEMINI_ENDPOINT + model + ":streamGenerateContent?alt=sse";
+  let ctrl = null, timer = null;
+  const arm = (ms) => {
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+  };
+  const disarm = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  let res = null;
+  try {
+    if (typeof AbortController !== "undefined") {
+      ctrl = new AbortController();
+      arm(20000);
+      res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(bodyToSend), signal: ctrl.signal });
+    } else {
+      res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(bodyToSend) });
+    }
+  } catch (e) { disarm(); return { ok: false, reason: "network" }; }
+  if (!res.ok) {
+    let errText = "";
+    try { errText = await res.text(); } catch (e) { errText = ""; }
+    disarm();
+    return { ok: false, status: res.status, errText: errText };
+  }
+  if (!res.body || typeof res.body.getReader !== "function" || typeof TextDecoder === "undefined") {
+    disarm();
+    return { ok: false, reason: "stream-unsupported" };
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder("utf-8");
+  let buf = "", acc = "", finishReason = "", blocked = "";
+  let pendingData = []; /* SSEイベント内の data: 行（空行で確定） */
+  const handleEvent = () => {
+    if (!pendingData.length) return;
+    const dataStr = pendingData.join("\n").trim();
+    pendingData = [];
+    if (!dataStr || dataStr === "[DONE]") return;
+    let data = null;
+    try { data = JSON.parse(dataStr); } catch (e) { return; }
+    const t = geminiExtractTextRaw(data);
+    if (t) {
+      acc += t;
+      if (onPartial) { try { onPartial(acc); } catch (e) {} }
+    }
+    const fr = geminiFinishReason(data);
+    if (fr) finishReason = fr;
+    const bl = geminiBlockReason(data);
+    if (bl) blocked = bl;
+  };
+  const handleLine = (line) => {
+    if (line === "") { handleEvent(); return; }
+    if (line.indexOf("data:") === 0) pendingData.push(line.slice(5).replace(/^ /, ""));
+    /* event: / id: / コメント行は無視する */
+  };
+  try {
+    while (true) {
+      arm(20000); /* 無通信が20秒続いたら打ち切ってフォールバックへ */
+      const chunk = await reader.read();
+      if (chunk.done) break;
+      buf += decoder.decode(chunk.value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf("\n")) >= 0) {
+        const line = buf.slice(0, nl).replace(/\r$/, "");
+        buf = buf.slice(nl + 1);
+        handleLine(line);
+      }
+    }
+    buf += decoder.decode();
+    if (buf) buf.split("\n").forEach(l => handleLine(l.replace(/\r$/, "")));
+    handleEvent(); /* 末尾に空行が無いイベントも取りこぼさない */
+  } catch (e) {
+    disarm();
+    return { ok: false, reason: "network" };
+  }
+  disarm();
+  const text = acc.trim();
+  if (text) return { ok: true, text: text, finishReason: finishReason };
+  if (blocked) return { ok: false, reason: "blocked", detail: blocked };
+  return { ok: false, reason: "other" };
+}
+/* モデル列を順にストリーミングで試す（geminiTryModels と同一の規則） */
+async function geminiStreamTryModels(buildBody, key, onPartial) {
+  const models = geminiModelChain();
+  let lastFail = null;
+  for (let i = 0; i < models.length; i++) {
+    const model = models[i];
+    let bodyToSend = buildBody();
+    let noThinkingRetried = false;
+    let r = null;
+    while (true) {
+      r = await geminiStreamOnce(model, bodyToSend, key, onPartial);
+      if (r.ok) return { ok: true, model: model, text: r.text, finishReason: r.finishReason };
+      if (!noThinkingRetried && r.status === 400 && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
+        noThinkingRetried = true;
+        const retryBody = buildBody();
+        delete retryBody.generationConfig.thinkingConfig;
+        bodyToSend = retryBody;
+        continue;
+      }
+      break;
+    }
+    if (r.status) {
+      const pe = geminiParseError(r.errText);
+      lastFail = { ok: false, reason: geminiClassifyError(r.status, r.errText), status: r.status, code: pe.code, message: pe.message };
+      if (i < models.length - 1 && geminiShouldFallback(r.status, r.errText)) continue;
+      return lastFail;
+    }
+    return { ok: false, reason: r.reason || "other", detail: r.detail };
+  }
+  return lastFail || { ok: false, reason: "model-not-found" };
+}
+/* 生成の共通入口：onPartial があればまずストリーミングを試し、
+   失敗したら従来の非ストリーミング呼び出しにフォールバックする。
+   onPartial が無い呼び出し（人物メモ要約・接続テスト）は従来どおり */
+async function geminiGenerate(buildBody, key, onPartial) {
+  if (onPartial) {
+    const s = await geminiStreamTryModels(buildBody, key, onPartial);
+    if (s.ok) return s;
+    /* キー不正・API未有効は非ストリーミングでも直らないため即座に返す */
+    if (s.reason === "bad-key" || s.reason === "api-not-enabled") return s;
+  }
+  return geminiTryModels(buildBody, key);
+}
+async function geminiChatReply(userText, onPartial) {
   const key = geminiGetKey();
   if (!key) return { ok: false, reason: "no-key" };
   const persona = S.persona === "nu" ? "nu" : "numenos";
@@ -3970,6 +4311,9 @@ async function geminiChatReply(userText) {
     const kbCtx = geminiCardKbContext(userText);
     if (kbCtx) sysParts.push(kbCtx);
   }
+  /* スプレッド提案：悩み相談のときだけ提案マーカーを付けさせる（NUMENOSのみ。
+     ぬったんはカードリーディングをしないため提案もしない） */
+  if (persona !== "nu") sysParts.push(geminiProposalInstruction());
   /* 返信候補チップ：直前の問いかけに答える候補を返信末尾のマーカー行で生成させる */
   sysParts.push(GEMINI_CHIP_INSTRUCTION);
   const sysText = sysParts.join("\n\n");
@@ -3982,18 +4326,20 @@ async function geminiChatReply(userText) {
      maxOutputTokens を 2048→3072 に引き上げ、thinkingLevel は
      geminiBuildBody 側で "MEDIUM" にした（接続テストは thinking なし・
      1024 のまま不変） */
-  const r = await geminiTryModels(function () {
+  /* ストリーミング表示：途中経過はマーカーを除いた形で少しずつ出す。
+     失敗時は geminiGenerate 内で非ストリーミングにフォールバックする */
+  const r = await geminiGenerate(function () {
     return geminiBuildBody({ systemText: sysText, contents: history, maxOutputTokens: 3072, thinking: true });
-  }, key);
+  }, key, onPartial ? function (acc) { onPartial(streamVisibleText(acc)); } : null);
   if (!r.ok) return r;
-  /* 返信候補マーカー行を先に解析して本文から除去する（MAX_TOKENSの
+  /* 返信候補・提案マーカー行を先に解析して本文から除去する（MAX_TOKENSの
      切れ目整形でマーカーごと消えないように）。マーカー行は表示・
      読み上げ・コピーのいずれにも含めない */
-  const parsed = parseReplyChips(r.text);
+  const parsed = parseReplyMarkers(r.text);
   if (!parsed.text) return { ok: false, reason: "other" };
   /* MAX_TOKENSで途切れていても、本文があればそれを使う。
      途中の文は切れ目で整えて返す（切れ目が無ければそのまま） */
-  return { ok: true, text: r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(parsed.text) : parsed.text, chips: parsed.chips, model: r.model };
+  return { ok: true, text: r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(parsed.text) : parsed.text, chips: parsed.chips, proposal: persona !== "nu" ? parsed.proposal : null, model: r.model };
 }
 /* =========================================================
    長文リーディングのGemini生成
@@ -4018,7 +4364,7 @@ function readingCardLine(spec, item, i) {
   line += "\nキーワード： " + (c.kw || []).join(" ／ ");
   return line;
 }
-async function geminiReadingReply(spec) {
+async function geminiReadingReply(spec, onPartial) {
   const key = geminiGetKey();
   if (!key) return { ok: false, reason: "no-key" };
   const sysParts = [GEMINI_SYS_NUMENOS];
@@ -4075,17 +4421,20 @@ async function geminiReadingReply(spec) {
     + "【引いたカードとカード知識（基礎資料の抜粋）】\n" + cardBlocks.join("\n\n")
     + comboText
     + "\n\n上記のカードで、テーマ「" + (spec.theme || "総合") + "」の長文リーディングをお願いします。";
-  const r = await geminiTryModels(function () {
+  /* ストリーミング表示：途中経過はマーカーを除いた形で少しずつ出す。
+     失敗時は geminiGenerate 内で非ストリーミングにフォールバックする */
+  const r = await geminiGenerate(function () {
     return geminiBuildBody({
       systemText: sysParts.join("\n\n"),
       contents: [{ role: "user", parts: [{ text: userText }] }],
       maxOutputTokens: 2048,
       thinking: true
     });
-  }, key);
+  }, key, onPartial ? function (acc) { onPartial(streamVisibleText(acc)); } : null);
   if (!r.ok) return r;
-  /* 返信候補マーカー行を解析して本文から除去する（表示・読み上げ・コピーに含めない） */
-  const parsed = parseReplyChips(r.text);
+  /* 返信候補・提案マーカー行を解析して本文から除去する（表示・読み上げ・コピーに含めない。
+     リーディング直後の再提案はしないため提案は使わない） */
+  const parsed = parseReplyMarkers(r.text);
   let text = r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(parsed.text) : parsed.text;
   text = String(text || "").trim().replace(/^「/, "").replace(/」\s*$/, "").trim();
   if (text.length < 40) return { ok: false, reason: "other" };
@@ -4101,6 +4450,7 @@ function publishAiReading(spec) {
   const templateText = "「" + spec.template + readingFollowUpSuffix(spec.focusCard) + "」";
   S.chipMode = "context";
   S.aiChips = null; /* 引き直しで前の返信候補は消し、文脈チップに戻す */
+  S.aiProposal = null; /* スプレッド提案も引き直しで消す */
   if (!geminiGetKey() || S.persona === "nu") {
     pushMsg('ai', templateText);
     renderChips();
@@ -4111,7 +4461,17 @@ function publishAiReading(spec) {
     + "\n\n✨ チャネリング中… あなた様のための読みを紡いでいます。少しだけお待ちくださいね」";
   const msg = pushMsg('ai', summary, { noSpeak: true });
   renderChips();
-  geminiReadingReply(spec).then(g => {
+  /* ストリーミング表示：生成の途中経過を要約の吹き出しへ少しずつ出す。
+     読み上げ・コピーは最終確定テキストに対して行う */
+  let lastStreamRender = 0;
+  const onPartial = (visible) => {
+    const v = String(visible || "");
+    if (!v.trim()) return;
+    msg.text = v.startsWith("「") ? v : "「" + v;
+    const now = Date.now();
+    if (now - lastStreamRender >= 60) { lastStreamRender = now; updateMsgBubble(msg); }
+  };
+  geminiReadingReply(spec, onPartial).then(g => {
     if (g.ok) {
       msg.text = "「" + g.text + "」";
       /* リーディング末尾の問いかけに答える候補があればチップに使う */
@@ -4124,14 +4484,16 @@ function publishAiReading(spec) {
     renderMsgs();
     renderChips();
     rememberReply(msg.text);
-    if (S.voiceOn) audio.speak(msg.text, "numenos");
+    /* Gemini生成リーディング確定時は自動読み上げ対象。テンプレート
+       フォールバック時は従来どおり Voice ON のときだけ読み上げる */
+    maybeSpeakAiReply(msg.text, g.ok ? "reading" : null, "numenos");
   }).catch(() => {
     msg.text = geminiFailNotice("network", "numenos")
       + "\n（以下は、Geminiではなく従来のテンプレートリーディングです）\n" + templateText;
     renderMsgs();
     renderChips();
     rememberReply(msg.text);
-    if (S.voiceOn) audio.speak(msg.text, "numenos");
+    maybeSpeakAiReply(msg.text, null, "numenos");
   });
 }
 function geminiFailNotice(reason, persona, detail) {
@@ -4214,14 +4576,18 @@ async function generateReply(userText, opts) {
     }
     return local;
   }
-  /* Geminiへ。失敗時はローカル返信へフォールバック（再試行ループなし） */
-  const g = await geminiChatReply(userText);
+  /* Geminiへ。失敗時はローカル返信へフォールバック（再試行ループなし）。
+     opts.onPartial があればストリーミングの途中経過を少しずつ表示する */
+  const g = await geminiChatReply(userText, opts.onPartial || null);
   if (g.ok) {
     /* 返信候補チップ（直前の問いかけに答える候補）が解析できていれば表示に使う。
        無ければ null のまま、従来のルールベースのチップにフォールバックする */
     S.aiChips = g.chips ? { persona: S.persona === "nu" ? "nu" : "numenos", chips: g.chips } : null;
+    /* スプレッド提案（悩み相談への返信のみ・NUMENOSのみ）をアクションチップに使う */
+    S.aiProposal = (g.proposal && S.persona !== "nu") ? { persona: "numenos", id: g.proposal } : null;
     return g.text;
   }
+  S.aiProposal = null;
   /* 失敗の案内は接続テストと同じ分類表示にする：平易な日本語の理由に、
      HTTPステータスとGoogleのエラーコードを添える */
   let notice = geminiFailNotice(g.reason, S.persona, g.detail);
@@ -6079,7 +6445,7 @@ function renderQuickResult(type, cards) {
       const cell = document.createElement('div'); cell.className = 'b9-cell' + (i === 4 ? ' center' : '');
       const pl = document.createElement('div'); pl.className = 'b9-pos'; pl.textContent = BOX9_POS[i];
       cell.appendChild(pl);
-      cell.appendChild(createCardFace(c, S.currentDeck, { size: 'sm', flip: true, fast: true, delay: i * 90 }));
+      cell.appendChild(createCardFace(c, S.currentDeck, { size: 'sm', flip: true, fast: true, delay: Math.min(i * 60, 240) }));
       grid.appendChild(cell);
     });
     host.appendChild(grid);
@@ -6094,7 +6460,7 @@ function renderQuickResult(type, cards) {
       d.appendChild(pos);
     }
     const faceRow = document.createElement('div'); faceRow.className = 'quick-face-row';
-    faceRow.appendChild(createCardFace(c, S.currentDeck, { size: 'md', flip: true, fast: true, delay: i * 160, reversed: S.currentDeck === "camoin" ? !!((S.quickOrients || [])[i]) : false }));
+    faceRow.appendChild(createCardFace(c, S.currentDeck, { size: 'md', flip: true, fast: true, delay: Math.min(i * 110, 220), reversed: S.currentDeck === "camoin" ? !!((S.quickOrients || [])[i]) : false }));
     d.appendChild(faceRow);
     const hd = document.createElement('div'); hd.className = 'qc-head';
     const ic = document.createElement('span'); ic.className = 'qc-icon'; ic.textContent = c.icon;
@@ -6300,6 +6666,7 @@ async function send(overrideText) {
      ルールベースの続き候補を表示する */
   noteUserUtteranceForMemo();
   S.aiChips = null;
+  S.aiProposal = null;
   S.chipMode = S.chipMode === 'context' ? 'follow2' : (S.chipMode === 'entry' ? 'follow' : (S.chipMode === 'follow' ? 'follow2' : S.chipMode));
   renderChips();
 
@@ -6403,13 +6770,41 @@ async function send(overrideText) {
   }
 
   S.busy = true; renderHeader(); renderMsgs();
+  /* ストリーミング表示：Gemini返信の途中経過を吹き出しへ少しずつ出す。
+     ローカル即答・キーなし等で途中経過が来なければ従来どおり一括表示。
+     読み上げ・コピーは最終確定テキストに対して行う */
+  let streamMsg = null;
+  let lastStreamRender = 0;
+  const onPartial = (visible) => {
+    const v = String(visible || "");
+    if (!v.trim()) return;
+    if (!streamMsg) {
+      streamMsg = { id: 'ai-stream-' + Date.now(), role: 'ai', text: v, isSystem: false, imagePreview: null, streaming: true };
+      S.msgs.push(streamMsg);
+      renderMsgs();
+      return;
+    }
+    streamMsg.text = v;
+    const now = Date.now();
+    if (now - lastStreamRender >= 60) { lastStreamRender = now; updateMsgBubble(streamMsg); }
+  };
   try {
-    let reply = await generateReply(actualText);
+    let reply = await generateReply(actualText, { onPartial: onPartial });
     if (S.persona === "nu" && S.nuttanTurnCount >= 2) {
       reply = reply.replace(/」\s*$/, "") + " ……。そんなことより！そち、わっちへのありがとうは？感謝の言葉がまだだぬ！早く言うだぬ！！」";
     }
     S.busy = false;
-    pushMsg('ai', reply);
+    /* ローカル即答の図鑑ダンプ（基礎資料の羅列）は自動読み上げの対象外 */
+    const speakKind = /基礎資料(に基づいて|から正確に)/.test(reply) ? 'kb' : 'chat';
+    if (streamMsg) {
+      streamMsg.text = reply;
+      delete streamMsg.streaming;
+      renderMsgs();
+      rememberReply(reply);
+      maybeSpeakAiReply(reply, speakKind, S.persona);
+    } else {
+      pushMsg('ai', reply, { speakKind: speakKind });
+    }
     renderChips(); /* Gemini生成の返信候補があれば直前の問いかけに合うチップに更新 */
     detectMohs(reply);
     S.turnsSinceMemoryExtract += 1;
@@ -6435,9 +6830,18 @@ async function send(overrideText) {
   } catch (err) {
     S.busy = false;
     renderChips();
-    pushMsg('ai', S.persona === "numenos"
+    const errText = S.persona === "numenos"
       ? "「あなた様、申し訳ありません。現在、宇宙の電離層にカオスノイズが混入し通信が途絶しております✨」"
-      : "「あぁん！？通信がクソ重くてわっちの溢れる才能が電脳世界に詰まっちゃっただぬ！！」");
+      : "「あぁん！？通信がクソ重くてわっちの溢れる才能が電脳世界に詰まっちゃっただぬ！！」";
+    if (streamMsg) {
+      streamMsg.text = errText;
+      delete streamMsg.streaming;
+      renderMsgs();
+      rememberReply(errText);
+      maybeSpeakAiReply(errText, 'chat', S.persona);
+    } else {
+      pushMsg('ai', errText);
+    }
   } finally {
     renderHeader();
   }
@@ -7089,6 +7493,16 @@ const GUIDE_KEY = "numenos_howto_seen_v1";
 function guideSeen() { try { return localStorage.getItem(GUIDE_KEY) === "1"; } catch (e) { return true; } }
 function openGuide() { openOverlay('guideOv'); }
 /* ===== Gemini AI設定画面 ===== */
+/* API使用量の表示（AI設定）。今日の使用回数と、軽量モデルの目安上限
+   （約500回/日・Google公式保証ではない）に対する残りの目安を示す。
+   高品質モデルは上限がずっと少ない可能性がある旨も注記する */
+function renderGeminiUsage() {
+  const el = $('geminiUsageText'); if (!el) return;
+  const used = geminiUsageToday();
+  const remain = Math.max(0, GEMINI_USAGE_DAILY_GUIDE - used);
+  el.innerHTML = "今日の使用回数：<b>" + used + "回</b>（目安上限 約" + GEMINI_USAGE_DAILY_GUIDE + "回/日・残り約" + remain + "回）"
+    + "<small>上限は軽量モデルの目安で、Googleの公式保証ではありません。実際の上限はアカウントやモデルにより変わります。高品質モデルは1日の上限がずっと少ない可能性があります。回数はこの端末での記録です（チャット・リーディング・人物メモ要約・接続テストなど、実際のAPI呼び出しを数えています）。</small>";
+}
 function renderGeminiSettings() {
   const st = $('geminiKeyStatus'); if (!st) return;
   const masked = geminiMaskedKey();
@@ -7102,6 +7516,9 @@ function renderGeminiSettings() {
   document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === choice; });
   const note = $('geminiModelNote');
   if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストも選択中のモデルで実行します。高品質モデルが上限・混雑などで使えないときは、自動で軽量モデルに切り替えて続けます。";
+  renderGeminiUsage();
+  const ast = $('autoSpeakToggle');
+  if (ast) ast.checked = autoSpeakEnabled();
 }
 function openGeminiSettings() { renderGeminiSettings(); openOverlay('geminiOv'); }
 function saveGeminiKey() {
@@ -7408,6 +7825,19 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   });
   const copyChatBtnEl = $('copyChatBtn'); if (copyChatBtnEl) copyChatBtnEl.addEventListener('click', copyChatHistory);
+  /* 返信の自動読み上げトグル（AI設定・既定オフ） */
+  const autoSpeakEl = $('autoSpeakToggle');
+  if (autoSpeakEl) autoSpeakEl.addEventListener('change', () => {
+    setAutoSpeakEnabled(autoSpeakEl.checked);
+    if (!autoSpeakEl.checked) audio.clearVoice();
+    const msg = $('geminiKeyMsg');
+    if (msg) {
+      msg.style.color = "#6ee7b7";
+      msg.textContent = autoSpeakEl.checked
+        ? "返信の自動読み上げをオンにしました。次の返信から読み上げます。"
+        : "返信の自動読み上げをオフにしました。";
+    }
+  });
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   $('airconToggle').addEventListener('click', () => { if (!S.isZekkoumon) { S.isAirConOn = !S.isAirConOn; S.airConTurns = 0; renderHeader(); } });
   $('bgmBtn').addEventListener('click', toggleBgm);
