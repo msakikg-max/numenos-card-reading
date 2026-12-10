@@ -2768,6 +2768,10 @@ const S = {
   geminiNoKeyNudged: false,
   /* 会話の入口チップの状態（entry=入口／context=カードを引いた直後／follow・follow2=送信後の続き候補） */
   chipMode: "entry",
+  /* Gemini返信に付いてきた返信候補チップ（{persona, chips:[...]}）。
+     直前の問いかけに答える候補を優先表示し、送信・引き直しで消す。
+     null のときは従来のルールベースのチップにフォールバックする */
+  aiChips: null,
   /* 人物メモ（自動要約）の生成中フラグ（二重生成防止） */
   personMemoUpdating: false
 };
@@ -3338,9 +3342,55 @@ function pushMsg(role, text, opts) {
    ・カードを引いた直後（context）：そのカードへの文脈質問
      （ぬったんモードではカードリーディングをしないため出さない）
    ・送信後（follow／follow2）：続きの候補に更新する
+   ・Gemini返信の直後：返信末尾の【返信候補】マーカー行から解析した
+     候補（S.aiChips）を優先表示する。直前の問いかけに答える候補に
+     なるよう、生成側のシステム指示で候補3件を付けさせている。
+     解析できない・ローカル即答のときは従来のルールベースに戻る。
    タップするとその文をそのまま送信する（send 経由なので
    既存の返信ルール・NG判定・天気判定などはそのまま働く）。
    ========================================================= */
+/* Geminiへの返信候補の出力指示（チャット両ペルソナ＋長文リーディング共通）。
+   本文の最後に【返信候補】候補1|候補2|候補3 の行を付けさせ、
+   parseReplyChips で本文から除去してチップにする。マーカー行は
+   画面表示・読み上げ・コピーのいずれにも含めない。 */
+const GEMINI_CHIP_INSTRUCTION = "【返信候補の出力】\n"
+  + "・返信本文の最後に、改行して次の形式の行を必ず1行だけ付けてください：【返信候補】候補1|候補2|候補3\n"
+  + "・候補は、相手（ユーザー）が次に言いそうな短い発言を3件、各15字程度まで。相手の立場の言葉で書いてください（自分の口調や「あなた様」「〜だぬ」は使わないでください）。\n"
+  + "・自分が相手に質問した場合は、その質問への答えになる候補を優先してください。質問していない場合は、自然な次の話題・感想・深掘りの候補にしてください。\n"
+  + "・この行は画面の候補ボタンになるため、本文の中で候補に言及しないでください。候補の中に「|」や改行を含めないでください。";
+/* Gemini返信から【返信候補】マーカー行を解析して本文から除去する。
+   戻り値 { text: マーカーを除いた本文, chips: 候補配列 or null }。
+   マーカーが無い・候補が2件未満・長すぎる等の場合は chips=null とし、
+   呼び出し側で従来のルールベースのチップにフォールバックする。
+   マーカー行そのものは解析成否にかかわらず必ず本文から取り除く。 */
+function parseReplyChips(raw) {
+  const s = String(raw || "");
+  const marker = "【返信候補】";
+  const idx = s.lastIndexOf(marker);
+  if (idx < 0) return { text: s.trim(), chips: null };
+  let body = s.slice(0, idx).trim();
+  const rest = s.slice(idx + marker.length);
+  const nl = rest.indexOf("\n");
+  let line = (nl >= 0 ? rest.slice(0, nl) : rest).trim();
+  const after = nl >= 0 ? rest.slice(nl + 1).trim() : "";
+  /* 本文が「」で囲まれ、マーカーが閉じ括弧の内側にある場合は括弧を戻す */
+  let closeQuote = false;
+  if (line.endsWith("」")) { closeQuote = true; line = line.slice(0, -1).trim(); }
+  const seen = {};
+  const chips = [];
+  line.split(/[|｜]/).forEach(part => {
+    const c = part.trim()
+      .replace(/^[-・*•]+/, "")
+      .replace(/^[0-9０-９]+[.、)）]\s*/, "")
+      .replace(/^[「『"“]/, "")
+      .replace(/[」』"”]$/, "")
+      .trim();
+    if (c.length >= 1 && c.length <= 20 && !seen[c]) { seen[c] = true; chips.push(c); }
+  });
+  if (after) body = (body + "\n" + after).trim();
+  if (closeQuote && body && !body.endsWith("」")) body += "」";
+  return { text: body, chips: chips.length >= 2 ? chips.slice(0, 3) : null };
+}
 const CHIP_SETS = {
   numenos: {
     entry: ["最近仕事がしんどい", "人間関係で悩んでる", "将来が不安", "今日の運勢を聞きたい"],
@@ -3362,8 +3412,11 @@ function renderChips() {
   const personaKey = S.persona === 'nu' ? 'nu' : 'numenos';
   /* ぬったんモードではカード文脈チップを出さない（カードリーディングをしないルール） */
   const mode = (personaKey === 'nu' && S.chipMode === 'context') ? 'entry' : (S.chipMode || 'entry');
-  const chips = inMain ? (CHIP_SETS[personaKey][mode] || []) : [];
-  const sig = [inMain, personaKey, mode, S.busy, S.isZekkoumon].join("|");
+  /* Gemini生成の返信候補があればそれを優先（ペルソナが変わっていたら使わない） */
+  const aiChips = (S.aiChips && S.aiChips.persona === personaKey && S.aiChips.chips && S.aiChips.chips.length)
+    ? S.aiChips.chips : null;
+  const chips = inMain ? (aiChips || CHIP_SETS[personaKey][mode] || []) : [];
+  const sig = [inMain, personaKey, mode, S.busy, S.isZekkoumon, aiChips ? aiChips.join("") : ""].join("|");
   if (sig === chipRenderSig) return;
   chipRenderSig = sig;
   row.innerHTML = '';
@@ -3454,10 +3507,13 @@ function initVoiceInput() {
        埋め込んだ基礎資料から答えるローカル回答（6b）。AIに
        カードの意味を作らせない。ぬったんはカード質問を断る。
        ただし「関連・解釈」タイプ（カード同士の関連・組み合わせ・
-       引いたカードとの関係：isRelationInterpretationQuestion）は
-       ローカル即答せず (2) の Gemini へ回し、言及カード最大3枚＋
-       組み合わせ資料＋引いたカード／スプレッドの文脈を渡して
-       結びつけた解釈をさせる（ぬったんは従来どおり断る）。
+       引いたカードとの関係：isRelationInterpretationQuestion）と、
+       「このカードを仕事に当てはめると？」のような解釈の質問
+       （isInterpretationQuestion）はローカル即答せず (2) の Gemini へ
+       回し、言及カード最大3枚＋組み合わせ資料＋引いたカード／
+       スプレッドの文脈を渡して解釈させる（ぬったんは従来どおり断る）。
+       キーワード検索の即答は、明示的にカード一覧・検索を求める質問
+       （isExplicitKeywordSearch：「仕事に関するカードは？」等）に限る。
    (2) 自由会話・リーディングに基づく相談は、APIキーが設定
        されていれば Google Gemini に聞く。失敗時はローカル
        返信へフォールバックし、理由をペルソナの口調で伝える。
@@ -3669,10 +3725,13 @@ function geminiCardKbContext(userText) {
     });
   });
   const relationQ = isRelationInterpretationQuestion(userText);
+  const interpQ = relationQ || isInterpretationQuestion(userText);
   /* 関連・解釈タイプの質問では、言及されたカードに加えて、現在のセッションで
      引いたカード（直近のリーディング）も候補に含める（最大3枚まで）。
-     例：「先ほど引いたコウノトリとの関連で…」は、直近リーディングのコウノトリを指す */
-  if (relationQ) {
+     例：「先ほど引いたコウノトリとの関連で…」は、直近リーディングのコウノトリを指す。
+     「このカードを仕事に当てはめると？」のような解釈の質問でも、直近に引いた
+     カードの抜粋を渡して、そのカードをテーマに当てはめて解釈させる */
+  if (interpQ) {
     const rd = lastReadingCards();
     if (rd) {
       rd.cards.forEach(c => {
@@ -3696,6 +3755,8 @@ function geminiCardKbContext(userText) {
     }
     if (comboLines.length) out += "\n\n【組み合わせ資料（知識ベースの記載）】\n" + comboLines.join("\n");
     out += "\n\n【関連・解釈の指示】この質問は、カード同士の関連・組み合わせの解釈を求めています。カード情報の羅列（図鑑データのダンプ）で答えず、上記の各カードの意味を結びつけて、一つの解釈として答えてください。組み合わせ資料があるペアはその記載を優先してください。記載がないペアでも、個々のカードの抜粋にある意味・キーワードを結びつける解釈は構いませんが、抜粋にない意味そのものは作らないでください。引いたカード同士やスプレッドとの関係を尋ねられている場合は、【直近のリーディング】【それまでのリーディング】のカードとも結びつけてください。";
+  } else if (interpQ) {
+    out += "\n\n【解釈の指示】この質問は、引いたカードや会話の文脈の解釈を求めています（例：カードを仕事・恋愛などのテーマに当てはめる）。キーワードに該当するカードの一覧や、カード情報の羅列（図鑑データのダンプ）で答えず、上記の抜粋にある意味・キーワードを土台に、直近に引いたカードを相手の状況や尋ねられたテーマに当てはめて、一つの解釈として答えてください。抜粋にない意味そのものは作らないでください。";
   }
   out += "\n（カードの事実に触れるときは、この抜粋の範囲だけで話してください。抜粋に無いことは作らないでください。）";
   return out;
@@ -3909,6 +3970,8 @@ async function geminiChatReply(userText) {
     const kbCtx = geminiCardKbContext(userText);
     if (kbCtx) sysParts.push(kbCtx);
   }
+  /* 返信候補チップ：直前の問いかけに答える候補を返信末尾のマーカー行で生成させる */
+  sysParts.push(GEMINI_CHIP_INSTRUCTION);
   const sysText = sysParts.join("\n\n");
   const history = geminiHistory();
   if (!history.length || history[history.length - 1].parts[0].text !== userText) {
@@ -3923,9 +3986,14 @@ async function geminiChatReply(userText) {
     return geminiBuildBody({ systemText: sysText, contents: history, maxOutputTokens: 3072, thinking: true });
   }, key);
   if (!r.ok) return r;
+  /* 返信候補マーカー行を先に解析して本文から除去する（MAX_TOKENSの
+     切れ目整形でマーカーごと消えないように）。マーカー行は表示・
+     読み上げ・コピーのいずれにも含めない */
+  const parsed = parseReplyChips(r.text);
+  if (!parsed.text) return { ok: false, reason: "other" };
   /* MAX_TOKENSで途切れていても、本文があればそれを使う。
      途中の文は切れ目で整えて返す（切れ目が無ければそのまま） */
-  return { ok: true, text: r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(r.text) : r.text, model: r.model };
+  return { ok: true, text: r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(parsed.text) : parsed.text, chips: parsed.chips, model: r.model };
 }
 /* =========================================================
    長文リーディングのGemini生成
@@ -3963,7 +4031,9 @@ async function geminiReadingReply(spec) {
     + "・長さは500〜900字程度。【見出し】を使ってよいですが、見出しの羅列にしないでください。\n"
     + "・最後に、会話が続くような相手の状況に即した具体的な問いを1つまで添えてよいです（無理に付けなくて構いません）。\n"
     + "・医療・法律・金銭の断定的助言はせず、考え方のヒントに留めてください。\n"
-    + "・本文だけを出力してください。全体を「」で囲まないでください。");
+    + "・本文だけを出力してください。全体を「」で囲まないでください（末尾の【返信候補】行だけは例外です）。");
+  /* リーディング末尾の問いかけに答える候補チップも同じマーカー方式で生成させる */
+  sysParts.push(GEMINI_CHIP_INSTRUCTION);
   const convoCtx = geminiConversationContext();
   if (convoCtx) sysParts.push(convoCtx);
   const karmaCtx = geminiKarmaContext();
@@ -4014,10 +4084,12 @@ async function geminiReadingReply(spec) {
     });
   }, key);
   if (!r.ok) return r;
-  let text = r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(r.text) : r.text;
+  /* 返信候補マーカー行を解析して本文から除去する（表示・読み上げ・コピーに含めない） */
+  const parsed = parseReplyChips(r.text);
+  let text = r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(parsed.text) : parsed.text;
   text = String(text || "").trim().replace(/^「/, "").replace(/」\s*$/, "").trim();
   if (text.length < 40) return { ok: false, reason: "other" };
-  return { ok: true, text: text, model: r.model };
+  return { ok: true, text: text, chips: parsed.chips, model: r.model };
 }
 /* リーディングを会話へ出す共通処理。
    キーなし・ぬったんモードでは従来どおりテンプレートを即時表示する
@@ -4028,6 +4100,7 @@ async function geminiReadingReply(spec) {
 function publishAiReading(spec) {
   const templateText = "「" + spec.template + readingFollowUpSuffix(spec.focusCard) + "」";
   S.chipMode = "context";
+  S.aiChips = null; /* 引き直しで前の返信候補は消し、文脈チップに戻す */
   if (!geminiGetKey() || S.persona === "nu") {
     pushMsg('ai', templateText);
     renderChips();
@@ -4041,18 +4114,22 @@ function publishAiReading(spec) {
   geminiReadingReply(spec).then(g => {
     if (g.ok) {
       msg.text = "「" + g.text + "」";
+      /* リーディング末尾の問いかけに答える候補があればチップに使う */
+      if (g.chips) S.aiChips = { persona: "numenos", chips: g.chips };
     } else {
       let notice = geminiFailNotice(g.reason, "numenos", g.detail);
       if (g.status) notice += "\n（HTTPステータス：" + g.status + (g.code ? "／エラーコード：" + g.code : "") + "）";
       msg.text = notice + "\n（以下は、Geminiではなく従来のテンプレートリーディングです）\n" + templateText;
     }
     renderMsgs();
+    renderChips();
     rememberReply(msg.text);
     if (S.voiceOn) audio.speak(msg.text, "numenos");
   }).catch(() => {
     msg.text = geminiFailNotice("network", "numenos")
       + "\n（以下は、Geminiではなく従来のテンプレートリーディングです）\n" + templateText;
     renderMsgs();
+    renderChips();
     rememberReply(msg.text);
     if (S.voiceOn) audio.speak(msg.text, "numenos");
   });
@@ -4105,17 +4182,25 @@ async function generateReply(userText, opts) {
     return localBrainReply(userText, opts);
   }
   /* 関連・解釈タイプの質問（カード同士の関連・組み合わせ・引いたカードとの
-     関係など）は、ローカル即答（図鑑データの羅列）には回さず Gemini へ回す。
-     ただしぬったんモードでは従来どおりカードリーディングを断る（ローカル拒否）。 */
-  const relationQ = isRelationInterpretationQuestion(userText);
-  if (relationQ && S.persona === "nu") {
+     関係、「このカードを仕事に当てはめると？」のような解釈の質問など）は、
+     ローカル即答（図鑑データの羅列・キーワード検索）には回さず Gemini へ回す。
+     ただしぬったんモードでは従来どおりカードリーディングを断る（ローカル拒否。
+     カードに言及しない一般的な続き質問は、ぬったんでも通常の会話として扱う）。 */
+  /* 明示的なキーワード検索（「仕事に関するカードは？」等）は、関連・解釈タイプの
+     判定より優先してローカル即答へ回す。入口条件に明示的検索判定そのものを含める
+     （isTarotFactQuestion 経由の間接判定だけに頼らない） */
+  const explicitSearch = isExplicitKeywordSearch(userText);
+  const relationQ = !explicitSearch && isRelationInterpretationQuestion(userText);
+  const interpQ = !explicitSearch && (relationQ || isInterpretationQuestion(userText));
+  if (S.persona === "nu" && (relationQ || (interpQ && /(カード|スプレッド|リーディング)/.test(userText)))) {
     await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
     return localBrainReply(userText, opts);
   }
   /* カードの事実質問は基礎資料ルート（ローカル）を最優先。AIに意味を作らせない。
-     ローカル即答は「単一カードの事実を直接聞く質問」に限る（関連・解釈タイプは
-     上の relationQ で除外済み） */
-  if (!relationQ && isTarotFactQuestion(userText) && knowledgeAnswer(userText, "numenos")) {
+     ローカル即答は「単一カードの事実を直接聞く質問」と明示的なキーワード検索に
+     限る（関連・解釈タイプは上の interpQ で除外済み。明示的検索は explicitSearch で
+     直接入口に入る。ぬったんモードでは localBrainReply 側で従来どおり断る） */
+  if ((explicitSearch || (!interpQ && isTarotFactQuestion(userText))) && knowledgeAnswer(userText, "numenos")) {
     await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
     return localBrainReply(userText, opts);
   }
@@ -4131,7 +4216,12 @@ async function generateReply(userText, opts) {
   }
   /* Geminiへ。失敗時はローカル返信へフォールバック（再試行ループなし） */
   const g = await geminiChatReply(userText);
-  if (g.ok) return g.text;
+  if (g.ok) {
+    /* 返信候補チップ（直前の問いかけに答える候補）が解析できていれば表示に使う。
+       無ければ null のまま、従来のルールベースのチップにフォールバックする */
+    S.aiChips = g.chips ? { persona: S.persona === "nu" ? "nu" : "numenos", chips: g.chips } : null;
+    return g.text;
+  }
   /* 失敗の案内は接続テストと同じ分類表示にする：平易な日本語の理由に、
      HTTPステータスとGoogleのエラーコードを添える */
   let notice = geminiFailNotice(g.reason, S.persona, g.detail);
@@ -4239,6 +4329,9 @@ function kbCardSummary(deck, c) {
 }
 function knowledgeAnswer(text, persona) {
   const t = text || "";
+  /* 解釈を求める質問は基礎資料の即答対象ではない（Geminiの解釈へ回す）。
+     呼び出し側の振り分けに加えた二重のガード */
+  if (isInterpretationQuestion(t)) return null;
   const deckHint = t.includes("ルノルマン") ? "lenormand" : (t.includes("カモワン") || t.includes("マルセイユ")) ? "camoin" : t.includes("ボイジャー") ? "voyager" : null;
   const drawIntent = /(引いて|引きたい|占って|占いたい)/.test(t);
   const knowMarker = /(意味|キーワード|視線|数秘|組み合わせ|コンビ|インセット|逆位置|正位置|スート|色|象徴|読み方|手引き|手順|とは|教えて|知りたい|一覧|歴史)/.test(t);
@@ -4313,10 +4406,11 @@ function knowledgeAnswer(text, persona) {
     return wrap(body);
   }
   /* 5) キーワードからカードを探す（部分一致：3デッキのキーワード＋意味フィールドを検索し、該当カードを列挙して答える。
-        該当が本当にない場合のみ「情報なし」。検索語は「教えて」等の定型文に奪われないよう定型文を除いてから決める） */
+        該当が本当にない場合のみ「情報なし」。検索語は「教えて」等の定型文に奪われないよう定型文を除いてから決める）。
+        ただし発動は明示的にカード一覧・検索を求める質問（isExplicitKeywordSearch）に限定する。
+        「このカードを仕事に当てはめると？」のような解釈の質問を横取りしない */
   const kwExplicit = t.includes("カード") || t.includes("キーワード");
-  const bareCardQuery = /(のカード|キーワード)(です|だ|をください)?[？?]?$/.test(t.trim());
-  if ((kwExplicit && (qMark || knowMarker || bareCardQuery)) || (!kwExplicit && t.trim().length <= 3)) {
+  if (isExplicitKeywordSearch(t) || t.trim().length <= 3) {
     /* 質問の定型文を取り除いた本文（「愛のカードを教えて」→「愛のカードを」） */
     const tCore = t.replace(/教えてください|教えて下さい|おしえてください|教えて|おしえて/g, "");
     let term = "";
@@ -4380,6 +4474,9 @@ function knowledgeAnswer(text, persona) {
   }
   /* 7) タロットの話題だが資料にヒットしない → 推測せず「情報なし」 */
   if (/(タロット|カード|ルノルマン|カモワン|ボイジャー|マルセイユ|大アルカナ|小アルカナ|視線|数秘|組み合わせ|インセット|逆位置|正位置|スート|象徴)/.test(t) && (qMark || knowMarker)) return noInfo();
+  /* 明示的なキーワード検索だが検索語・該当カードを特定できなかった場合も、
+     Geminiへ流して推測させず、ローカルで「情報なし」と返す */
+  if (isExplicitKeywordSearch(t)) return noInfo();
   return null;
 }
 
@@ -4449,6 +4546,51 @@ function kbPairComboExcerpt(a, b) {
   if (LENORMAND_COMBOS[k2]) return LENORMAND_COMBOS[k2];
   return "";
 }
+/* 明示的にカード一覧・キーワード検索を求める質問かどうか。
+   キーワード検索のローカル即答（該当カードの列挙）はこれに限定する。
+   例：「仕事に関するカードは？」「仕事の意味を持つカードを教えて」
+       「愛のカードを教えて」「「変化」のカードは？」→ true
+       「このカードを仕事に当てはめると？」→ false（解釈の質問） */
+function isExplicitKeywordSearch(t) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (/(に関する|に関連する|に関連した|を表す|を象徴する|の意味を持つ|の意味をもつ|という意味の|がテーマの|に該当する|のキーワードを持つ|のキーワードを含む|キーワードに含まれる)/.test(s) && /カード/.test(s)) return true;
+  if (/カード(一覧|リスト)/.test(s) || (/一覧/.test(s) && /カード/.test(s))) return true;
+  if (/(どんな|どの|何の)カード(が|は|を)?(ある|ありますか)/.test(s)) return true;
+  /* 引用語＋のカード（「仕事」のカードを教えて） */
+  if (/[「『"“][^」』"”]{1,12}[」』"”](の|という|って)?カード/.test(s)) return true;
+  /* Xのカード（は？／を教えて／って何？）：Xが指示語でない短い検索語のときだけ */
+  const m = s.match(/^(.{1,8}?)のカード(は|を|って|です|だ)?(どれ|何|教えて|ください|下さい)?[？?！!。]?$/);
+  if (m && !/(この|その|あの|どの|引いた|さっき|先ほど|先程)/.test(m[1])) return true;
+  /* キーワードで探す言い回し（このカードのキーワードは？のような単一カードの事実質問は除く） */
+  if (/キーワード/.test(s) && /(カード|探|検索|一覧)/.test(s) && !/(このカード|そのカード|あのカード|引いたカード)/.test(s)) return true;
+  return false;
+}
+/* 引いたカードや文脈の「解釈」を求める質問かどうか。true のものは
+   キーワード検索などのローカル即答に横取りさせず、Geminiへ回して
+   直近に引いたカードの知識ベース抜粋と会話文脈で解釈させる。
+   例：「このカードを仕事に当てはめると？」「恋愛面ではどう読める？」
+       「気をつけることは？」「このカードの意味は？」→ true
+       「コウノトリの意味は？」→ false（単一カードの事実質問・ローカル即答）
+       「仕事に関するカードは？」→ false（明示的な検索・ローカル即答） */
+function isInterpretationQuestion(t) {
+  const s = String(t || "");
+  if (!s) return false;
+  if (isExplicitKeywordSearch(s)) return false;
+  /* 当てはめ・読み解き系の動詞 */
+  if (/(当てはめ|当てはまる|あてはめ|どう読める|どう読む|読み取れる|読み解い|解釈して|解釈すると|どう解釈)/.test(s)) return true;
+  /* 引いたカードへの指示語＋解釈を求める言い回し */
+  const drawnRef = /(このカード|そのカード|あのカード|引いたカード|さっきのカード|先ほどのカード|先程のカード|この一枚|この1枚|このスプレッド|この結果)/.test(s);
+  if (drawnRef && /(どう|どんな|何を|なにを|って何|何ですか|意味|キーワード|気をつけ|注意|アドバイス|教えて|読める|示して|表して)/.test(s)) return true;
+  /* テーマ（〜面）への適用を聞く言い回し */
+  if (/(恋愛面|仕事面|金運面|健康面|人間関係面)/.test(s)) return true;
+  if (/(面では|面で|については|に関しては|の面).{0,10}(どう|どんな)/.test(s) && /(カード|読める|読む|解釈|意味|リーディング|スプレッド)/.test(s)) return true;
+  /* 気をつけること・注意点・アドバイスを求める続き質問
+     （「アドバイスのカードは？」のような検索は上で除外済み） */
+  if (/(気をつけること|気をつけた方がいい|気をつけたほうがいい|注意すべき|注意点は|アドバイス(は|を|ください|下さい|ちょうだい|欲しい|ほしい))/.test(s)
+      && !/(カード|キーワード)/.test(s.replace(/このカード|そのカード|あのカード/g, ""))) return true;
+  return false;
+}
 /* 「関連・解釈」タイプの質問かどうか。true のものはローカル即答（単一カードの
    事実回答）には回さず、Geminiへ回して2枚の意味を結びつけた解釈をさせる。
    判定（いずれか該当で true）：
@@ -4463,6 +4605,10 @@ function kbPairComboExcerpt(a, b) {
 function isRelationInterpretationQuestion(t) {
   const s = String(t || "");
   if (!s) return false;
+  /* 明示的なキーワード検索は関連・解釈タイプではない（ローカル即答へ）。
+     「仕事に関するカードは？」「仕事に関連するカードは？」の「関連」等の語で
+     Gemini行きに横取りしない */
+  if (isExplicitKeywordSearch(s)) return false;
   const found = kbFindCards(s);
   const nameKeys = {};
   found.forEach(f => {
@@ -4482,8 +4628,13 @@ function isRelationInterpretationQuestion(t) {
   if (/(スプレッド|ボックス)/.test(s) && /(関連|関係|合わせ|一緒|全体|解釈|つながり)/.test(s)) return true;
   return false;
 }
-/* タロットの「事実質問」かどうか。true のものだけ基礎資料ルート（情報なし含む）へ送る */
+/* タロットの「事実質問」かどうか。true のものだけ基礎資料ルート（情報なし含む）へ送る。
+   解釈を求める質問（このカードを〜に当てはめると？等）は事実質問ではない：
+   キーワード検索に横取りさせず Gemini の解釈へ回す */
 function isTarotFactQuestion(t) {
+  if (isInterpretationQuestion(t)) return false;
+  /* 明示的なキーワード検索（仕事に関するカードは？等）は基礎資料ルートへ */
+  if (isExplicitKeywordSearch(t)) return true;
   const knowMarker = /(意味|キーワード|視線|数秘|組み合わせ|コンビ|インセット|逆位置|正位置|スート|象徴|読み方|手引き|手順|歴史|強振動)/.test(t);
   const qMark = /(？|\?|教えて|とは|って何|ですか|ますか|知りたい|聞きたい|一覧)/.test(t);
   if (/(引いて|引きたい|占って|占いたい)/.test(t) && !knowMarker) return false;
@@ -4829,8 +4980,9 @@ function localBrainReply(text, opts) {
      ただしぬったんはカードリーディングに飽きてしまった姿なので、ぬったんモードでは
      カードの知識回答もせず、チャット・遊びへ誘導する（知識回答はヌメノス／速引き専用） */
   if (p === 'nu') {
-    /* ぬったんのカード拒否は関連・解釈タイプの質問でも維持する（関連質問でも占わない） */
-    if ((isTarotFactQuestion(t) && knowledgeAnswer(t, 'numenos')) || (isRelationInterpretationQuestion(t) && kbFindCards(t).length > 0)) return "「" + nuttanize(variedPick([
+    /* ぬったんのカード拒否は関連・解釈タイプの質問でも維持する（関連質問でも占わない。
+       「このカードを仕事に当てはめると？」のような解釈の質問も断る） */
+    if (((isExplicitKeywordSearch(t) || isTarotFactQuestion(t)) && knowledgeAnswer(t, 'numenos')) || (isRelationInterpretationQuestion(t) && kbFindCards(t).length > 0) || (isInterpretationQuestion(t) && /(カード|スプレッド|リーディング)/.test(t))) return "「" + nuttanize(variedPick([
       "カードの話だぬ？わっちはカードリーディングに飽きてしまっただぬ！ぬったんモードではカードは引かないし、意味も読まないだぬ。カードのことはヌメノスに聞くか、トップの「カード速引き」で見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！👑",
       "またカードだぬか……わっちは飽きただぬ。カードリーディングはヌメノスの仕事だぬ、わっちは遊び担当だぬ！壁・ラダー・検問・アミダ、どれで遊ぶだぬ？",
       "ふん、カードの質問は却下だぬ！わっちはカードに飽きてしまった姿だぬからな。代わりにわっちの宇宙一の雑談を聞かせてやるだぬ。ありがたく思うだぬよ！"
@@ -4839,7 +4991,7 @@ function localBrainReply(text, opts) {
     /* タロットの事実質問のときだけ基礎資料ルートへ。日常の話しかけは下のフリートークで受ける。
        関連・解釈タイプはローカル即答しない（Gemini行き。ここはGemini失敗時／キー未設定時の
        フォールバックなので、図鑑ダンプではなく下の会話返答へ流す） */
-    const know = (isTarotFactQuestion(t) && !isRelationInterpretationQuestion(t)) ? knowledgeAnswer(t, p) : null;
+    const know = (isExplicitKeywordSearch(t) || (isTarotFactQuestion(t) && !isRelationInterpretationQuestion(t) && !isInterpretationQuestion(t))) ? knowledgeAnswer(t, p) : null;
     if (know) return withKbFollowUp(know, t);
   }
   if (p === 'numenos') {
@@ -6143,8 +6295,11 @@ async function send(overrideText) {
     if (tp) { const before = (S.topicHistory || []).join("|"); S.topicHistory = (S.topicHistory || []).concat([tp.label]).slice(-10); if (before !== S.topicHistory.join("|")) { try { saveKarmaMemory(S.karmaMemory || ""); } catch (e) {} } } }
   S.msgs.push({ id: 'u-' + Date.now(), role: 'user', text: actualText, isSystem: false, imagePreview: null });
   renderMsgs();
-  /* 人物メモ自動要約の累計カウント＋入口チップを次の候補へ更新 */
+  /* 人物メモ自動要約の累計カウント＋入口チップを次の候補へ更新。
+     前の返信候補（aiChips）は送信で消し、返信が返るまでは
+     ルールベースの続き候補を表示する */
   noteUserUtteranceForMemo();
+  S.aiChips = null;
   S.chipMode = S.chipMode === 'context' ? 'follow2' : (S.chipMode === 'entry' ? 'follow' : (S.chipMode === 'follow' ? 'follow2' : S.chipMode));
   renderChips();
 
@@ -6255,6 +6410,7 @@ async function send(overrideText) {
     }
     S.busy = false;
     pushMsg('ai', reply);
+    renderChips(); /* Gemini生成の返信候補があれば直前の問いかけに合うチップに更新 */
     detectMohs(reply);
     S.turnsSinceMemoryExtract += 1;
     if (S.turnsSinceMemoryExtract >= 5) { S.turnsSinceMemoryExtract = 0; extractKarmaMemoryLocal(); }
@@ -6278,6 +6434,7 @@ async function send(overrideText) {
     } else if (S.persona !== 'nu' && S.houkimaruTurnsLeft > 0) S.houkimaruTurnsLeft = 0;
   } catch (err) {
     S.busy = false;
+    renderChips();
     pushMsg('ai', S.persona === "numenos"
       ? "「あなた様、申し訳ありません。現在、宇宙の電離層にカオスノイズが混入し通信が途絶しております✨」"
       : "「あぁん！？通信がクソ重くてわっちの溢れる才能が電脳世界に詰まっちゃっただぬ！！」");
