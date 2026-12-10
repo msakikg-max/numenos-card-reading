@@ -90,6 +90,14 @@
   .gemini-test-result.show { display: block; }
   .gemini-test-result.ok { background: rgba(16,185,129,.13); border-color: rgba(16,185,129,.45); color: #d1fae5; }
   .gemini-test-result.err { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.45); color: #fecaca; }
+  /* ===== Gemini モデル切替 ===== */
+  .gemini-model-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
+  .gemini-model-box .gm-title { font-size: 12.5px; font-weight: 800; color: #e0e7ff; margin: 0 0 8px; }
+  .gemini-model-opt { display: flex; gap: 9px; align-items: flex-start; padding: 8px 9px; border-radius: 9px; cursor: pointer; font-size: 13px; line-height: 1.6; color: #e2e8f0; }
+  .gemini-model-opt:active { background: rgba(255,255,255,.07); }
+  .gemini-model-opt input { margin-top: 4px; width: 17px; height: 17px; flex-shrink: 0; accent-color: #818cf8; }
+  .gemini-model-opt small { display: block; font-size: 11.5px; color: #94a3b8; line-height: 1.6; }
+  .gemini-model-note { font-size: 11.5px; color: #94a3b8; line-height: 1.7; margin: 8px 0 0; }
   /* ===== Gemini APIキー はじめてガイド（大きな文字・ゆったり行間） ===== */
   .gemini-help-btn { width: 100%; font-size: 16px; margin: 0 0 12px; background: #0ea5e9; color: #fff; }
   .gemini-help { font-size: 16px; line-height: 2.0; color: #e2e8f0; }
@@ -108,8 +116,8 @@
   #mainScreen {
     display: none; height: 100%; width: 100%; max-width: 620px; margin: 0 auto; background: rgba(15,23,42,.55);
     grid-template-columns: 74px minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto;
-    grid-template-areas: "header header" "notice notice" "strip strip" "progress progress" "rail chat" "rail input";
+    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "header header" "notice notice" "strip strip" "progress progress" "rail chat" "rail chips" "rail input";
   }
   header.bar {
     grid-area: header;
@@ -299,7 +307,7 @@
   #copyChatBtn .cc-label { font-size: 8.5px; line-height: 1.2; color: #cbd5e1; font-weight: 700; letter-spacing: .04em; }
   /* コピー結果のトースト（入力欄の少し上に重ねて表示） */
   #copyToast {
-    position: absolute; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    position: absolute; left: 50%; bottom: calc(136px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%) translateY(8px);
     background: rgba(15,23,42,.96); color: #f8fafc; border: 1px solid rgba(255,255,255,.28); border-radius: 999px;
     padding: 10px 18px; font-size: 13px; font-weight: 700; line-height: 1.5; text-align: center;
@@ -308,6 +316,36 @@
   }
   #copyToast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   @media (prefers-reduced-motion: reduce) { #copyToast { transition: none; } }
+  /* ===== 会話の入口チップ（入力欄の上・小さな横スクロール行。左レールには触れない） ===== */
+  #chipRow {
+    grid-area: chips; min-width: 0; display: flex; gap: 6px; align-items: center;
+    overflow-x: auto; overflow-y: hidden; padding: 8px 12px 2px;
+    background: rgba(15,23,42,.96); scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  #chipRow::-webkit-scrollbar { display: none; }
+  #chipRow.empty { display: none; }
+  .topic-chip {
+    flex: 0 0 auto; min-height: 34px; padding: 6px 13px; border-radius: 999px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; line-height: 1.4; white-space: nowrap;
+    background: rgba(99,102,241,.16); border: 1px solid rgba(129,140,248,.55); color: #c7d2fe;
+  }
+  .topic-chip:active { background: rgba(99,102,241,.34); }
+  .topic-chip:disabled { opacity: .45; }
+  #chipRow.nu .topic-chip { background: rgba(219,39,119,.15); border-color: rgba(244,114,182,.55); color: #fbcfe8; }
+  #chipRow.nu .topic-chip:active { background: rgba(219,39,119,.32); }
+  /* ===== 音声入力マイクボタン ===== */
+  #micBtn {
+    width: 42px; height: 42px; min-height: 42px; border-radius: 50%; flex-shrink: 0; cursor: pointer;
+    background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.2); color: #e2e8f0; font-size: 17px; padding: 0;
+  }
+  #micBtn:active { background: rgba(255,255,255,.18); }
+  #micBtn:disabled { opacity: .45; }
+  #micBtn.listening { background: rgba(239,68,68,.85); border-color: rgba(252,165,165,.9); color: #fff; animation: micPulse 1.1s ease-in-out infinite; }
+  @keyframes micPulse { 0%,100% { box-shadow: 0 0 0 0 rgba(239,68,68,.45); } 50% { box-shadow: 0 0 0 7px rgba(239,68,68,0); } }
+  @media (prefers-reduced-motion: reduce) { #micBtn.listening { animation: none; } }
+  /* ===== 人物メモ（自動要約）の表示 ===== */
+  .person-memo-view { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; font-size: 12.5px; line-height: 1.75; color: #cbd5e1; white-space: pre-wrap; word-break: break-word; }
+  .person-memo-view b { color: #e0e7ff; }
 
   /* overlays */
   .overlay {
@@ -1065,6 +1103,8 @@
 
     <div id="msgBox"></div>
 
+    <div id="chipRow" class="empty" aria-label="話題の候補"></div>
+
     <div id="toolbar">
       <input type="file" id="imageInput" accept="image/*" style="display:none" />
       <span id="toolbarBtns" style="display:contents"></span>
@@ -1075,6 +1115,7 @@
     <footer class="inputbar">
       <button id="copyChatBtn" type="button" aria-label="会話をコピー" title="会話をコピー"><span class="cc-icon" aria-hidden="true">📋</span><span class="cc-label">コピー</span></button>
       <input type="text" id="inputField" placeholder="宇宙との交信…" autocomplete="off" />
+      <button id="micBtn" type="button" aria-label="音声入力" title="音声入力（話した言葉が入力欄に入ります）">🎤</button>
       <button id="sendBtn" style="background:#4f46e5" aria-label="送信">➤</button>
     </footer>
   </div>
@@ -1089,6 +1130,7 @@
     <div class="karma-actions">
       <button class="btn-save-mem" id="karmaSaveBtn">💾 記憶を保存する</button>
     </div>
+    <div class="person-memo-view" id="personMemoView" style="display:none"></div>
     <div id="karmaStatus" role="status"></div>
     <div class="transfer-box">
       <h3>📦 データの書き出し・読み込み（引っ越し用）</h3>
@@ -1222,7 +1264,7 @@
   <div class="overlay" id="geminiOv" style="background:rgba(9,12,30,.98);z-index:80">
     <div class="ov-head"><h2 style="color:#fca5a5;font-size:18px">⚙️ AI設定（Gemini）</h2><button class="ov-close" data-close="geminiOv">✕</button></div>
     <div class="gemini-notice" style="margin-bottom:12px">⚠️ このアプリのチャットは、GoogleのAI「Gemini」を使っています。会話の内容はGoogleのサーバーに送信されます。</div>
-    <p style="font-size:12.5px;color:#cbd5e1;line-height:1.7;margin:0 0 12px">チャットの自由会話・相談は、GoogleのAI「Gemini」（無料枠あり）が答えます。APIキーはこの端末のブラウザ内にのみ保存され、外部のサーバーには送られません。いつでも下の「削除する」で消せます。キーを設定しない場合、チャットは従来どおり端末内のローカル返信になります。カードの意味・組み合わせ・視線・数秘などの事実は、キーの有無にかかわらずアプリ内の基礎資料から答えます。</p>
+    <p style="font-size:12.5px;color:#cbd5e1;line-height:1.7;margin:0 0 12px">チャットの自由会話・相談と、カードを引いた時の長文リーディングは、GoogleのAI「Gemini」（無料枠あり）が答えます。APIキーはこの端末のブラウザ内にのみ保存され、外部のサーバーには送られません。いつでも下の「削除する」で消せます。キーを設定しない場合、チャットは従来どおり端末内のローカル返信に、リーディングは従来のテンプレート文になります。カードの意味・組み合わせ・視線・数秘などの事実は、キーの有無にかかわらずアプリ内の基礎資料から答えます。</p>
     <div class="guide-item"><span class="gi-icon">🔑</span><div><h3>APIキーの取得方法</h3><p>Google AI Studio（https://aistudio.google.com）を開き、「Get API key」から、GoogleアカウントでAPIキーを作成してください。作成したキーを下の欄に貼り付けて「保存する」を押します。キーは他人に見せないでください。今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。</p></div></div>
     <button class="btn-main gemini-help-btn" id="geminiHelpBtn" type="button">🔑 APIキーの取り方・設定方法（はじめての方へ）</button>
     <p class="gemini-key-status" id="geminiKeyStatus">読み込み中…</p>
@@ -1232,6 +1274,12 @@
       <button class="btn-ghost" id="geminiKeyDeleteBtn" style="flex:1">削除する</button>
     </div>
     <p style="font-size:12px;line-height:1.7;margin:12px 0 0" id="geminiKeyMsg" role="status"></p>
+    <div class="gemini-model-box" role="radiogroup" aria-label="Geminiモデルの選択">
+      <p class="gm-title">🤖 使うモデル</p>
+      <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="light" checked /><span>軽量モデル（推奨・1日の回数が多め）<small>ふだんの会話・リーディングはこちらで十分です。無料枠の回数が多めです。</small></span></label>
+      <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="high" /><span>高品質モデル（回数が少なめ・途中で上限に達する可能性あり）<small>文章の質が上がりますが、1日に使える回数が少なめです。上限に達したときは、自動で軽量モデルに切り替えて続けます。</small></span></label>
+      <p class="gemini-model-note" id="geminiModelNote"></p>
+    </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
     <p style="font-size:11px;color:#64748b;line-height:1.7;margin:12px 0 0">会話の内容は、返信を作るためにその都度Googleのサーバーへ送信されます。このアプリのサーバーに会話が保存されることはありません。利用はGoogleのAPI利用規約に従います。</p>
@@ -2717,7 +2765,11 @@ const S = {
   /* ③ゲームバランス：序盤ガード／一発絶交門防止 */
   turnCount: 0, damageEvents: 0, shieldGraceUsed: false, shieldLowWarned: false,
   /* Geminiチャット：キー未設定の案内は1セッションに1回だけ */
-  geminiNoKeyNudged: false
+  geminiNoKeyNudged: false,
+  /* 会話の入口チップの状態（entry=入口／context=カードを引いた直後／follow・follow2=送信後の続き候補） */
+  chipMode: "entry",
+  /* 人物メモ（自動要約）の生成中フラグ（二重生成防止） */
+  personMemoUpdating: false
 };
 const audio = new AudioEngine();
 const timers = { wallIv: null, wallTimer: null, wallDir: 3.5, salmonTimeout: null, salmonTimer: null, kanchoTimer: null, kanchoInterval: null };
@@ -3174,7 +3226,8 @@ function renderHeader() {
   $('inputField').placeholder = getPlaceholder();
   $('inputField').disabled = S.busy || S.isZekkoumon;
   $('sendBtn').disabled = S.busy || S.isZekkoumon;
-  renderBars(); renderToolbar(); renderKarmaBtn();
+  const micBtnEl = $('micBtn'); if (micBtnEl) micBtnEl.disabled = S.busy || S.isZekkoumon;
+  renderBars(); renderToolbar(); renderKarmaBtn(); renderChips();
 }
 function renderKarmaBtn() { $('karmaBtn').classList.toggle('on-mem', !!S.karmaMemory); }
 function getPlaceholder() {
@@ -3270,10 +3323,123 @@ function checkZekkoumon() {
 }
 function pushMsg(role, text, opts) {
   opts = opts || {};
-  S.msgs.push({ id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null });
+  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null };
+  S.msgs.push(msg);
   renderMsgs();
   /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める */
   if (role === 'ai') { rememberReply(text); if (S.voiceOn && !opts.noSpeak) audio.speak(text, S.persona); }
+  return msg;
+}
+
+/* =========================================================
+   会話の入口チップ
+   入力欄の上に小さな横スクロール行で話題候補を出す。
+   ・会話開始直後（entry）：悩みの入口になる話題
+   ・カードを引いた直後（context）：そのカードへの文脈質問
+     （ぬったんモードではカードリーディングをしないため出さない）
+   ・送信後（follow／follow2）：続きの候補に更新する
+   タップするとその文をそのまま送信する（send 経由なので
+   既存の返信ルール・NG判定・天気判定などはそのまま働く）。
+   ========================================================= */
+const CHIP_SETS = {
+  numenos: {
+    entry: ["最近仕事がしんどい", "人間関係で悩んでる", "将来が不安", "今日の運勢を聞きたい"],
+    context: ["このカードを仕事に当てはめると？", "恋愛面ではどう読める？", "気をつけることは？", "前に引いたカードとの関連は？"],
+    follow: ["もう少し詳しく聞いてほしい", "具体的にどうすればいい？", "今日できる小さな一歩は？"],
+    follow2: ["もっと具体的に教えて", "逆に、良い面はどこ？", "今日できる小さな一歩は？"]
+  },
+  nu: {
+    entry: ["最近あった面白いこと聞いて", "一緒にゲームしたい", "今日は疲れた", "猫の話がしたい"],
+    context: ["最近あった面白いこと聞いて", "一緒にゲームしたい", "今日は疲れた", "猫の話がしたい"],
+    follow: ["もっと聞いてほしい", "それでそれで？", "今日は疲れた"],
+    follow2: ["もっと聞いてほしい", "それでそれで？", "猫の話がしたい"]
+  }
+};
+let chipRenderSig = "";
+function renderChips() {
+  const row = $('chipRow'); if (!row) return;
+  const inMain = S.screen === 'main';
+  const personaKey = S.persona === 'nu' ? 'nu' : 'numenos';
+  /* ぬったんモードではカード文脈チップを出さない（カードリーディングをしないルール） */
+  const mode = (personaKey === 'nu' && S.chipMode === 'context') ? 'entry' : (S.chipMode || 'entry');
+  const chips = inMain ? (CHIP_SETS[personaKey][mode] || []) : [];
+  const sig = [inMain, personaKey, mode, S.busy, S.isZekkoumon].join("|");
+  if (sig === chipRenderSig) return;
+  chipRenderSig = sig;
+  row.innerHTML = '';
+  row.classList.toggle('nu', personaKey === 'nu');
+  row.classList.toggle('empty', !chips.length);
+  chips.forEach(text => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'topic-chip'; b.textContent = text;
+    b.disabled = S.busy || S.isZekkoumon;
+    b.addEventListener('click', () => { if (!S.busy && !S.isZekkoumon) send(text); });
+    row.appendChild(b);
+  });
+  row.scrollLeft = 0;
+}
+
+/* =========================================================
+   音声入力（Web Speech API）
+   マイクボタンで認識を開始し、結果は入力欄に入れるだけ
+   （自動送信はしない。確認してから送信ボタンで送る）。
+   非対応ブラウザではボタンを隠す。許可が拒否されたら
+   その旨を短く知らせる。認識中に送信したら認識を止める。
+   ========================================================= */
+let voiceRecog = null;
+let voiceListening = false;
+function stopVoiceInput() {
+  if (voiceRecog && voiceListening) { try { voiceRecog.stop(); } catch (e) {} }
+}
+function initVoiceInput() {
+  const btn = $('micBtn'); if (!btn) return;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { btn.style.display = 'none'; return; }
+  btn.addEventListener('click', () => {
+    if (S.busy || S.isZekkoumon) return;
+    if (voiceListening) { stopVoiceInput(); return; }
+    const input = $('inputField');
+    const baseText = input && input.value ? input.value.replace(/\s+$/, '') + ' ' : '';
+    let recog;
+    try { recog = new SR(); } catch (e) {
+      showCopyToast(S.persona === 'nu' ? '音声入力が使えないみたいだぬ…' : '音声入力を開始できませんでした…');
+      return;
+    }
+    voiceRecog = recog;
+    recog.lang = 'ja-JP';
+    recog.interimResults = true;
+    recog.continuous = false;
+    recog.onstart = () => { voiceListening = true; btn.classList.add('listening'); btn.setAttribute('aria-label', '音声入力を止める'); };
+    recog.onresult = (ev) => {
+      let finalText = '', interimText = '';
+      for (let i = 0; i < ev.results.length; i++) {
+        const r = ev.results[i];
+        if (r.isFinal) finalText += r[0].transcript; else interimText += r[0].transcript;
+      }
+      if (input) input.value = baseText + finalText + interimText;
+    };
+    recog.onerror = (ev) => {
+      const err = ev && ev.error ? String(ev.error) : '';
+      if (err === 'not-allowed' || err === 'service-not-allowed') {
+        showCopyToast(S.persona === 'nu'
+          ? 'マイクの許可が要るだぬ。ブラウザの設定でマイクを許可するだぬ🎤'
+          : 'マイクの許可が必要です。ブラウザの設定でマイクを許可してください🎤');
+      } else if (err === 'no-speech') {
+        showCopyToast(S.persona === 'nu' ? '聞き取れなかっただぬ…もう一度話すだぬ🎤' : '聞き取れませんでした…もう一度お話しください🎤');
+      } else if (err && err !== 'aborted') {
+        showCopyToast(S.persona === 'nu' ? '音声入力でエラーだぬ…' : '音声入力でエラーが起きました…');
+      }
+    };
+    recog.onend = () => {
+      voiceListening = false; voiceRecog = null;
+      btn.classList.remove('listening'); btn.setAttribute('aria-label', '音声入力');
+      if (input && input.value.trim()) input.focus();
+    };
+    try { recog.start(); } catch (e) {
+      voiceListening = false; voiceRecog = null;
+      btn.classList.remove('listening');
+    }
+  });
 }
 
 /* =========================================================
@@ -3306,6 +3472,60 @@ function pushMsg(role, text, opts) {
 const GEMINI_KEY = "numenos_gemini_api_key_v1";
 const GEMINI_MODEL_PRIMARY = "gemini-3.5-flash-lite";
 const GEMINI_MODEL_FALLBACK = "gemini-4-hydrogen";
+/* モデル切替設定（AI設定画面）：軽量（既定・回数多め）／高品質（回数少なめ）。
+   選択は新規キーに保存し、既存の保存データには触れない。
+   高品質を選んだ場合は gemini-3.5-flash を主として試し、使えなければ
+   （404／503／429／500系）軽量モデルへ、さらに予備モデルへ自動で切り替える。 */
+const GEMINI_MODEL_KEY = "numenos_gemini_model_v1";
+const GEMINI_MODEL_LIGHT = "gemini-3.5-flash-lite";
+const GEMINI_MODEL_HIGH = "gemini-3.5-flash";
+function geminiModelChoice() {
+  try { return localStorage.getItem(GEMINI_MODEL_KEY) === "high" ? "high" : "light"; } catch (e) { return "light"; }
+}
+function geminiSetModelChoice(choice) {
+  try { localStorage.setItem(GEMINI_MODEL_KEY, choice === "high" ? "high" : "light"); return true; } catch (e) { return false; }
+}
+function geminiModelChain() {
+  return geminiModelChoice() === "high"
+    ? [GEMINI_MODEL_HIGH, GEMINI_MODEL_LIGHT, GEMINI_MODEL_FALLBACK]
+    : [GEMINI_MODEL_LIGHT, GEMINI_MODEL_FALLBACK];
+}
+function geminiModelChoiceLabel() {
+  return geminiModelChoice() === "high" ? "高品質モデル" : "軽量モデル（推奨）";
+}
+/* 人物メモ（カルマメモリーの自動要約）：会話から作る「相手の最近の悩み・
+   関心事・状況」の短い要約を新規キーに保存する。既存のカルマメモリー
+   （numenos_karma_memory_v2）とは別物で、そちらは壊さない。 */
+const PERSON_MEMO_KEY = "numenos_person_memo_v1";
+function loadPersonMemo() {
+  try {
+    const raw = localStorage.getItem(PERSON_MEMO_KEY);
+    if (raw) {
+      const o = JSON.parse(raw);
+      return {
+        memo: String(o.memo || ""),
+        updatedAt: Number(o.updatedAt || 0),
+        totalUserCount: Number(o.totalUserCount || 0),
+        lastSummarizedCount: Number(o.lastSummarizedCount || 0),
+        lastFailedCount: Number(o.lastFailedCount || 0)
+      };
+    }
+  } catch (e) {}
+  return { memo: "", updatedAt: 0, totalUserCount: 0, lastSummarizedCount: 0, lastFailedCount: 0 };
+}
+function savePersonMemo(o) {
+  try { localStorage.setItem(PERSON_MEMO_KEY, JSON.stringify(o)); } catch (e) {}
+}
+function clearPersonMemo() {
+  try { localStorage.removeItem(PERSON_MEMO_KEY); } catch (e) {}
+}
+/* ユーザー発言の累計を数える（人物メモ要約のタイミング判定用）。
+   要約そのものは返信が終わったあとに maybeUpdatePersonMemo が行う。 */
+function noteUserUtteranceForMemo() {
+  const o = loadPersonMemo();
+  o.totalUserCount += 1;
+  savePersonMemo(o);
+}
 const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/";
 function geminiGetKey() { try { return (localStorage.getItem(GEMINI_KEY) || "").trim(); } catch (e) { return ""; } }
 function geminiIsValidKeyFormat(k) { const v = String(k || "").trim(); return v.indexOf("AQ.") === 0 || v.indexOf("AIza") === 0; }
@@ -3371,6 +3591,63 @@ function geminiKarmaContext() {
   const mem = String(S.karmaMemory || "").trim();
   if (!mem) return "";
   return "【相手について覚えていること（カルマメモリー）】\n" + kbCut(mem, 1200) + "\n（この記録は会話で活用するためのものです。思い出したように自然に織り込んでください。読み上げ・列挙はしないでください。）";
+}
+/* 人物メモ（自動要約）をシステム文脈として渡す。「覚えている」感が出るよう
+   会話に自然に活かすが、要約の内容を毎回そのまま読み上げさせない。 */
+function geminiPersonMemoContext() {
+  const memo = String(loadPersonMemo().memo || "").trim();
+  if (!memo) return "";
+  return "【相手の最近の様子（人物メモ）】\n" + kbCut(memo, 600)
+    + "\n（これは以前の会話からまとめた、相手の最近の悩み・関心事・状況の要約です。覚えていることが自然に伝わるよう、話題が合うときにそっと織り込んでください。ただし要約の内容をそのまま読み上げたり、毎回持ち出したりはしないでください。今の会話と食い違う場合は、今の会話を優先してください。）";
+}
+/* 人物メモの自動要約：ユーザー発言が累計10件進むごとに、Geminiに
+   「相手の最近の悩み・関心事・状況」の短い要約（500字以内）を作らせて
+   端末内に保存する。キーなし・生成中・失敗時は静かに見送り、会話は止めない
+   （失敗時は次の5発言分は再試行しない）。外部送信は既存のGemini送信の範囲内。 */
+async function maybeUpdatePersonMemo() {
+  if (S.personMemoUpdating) return;
+  if (!geminiGetKey()) return;
+  const o = loadPersonMemo();
+  if (o.totalUserCount - o.lastSummarizedCount < 10) return;
+  if (o.lastFailedCount && o.totalUserCount - o.lastFailedCount < 5) return;
+  S.personMemoUpdating = true;
+  try {
+    const msgs = (S.msgs || []).filter(m => m && m.text && !m.isSystem).slice(-30);
+    if (!msgs.length) return;
+    const convo = msgs.map(m => (m.role === "user" ? "相手：" : "AI：") + kbCut(m.text, 300)).join("\n");
+    const sysText = "あなたは会話の要約係です。渡された会話から、相手（ユーザー）の最近の悩み・関心事・状況を、次回の会話で思い出せるよう短くまとめてください。\n"
+      + "・500字以内。箇条書きでも短い文章でも構いません。\n"
+      + "・会話に出てきたことだけを書いてください。推測や創作、助言、挨拶は書かないでください。\n"
+      + "・カードの名前そのものより、相手自身の事情・気持ち・関心事を優先してください。\n"
+      + "・以前の要約が渡されたら、古くなった内容は新しい会話に合わせて更新し、全体で500字以内に収めてください。\n"
+      + "・要約本文だけを出力してください。前置きや説明は付けないでください。";
+    const userText = (o.memo ? "【以前の要約】\n" + o.memo + "\n\n" : "")
+      + (S.karmaMemory ? "【カルマメモリー（覚えていること）】\n" + kbCut(S.karmaMemory, 800) + "\n\n" : "")
+      + "【最近の会話】\n" + convo;
+    const r = await geminiTryModels(function () {
+      return geminiBuildBody({
+        systemText: sysText,
+        contents: [{ role: "user", parts: [{ text: userText }] }],
+        maxOutputTokens: 1024,
+        thinking: true
+      });
+    }, geminiGetKey());
+    const cur = loadPersonMemo();
+    if (r.ok && r.text && r.text.trim().length >= 10) {
+      cur.memo = r.text.trim().slice(0, 500);
+      cur.updatedAt = Date.now();
+      cur.lastSummarizedCount = cur.totalUserCount;
+      cur.lastFailedCount = 0;
+      savePersonMemo(cur);
+    } else {
+      cur.lastFailedCount = cur.totalUserCount;
+      savePersonMemo(cur);
+    }
+  } catch (e) {
+    try { const cur = loadPersonMemo(); cur.lastFailedCount = cur.totalUserCount; savePersonMemo(cur); } catch (e2) {}
+  } finally {
+    S.personMemoUpdating = false;
+  }
 }
 /* 会話文に出てきたカードについて、基礎資料（知識ベース）の抜粋を
    システム文脈として渡す。対象は今回の発言＋直近のユーザー発言3件
@@ -3449,6 +3726,7 @@ function geminiClassifyError(status, errText) {
   if (/SERVICE_DISABLED|has not been used in project|is not enabled|API has not been used/i.test(t)) return "api-not-enabled";
   if (/API_KEY_INVALID|API key not valid/i.test(t)) return "bad-key";
   if (status === 404 || /NOT_FOUND/i.test(t)) return "model-not-found";
+  if (status === 400 && /API key|api_key|key not valid/i.test(t)) return "bad-key";
   if (status === 400) return "bad-request";
   if (status === 401) return "bad-key";
   if (status === 403) {
@@ -3567,7 +3845,7 @@ function geminiShouldFallback(status, errText) {
    戻り値：成功 { ok:true, model, text, finishReason }
            失敗 { ok:false, reason, status, code, message, detail } */
 async function geminiTryModels(buildBody, key) {
-  const models = [GEMINI_MODEL_PRIMARY, GEMINI_MODEL_FALLBACK];
+  const models = geminiModelChain(); /* AI設定のモデル選択に従う（軽量：軽量→予備／高品質：高品質→軽量→予備） */
   let lastFail = null;
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
@@ -3595,7 +3873,7 @@ async function geminiTryModels(buildBody, key) {
     if (!res.ok) {
       const pe = geminiParseError(errText);
       lastFail = { ok: false, reason: geminiClassifyError(res.status, errText), status: res.status, code: pe.code, message: pe.message };
-      if (i === 0 && geminiShouldFallback(res.status, errText)) continue; /* 予備モデルで試す */
+      if (i < models.length - 1 && geminiShouldFallback(res.status, errText)) continue; /* 次のモデル（軽量／予備）で試す */
       return lastFail;
     }
     let data = null;
@@ -3623,6 +3901,8 @@ async function geminiChatReply(userText) {
   if (convoCtx) sysParts.push(convoCtx);
   const karmaCtx = geminiKarmaContext();
   if (karmaCtx) sysParts.push(karmaCtx);
+  const personCtx = geminiPersonMemoContext();
+  if (personCtx) sysParts.push(personCtx);
   const readingCtx = geminiReadingContext();
   if (readingCtx) sysParts.push(readingCtx);
   if (persona !== "nu") {
@@ -3646,6 +3926,136 @@ async function geminiChatReply(userText) {
   /* MAX_TOKENSで途切れていても、本文があればそれを使う。
      途中の文は切れ目で整えて返す（切れ目が無ければそのまま） */
   return { ok: true, text: r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(r.text) : r.text, model: r.model };
+}
+/* =========================================================
+   長文リーディングのGemini生成
+   APIキーがある場合、カードを引いた時の長文リーディング
+   （1枚引き・3枚スプレッド・デッキ別スプレッド・今日の1枚・
+   速引きからの連携リーディング）をテンプレート文ではなく
+   Gemini生成にする。渡す文脈：引いたカード（位置・正逆・視線等）
+   と知識ベース抜粋、選択テーマ、直近の会話、カルマメモリー＋人物メモ。
+   UX：カード表示と短い要約は即時表示し「チャネリング中…」を添え、
+   生成が返ったら要約をリーディング本文に置き換える。失敗・キーなしは
+   従来のテンプレートリーディングにフォールバックし、失敗時は理由と
+   対処をペルソナ口調で表示する。履歴記録は呼び出し側で従来どおり
+   1回だけ行う（ここでは記録しない）。
+   ========================================================= */
+function readingDeckLabel(deckKey) {
+  return deckKey === "lenormand" ? "ルノルマン" : deckKey === "camoin" ? "カモワン版マルセイユ" : "ボイジャー";
+}
+function readingCardLine(spec, item, i) {
+  const c = item.card;
+  let line = (i + 1) + "枚目【" + item.pos + "】" + c.icon + " 『" + c.name + "』";
+  if (spec.deckKey === "camoin") line += item.reversed ? "（逆位置）" : "（正位置）";
+  line += "\nキーワード： " + (c.kw || []).join(" ／ ");
+  return line;
+}
+async function geminiReadingReply(spec) {
+  const key = geminiGetKey();
+  if (!key) return { ok: false, reason: "no-key" };
+  const sysParts = [GEMINI_SYS_NUMENOS];
+  sysParts.push("【長文リーディングの指示】\n"
+    + "・いま引いたカードについて、NUMENOSとして長文リーディングを書いてください。一人称は「私」、相手は「あなた様」。\n"
+    + "・カードの意味は、渡された【カード知識（基礎資料の抜粋）】を土台にしてください。抜粋に載っていない意味・キーワード・象徴は創作しないでください。抜粋の丸写し（図鑑データの羅列）にもしないでください。\n"
+    + "・各カードの位置（過去・現在・未来／左・中央・右／中心など）、正逆、視線、隣のカードとの組み合わせや流れを踏まえ、全体を一つの物語として結びつけて読んでください。\n"
+    + "・選択テーマに沿って読み、直近の会話や覚えていることの中に相手の具体的な状況（悩み・出来事・気持ち）があれば、その中身に結びつけた読みにしてください。会話にない事情を決めつけないでください。\n"
+    + "・抽象的な慰めや祝福の定型句（「風向きが変わるように」「調和していく」「歩みを進めていけますように」など）で締めることを禁止します。\n"
+    + "・長さは500〜900字程度。【見出し】を使ってよいですが、見出しの羅列にしないでください。\n"
+    + "・最後に、会話が続くような相手の状況に即した具体的な問いを1つまで添えてよいです（無理に付けなくて構いません）。\n"
+    + "・医療・法律・金銭の断定的助言はせず、考え方のヒントに留めてください。\n"
+    + "・本文だけを出力してください。全体を「」で囲まないでください。");
+  const convoCtx = geminiConversationContext();
+  if (convoCtx) sysParts.push(convoCtx);
+  const karmaCtx = geminiKarmaContext();
+  if (karmaCtx) sysParts.push(karmaCtx);
+  const personCtx = geminiPersonMemoContext();
+  if (personCtx) sysParts.push(personCtx);
+  const readingCtx = geminiReadingContext();
+  if (readingCtx) sysParts.push(readingCtx);
+  const cardBlocks = spec.cards.map((item, i) => {
+    let block = readingCardLine(spec, item, i);
+    if (spec.deckKey === "camoin") {
+      const neighbor = spec.cards[i + 1] ? spec.cards[i + 1].card.name : (spec.cards[i - 1] ? spec.cards[i - 1].card.name : null);
+      block += "\n視線： " + camoinGazeNote(item.card, neighbor);
+      block += item.reversed
+        ? "\n向き： 【逆位置】エネルギーが内側に向かい、表に出るまで時間差があるか、裏側の意味が強まります。"
+        : "\n向き： 【正位置】エネルギーがまっすぐ表に出ています。";
+    }
+    block += "\n" + kbCardSummary(spec.deckKey, item.card);
+    return block;
+  });
+  let comboText = "";
+  if (spec.deckKey === "lenormand" && spec.cards.length >= 2) {
+    const pairs = spec.cards.length === 9
+      ? [[4, 3], [4, 5], [4, 1], [4, 7], [0, 4], [4, 8]]
+      : (spec.cards.length === 3 ? [[0, 1], [1, 2], [0, 2]] : []);
+    const lines = [];
+    pairs.forEach(pr => {
+      const a = spec.cards[pr[0]].card, b = spec.cards[pr[1]].card;
+      const ex = kbPairComboExcerpt(a, b);
+      if (ex) lines.push("・" + a.shortName + "＋" + b.shortName + "： " + ex);
+    });
+    if (lines.length) comboText = "\n\n【組み合わせ資料（知識ベースの記載）】\n" + lines.join("\n")
+      + "\n（記載がある組み合わせはこの内容を優先してください。記載がない組み合わせは、個々のカードの抜粋にある意味を結びつけて読んでください。）";
+  }
+  const userText = "【今回のリーディング依頼】\n"
+    + "種類：" + spec.typeLabel + "\n"
+    + "デッキ：" + readingDeckLabel(spec.deckKey) + "\n"
+    + "テーマ：「" + (spec.theme || "総合") + "」\n\n"
+    + "【引いたカードとカード知識（基礎資料の抜粋）】\n" + cardBlocks.join("\n\n")
+    + comboText
+    + "\n\n上記のカードで、テーマ「" + (spec.theme || "総合") + "」の長文リーディングをお願いします。";
+  const r = await geminiTryModels(function () {
+    return geminiBuildBody({
+      systemText: sysParts.join("\n\n"),
+      contents: [{ role: "user", parts: [{ text: userText }] }],
+      maxOutputTokens: 2048,
+      thinking: true
+    });
+  }, key);
+  if (!r.ok) return r;
+  let text = r.finishReason === "MAX_TOKENS" ? geminiTrimPartial(r.text) : r.text;
+  text = String(text || "").trim().replace(/^「/, "").replace(/」\s*$/, "").trim();
+  if (text.length < 40) return { ok: false, reason: "other" };
+  return { ok: true, text: text, model: r.model };
+}
+/* リーディングを会話へ出す共通処理。
+   キーなし・ぬったんモードでは従来どおりテンプレートを即時表示する
+   （ぬったんはカードリーディングをしないため、ここに来るのはNUMENOSのみ想定）。
+   キーがある場合は短い要約＋「チャネリング中…」を即時表示し、
+   Gemini生成が返ったら本文に置き換える。失敗時は理由・対処を表示した上で
+   テンプレートリーディングを出す（フォールバックであることが分かる表示）。 */
+function publishAiReading(spec) {
+  const templateText = "「" + spec.template + readingFollowUpSuffix(spec.focusCard) + "」";
+  S.chipMode = "context";
+  if (!geminiGetKey() || S.persona === "nu") {
+    pushMsg('ai', templateText);
+    renderChips();
+    return;
+  }
+  const summary = "「🃏 【" + spec.typeLabel + " ― " + readingDeckLabel(spec.deckKey) + "】テーマ「" + (spec.theme || "総合") + "」\n\n"
+    + spec.cards.map((item, i) => readingCardLine(spec, item, i)).join("\n")
+    + "\n\n✨ チャネリング中… あなた様のための読みを紡いでいます。少しだけお待ちくださいね」";
+  const msg = pushMsg('ai', summary, { noSpeak: true });
+  renderChips();
+  geminiReadingReply(spec).then(g => {
+    if (g.ok) {
+      msg.text = "「" + g.text + "」";
+    } else {
+      let notice = geminiFailNotice(g.reason, "numenos", g.detail);
+      if (g.status) notice += "\n（HTTPステータス：" + g.status + (g.code ? "／エラーコード：" + g.code : "") + "）";
+      msg.text = notice + "\n（以下は、Geminiではなく従来のテンプレートリーディングです）\n" + templateText;
+    }
+    renderMsgs();
+    rememberReply(msg.text);
+    if (S.voiceOn) audio.speak(msg.text, "numenos");
+  }).catch(() => {
+    msg.text = geminiFailNotice("network", "numenos")
+      + "\n（以下は、Geminiではなく従来のテンプレートリーディングです）\n" + templateText;
+    renderMsgs();
+    rememberReply(msg.text);
+    if (S.voiceOn) audio.speak(msg.text, "numenos");
+  });
 }
 function geminiFailNotice(reason, persona, detail) {
   const nu = persona === "nu";
@@ -3726,7 +4136,7 @@ async function generateReply(userText, opts) {
      HTTPステータスとGoogleのエラーコードを添える */
   let notice = geminiFailNotice(g.reason, S.persona, g.detail);
   if (g.status) notice += "\n（HTTPステータス：" + g.status + (g.code ? "／エラーコード：" + g.code : "") + "）";
-  return notice + "\n" + localBrainReply(userText, opts);
+  return notice + "\n（以下は、Geminiではなく従来のローカル返信です）\n" + localBrainReply(userText, opts);
 }
 
 /* =========================================================
@@ -5622,7 +6032,7 @@ function setTarotTab(which) {
    8. ゲーム開始
    ========================================================= */
 function startGame(initPersona) {
-  S.persona = initPersona; S.screen = "main";
+  S.persona = initPersona; S.screen = "main"; S.chipMode = 'entry';
   $('topScreen').style.display = 'none';
   $('mainScreen').style.display = 'grid';
   if (S.bgmOn) audio.start(initPersona === "numenos" ? "numenos" : "nu");
@@ -5719,6 +6129,7 @@ function handleMenuSupply(item) {
 async function send(overrideText) {
   const textToSend = overrideText != null ? overrideText : $('inputField').value;
   if (!textToSend.trim() || S.busy) return;
+  stopVoiceInput();
   S.turnCount += 1;
   if (overrideText == null) $('inputField').value = "";
   const actualText = textToSend.replace(/トイレ/g, "おべんじょ");
@@ -5732,6 +6143,10 @@ async function send(overrideText) {
     if (tp) { const before = (S.topicHistory || []).join("|"); S.topicHistory = (S.topicHistory || []).concat([tp.label]).slice(-10); if (before !== S.topicHistory.join("|")) { try { saveKarmaMemory(S.karmaMemory || ""); } catch (e) {} } } }
   S.msgs.push({ id: 'u-' + Date.now(), role: 'user', text: actualText, isSystem: false, imagePreview: null });
   renderMsgs();
+  /* 人物メモ自動要約の累計カウント＋入口チップを次の候補へ更新 */
+  noteUserUtteranceForMemo();
+  S.chipMode = S.chipMode === 'context' ? 'follow2' : (S.chipMode === 'entry' ? 'follow' : (S.chipMode === 'follow' ? 'follow2' : S.chipMode));
+  renderChips();
 
   if (S.isZekkoumon) {
     setTimeout(() => pushMsg('ai', "「しうは？」"), 500);
@@ -5843,6 +6258,8 @@ async function send(overrideText) {
     detectMohs(reply);
     S.turnsSinceMemoryExtract += 1;
     if (S.turnsSinceMemoryExtract >= 5) { S.turnsSinceMemoryExtract = 0; extractKarmaMemoryLocal(); }
+    /* 人物メモの自動要約（累計10発言ごと・裏側で実行し会話は止めない） */
+    maybeUpdatePersonMemo();
     /* ほうきまる継続 */
     if (S.persona === 'nu' && S.houkimaruTurnsLeft > 0) {
       const cur = S.houkimaruTurnsLeft;
@@ -6065,7 +6482,7 @@ async function drawTarot(preset) {
   S.busy = false;
   if (!preset) recordTarotDraw("1枚引き", [card]);
   pushMsg('system', "🔮 【" + def.label + "で引いたカード】『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
-  pushMsg('ai', "「" + reading + readingFollowUpSuffix(card) + "」");
+  publishAiReading({ typeLabel: "1枚引き", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: [{ card: card, pos: "中心", reversed: orient }], focusCard: card, template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
 }
@@ -6081,7 +6498,7 @@ async function drawTodayCard(preset) {
   S.busy = false;
   if (!hasDrawnToday()) recordTarotDraw("今日の1枚", [card]); else { if (!S.tarotSeenByDeck[S.currentDeck]) S.tarotSeenByDeck[S.currentDeck] = {}; S.tarotSeenByDeck[S.currentDeck][card.id] = true; syncSeenAlias(); saveTarotData(); renderTarotChrome(); }
   pushMsg('system', "🔮 【" + def.label + "で引いたカード】今日の1枚『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
-  pushMsg('ai', "「" + reading + readingFollowUpSuffix(card) + "」");
+  publishAiReading({ typeLabel: "今日の1枚", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: [{ card: card, pos: "今日の1枚", reversed: orient }], focusCard: card, template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
 }
@@ -6116,7 +6533,7 @@ async function drawSpread(preset) {
       { card: cards[2], deck: S.currentDeck, pos: "未来", reversed: S.currentDeck === "camoin" ? orients[2] : false }
     ] });
   }
-  pushMsg('ai', "「" + reading + readingFollowUpSuffix(cards[1]) + "」");
+  publishAiReading({ typeLabel: "3枚スプレッド", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: (S.currentDeck === "lenormand" ? ["左（状況・原因）", "中央（主題・核心）", "右（展開・結果）"] : ["左（過去・背景）", "中央（現在・核心）", "右（未来・展開）"])[i], reversed: !!orients[i] })), focusCard: cards[1], template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
 }
@@ -6138,7 +6555,7 @@ async function drawBox9(preset) {
   S.busy = false;
   if (!preset) recordTarotDraw("9枚ボックス", cards);
   pushMsg('system', "🔲 【ルノルマン 9枚ボックス】中心：『" + cards[4].name + "』／テーマ：" + (S.currentTheme || "総合"), { cards: cards.map((c, i) => ({ card: c, deck: S.currentDeck, pos: BOX9_POS[i] })) });
-  pushMsg('ai', "「" + reading + readingFollowUpSuffix(cards[4]) + "」");
+  publishAiReading({ typeLabel: "9枚ボックス", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: BOX9_POS[i], reversed: false })), focusCard: cards[4], template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
 }
@@ -6169,7 +6586,7 @@ async function drawRegard(preset) {
     { card: cards[2], deck: S.currentDeck, pos: "右", reversed: orients[2] },
     { card: extra, deck: S.currentDeck, pos: "補い（視線の受け手）", reversed: extraOrient }
   ] });
-  pushMsg('ai', "「" + reading + readingFollowUpSuffix(cards[1]) + "」");
+  publishAiReading({ typeLabel: "ルガール展開", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: ["左（過去・背景）", "中央（現在・核心）", "右（未来・展開）"][i], reversed: !!orients[i] })).concat([{ card: extra, pos: "補い（視線の受け手）", reversed: extraOrient }]), focusCard: cards[1], template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
 }
@@ -6519,11 +6936,15 @@ function renderGeminiSettings() {
   const st = $('geminiKeyStatus'); if (!st) return;
   const masked = geminiMaskedKey();
   st.innerHTML = masked
-    ? "現在の状態：<b>設定済み</b>（" + masked + "）<br>チャットの自由会話・相談は Gemini が答えます。カードの意味などの事実は、引き続きアプリ内の基礎資料から答えます。"
+    ? "現在の状態：<b>設定済み</b>（" + masked + "）<br>チャットの自由会話・相談と長文リーディングは Gemini が答えます。カードの意味などの事実は、引き続きアプリ内の基礎資料から答えます。"
     : "現在の状態：<b>未設定</b><br>チャットは従来どおり端末内のローカル返信のみです。Gemini を使うには、下にAPIキーを入れて保存してください。";
   const inp = $('geminiKeyInput'); if (inp && document.activeElement !== inp) inp.value = "";
   const msg = $('geminiKeyMsg'); if (msg) msg.textContent = "";
   const tr = $('geminiTestResult'); if (tr) { tr.textContent = ""; tr.className = "gemini-test-result"; }
+  const choice = geminiModelChoice();
+  document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === choice; });
+  const note = $('geminiModelNote');
+  if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストも選択中のモデルで実行します。高品質モデルが上限・混雑などで使えないときは、自動で軽量モデルに切り替えて続けます。";
 }
 function openGeminiSettings() { renderGeminiSettings(); openOverlay('geminiOv'); }
 function saveGeminiKey() {
@@ -6609,7 +7030,7 @@ async function geminiConnectionTest() {
       + (r.status ? "\nHTTPステータス：" + r.status : "")
       + (r.code ? "\nエラーコード：" + r.code : "")
       + (r.message ? "\nGoogleのメッセージ：" + r.message : "")
-      + (r.reason === "model-not-found" ? "\n試したモデル：" + GEMINI_MODEL_PRIMARY + " / " + GEMINI_MODEL_FALLBACK : ""));
+      + (r.reason === "model-not-found" ? "\n試したモデル：" + geminiModelChain().join(" / ") : ""));
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "🔍 接続テスト"; }
   }
@@ -6819,6 +7240,16 @@ document.addEventListener('DOMContentLoaded', () => {
   const tabH = $('tarotTabHistory'); if (tabH) tabH.addEventListener('click', () => setTarotTab('history'));
   const tabD = $('tarotTabDex'); if (tabD) tabD.addEventListener('click', () => setTarotTab('dex'));
   $('sendBtn').addEventListener('click', () => send());
+  initVoiceInput();
+  document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => {
+    r.addEventListener('change', () => {
+      if (!r.checked) return;
+      geminiSetModelChoice(r.value);
+      renderGeminiSettings();
+      const msg = $('geminiKeyMsg');
+      if (msg) { msg.style.color = "#6ee7b7"; msg.textContent = "モデルを「" + geminiModelChoiceLabel() + "」に切り替えました。次の会話・リーディングから使います。"; }
+    });
+  });
   const copyChatBtnEl = $('copyChatBtn'); if (copyChatBtnEl) copyChatBtnEl.addEventListener('click', copyChatHistory);
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   $('airconToggle').addEventListener('click', () => { if (!S.isZekkoumon) { S.isAirConOn = !S.isAirConOn; S.airConTurns = 0; renderHeader(); } });
@@ -6864,6 +7295,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('karmaBtn').addEventListener('click', () => {
     $('karmaEdit').value = S.karmaMemory || "";
+    const pmView = $('personMemoView');
+    if (pmView) {
+      const pm = loadPersonMemo();
+      if (pm.memo) {
+        pmView.style.display = '';
+        pmView.textContent = '';
+        const pmHead = document.createElement('b'); pmHead.textContent = '📝 人物メモ（会話から自動要約・この端末内のみ保存）';
+        pmView.appendChild(pmHead);
+        pmView.appendChild(document.createTextNode('\n' + pm.memo));
+      } else {
+        pmView.style.display = 'none'; pmView.textContent = '';
+      }
+    }
     $('karmaConfirm').classList.remove('open');
     const ic = $('karmaImportConfirm'); if (ic) ic.classList.remove('open');
     const st = $('karmaStatus'); if (st) st.className = '';
@@ -6892,6 +7336,7 @@ document.addEventListener('DOMContentLoaded', () => {
   $('karmaResetNo').addEventListener('click', () => $('karmaConfirm').classList.remove('open'));
   $('karmaResetYes').addEventListener('click', () => {
     saveKarmaMemory("");
+    clearPersonMemo();
     $('karmaEdit').value = "";
     showKarmaStatus("記憶を初期化しました。", false);
     $('karmaConfirm').classList.remove('open');
