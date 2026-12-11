@@ -1136,6 +1136,99 @@ if ('serviceWorker' in navigator) {
 #supplyMenu .supply-record { border: 1px solid rgba(244,114,182,.5); color: #fbcfe8; font-weight: 700;}
 #supplyMenu .supply-houki { border: 1px solid rgba(74,222,128,.55); color: #bbf7d0; font-weight: 700;}
 #gameProgressStrip { flex-wrap: wrap;}
+
+/* ===== SASUKE 4関門・機嫌・ミッション・実績（ぬったんモード充実） ===== */
+#gameMenu .gm-item, #gameMenu .gm-progress, #gameMenu .gm-title, #gameMenu .gm-note { flex-shrink: 0; }
+#gameMenu .gm-item > span:last-child { flex: 1; min-width: 0; }
+#gameMenu .gm-badge { white-space: nowrap; }
+.game-ov { justify-content: flex-start; }
+.game-ov > * { flex-shrink: 0; }
+.game-ov > :first-child { margin-top: auto; }
+.game-ov > :last-child { margin-bottom: auto; }
+.game-ov { touch-action: manipulation; overscroll-behavior: contain; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; padding: 18px 16px calc(18px + env(safe-area-inset-bottom, 0px)); overflow-y: auto; }
+.game-ov .btn-main, .game-ov .btn-ghost, .game-ov button { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
+.game-ov .tap-big { touch-action: none; }
+.game-speech { width: min(360px, 92vw); min-height: 52px; background: rgba(255,255,255,.06); border: 1px solid rgba(244,114,182,.35); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; font-size: 12.5px; line-height: 1.65; color: #fce7f3; text-align: left; }
+.game-speech .gs-houki { display: block; color: #bbf7d0; margin-top: 2px; }
+.game-record-line { font-size: 12px; color: #fde68a; margin: 0 0 10px; line-height: 1.7; max-width: 360px; }
+.diff-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin: 0 0 12px; }
+.diff-btn { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(251,191,36,.45); background: rgba(255,255,255,.05); color: #fde68a; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; min-height: 38px; }
+.diff-btn.active { background: #f59e0b; color: #1e293b; border-color: transparent; }
+.diff-btn:disabled { opacity: .45; }
+/* 反り立つ壁シーン */
+.wall-scene { position: relative; width: min(360px, 92vw); height: 190px; margin: 0 0 14px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#1e3a5f 0%,#274b73 55%,#3b2f2f 55.2%,#57403a 100%); border: 1px solid rgba(255,255,255,.14); }
+.wall-scene .ws-sun { position: absolute; top: 10px; left: 14px; font-size: 22px; }
+.wall-scene .ws-watch { position: absolute; left: 8px; bottom: 34px; font-size: 20px; line-height: 1.25; text-align: left; }
+.wall-block { position: absolute; right: 0; bottom: 26px; width: 34%; height: 148px; background: linear-gradient(100deg,#7c8aa5,#aebbd2 55%,#d7e0ef); border-radius: 90% 0 0 0 / 70% 0 0 0; box-shadow: inset -14px 0 24px rgba(15,23,42,.35), inset 10px 0 18px rgba(255,255,255,.35); }
+.wall-block::after { content: "🏁"; position: absolute; top: 2px; right: 10px; font-size: 18px; }
+.wall-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: repeating-linear-gradient(90deg,#6b4a3a 0 26px,#5d3f31 26px 52px); border-top: 3px solid #e7c9a9; }
+.wall-runner { position: absolute; left: 12%; bottom: 24px; font-size: 34px; line-height: 1; transform: scaleX(-1); transition: left .55s ease-in, bottom .55s ease-in, transform .55s ease; z-index: 2; }
+.wall-scene.idle .wall-runner { animation: runnerBob .5s ease-in-out infinite alternate; }
+@keyframes runnerBob { from { margin-bottom: 0; } to { margin-bottom: 5px; } }
+.wall-scene.run .wall-runner { left: 52%; }
+.wall-scene.climb .wall-runner { left: 70%; bottom: 158px; transform: scaleX(-1) rotate(-18deg); transition-duration: .95s; }
+.wall-scene.slide .wall-runner { left: 58%; bottom: 92px; transform: scaleX(-1) rotate(24deg); transition-duration: .45s; }
+.wall-scene.fall .wall-runner { left: 50%; bottom: 24px; transform: scaleX(-1) rotate(70deg); transition-duration: .5s; }
+.wall-track { margin-bottom: 18px; }
+.wall-zone { left: 44%; width: 12%; }
+/* サーモンラダー */
+.salmon-wrap { display: flex; gap: 14px; align-items: stretch; margin-bottom: 16px; }
+.salmon-shaft { margin-bottom: 0; height: 210px; background: linear-gradient(180deg,#0c2d4d,#123f66); }
+.salmon-rungs { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 18px, rgba(253,224,171,.75) 18px 22px); }
+.salmon-climber { position: absolute; left: 50%; bottom: 0%; transform: translate(-50%, 30%); font-size: 28px; line-height: 1; transition: bottom .12s ease; z-index: 2; }
+.salmon-pool { font-size: 13px; color: #7dd3fc; margin: -8px 0 12px; }
+.salmon-signal.warn { background: #f59e0b !important; color: #1e293b; }
+/* クリフハンガー */
+.cliff-scene { position: relative; width: min(360px, 92vw); height: 170px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#312e5f 0%,#4c3a6e 58%,#0e4a6e 58.2%,#0a6e8c 100%); border: 1px solid rgba(255,255,255,.14); }
+.cliff-face { position: absolute; left: 4%; right: 4%; top: 34px; height: 62px; background: linear-gradient(180deg,#8a6d4f,#6e563d); border-radius: 10px; box-shadow: inset 0 -10px 16px rgba(0,0,0,.35); }
+.cliff-hold { position: absolute; top: 58px; width: 16px; height: 10px; margin-left: -8px; border-radius: 5px; background: #fbbf24; border: 2px solid #92400e; }
+.cliff-hold.goal { background: #4ade80; border-color: #166534; width: 22px; margin-left: -11px; }
+.cliff-climber { position: absolute; top: 52px; font-size: 30px; line-height: 1; transform: translateX(-50%); transition: left .35s ease, top .45s ease-in, transform .45s ease; z-index: 2; }
+.cliff-scene.fall .cliff-climber { top: 118px; transform: translateX(-50%) rotate(120deg); }
+.cliff-scene.shake .cliff-climber { animation: cliffShake .3s ease; }
+@keyframes cliffShake { 0%,100% { margin-left: 0; } 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
+.cliff-water { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 16px; letter-spacing: 6px; }
+.grip-track { width: min(320px, 86vw); height: 16px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); overflow: hidden; margin: 0 0 6px; }
+.grip-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ef4444,#f59e0b 45%,#22c55e 70%); transition: width .12s linear; }
+.timing-track { position: relative; width: min(320px, 86vw); height: 26px; border-radius: 13px; background: #1e293b; border: 2px solid rgba(255,255,255,.12); overflow: hidden; margin: 8px 0 16px; }
+.timing-zone { position: absolute; left: 42%; width: 16%; height: 100%; background: #22c55e; opacity: .85; }
+.timing-cursor { position: absolute; width: 5px; height: 100%; background: #ef4444; transform: translateX(-50%); }
+/* 綱登り */
+.rope-scene { position: relative; width: min(300px, 86vw); height: 230px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#3b1d5e 0%,#5b2a6e 60%,#2f2a3a 60.2%,#453b52 100%); border: 1px solid rgba(255,255,255,.14); }
+.rope-line { position: absolute; left: 50%; top: 18px; bottom: 26px; width: 7px; margin-left: -3.5px; border-radius: 4px; background: repeating-linear-gradient(180deg,#d6a860 0 8px,#b8893f 8px 16px); }
+.rope-goal { position: absolute; top: 4px; left: 0; right: 0; font-size: 15px; font-weight: 800; color: #fde68a; }
+.rope-climber { position: absolute; left: 50%; bottom: 22px; font-size: 34px; line-height: 1; transform: translateX(-50%); transition: bottom .09s linear; z-index: 2; }
+.rope-climber.tapping { animation: ropeBob .16s ease; }
+@keyframes ropeBob { 0% { margin-bottom: 0; } 50% { margin-bottom: 4px; } 100% { margin-bottom: 0; } }
+.rope-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #574a66; border-top: 3px solid #a78bfa; }
+.rope-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; }
+.rope-scene.celebrate .rope-confetti { display: block; }
+.rope-confetti span { position: absolute; top: -24px; font-size: 20px; animation: confettiFall 1.6s ease-in forwards; }
+@keyframes confettiFall { to { transform: translateY(260px) rotate(300deg); opacity: .2; } }
+.tap-big { font-size: 20px !important; padding: 18px 44px !important; border-radius: 999px; }
+.tap-big:active { transform: scale(.96); }
+/* 記録画面：ミッション・実績 */
+.mission-row { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 13px; color: #e2e8f0; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.mission-row.done { background: rgba(22,163,74,.16); border-color: rgba(74,222,128,.45); color: #dcfce7; }
+.mission-row b { font-weight: 700; }
+.mission-row .mission-prog { font-weight: 800; color: #fbbf24; white-space: nowrap; }
+.mission-row.done .mission-prog { color: #4ade80; }
+.achieve-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; }
+@media (max-width: 480px) { .achieve-grid { grid-template-columns: minmax(0,1fr); } }
+.achieve-item { display: flex; gap: 10px; align-items: flex-start; padding: 11px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); min-width: 0; opacity: .72; }
+.achieve-item.got { background: rgba(245,158,11,.12); border-color: rgba(251,191,36,.5); opacity: 1; }
+.achieve-item .ach-icon { font-size: 26px; line-height: 1.2; flex-shrink: 0; }
+.achieve-item.got .ach-icon { filter: none; }
+.achieve-item:not(.got) .ach-icon { filter: grayscale(1) opacity(.55); }
+.achieve-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.achieve-text b { font-size: 13.5px; color: #f1f5f9; overflow-wrap: break-word; }
+.achieve-text small { font-size: 11px; color: #a8b6c9; line-height: 1.6; overflow-wrap: break-word; }
+.achieve-title-line { font-size: 14px; color: #fde68a; font-weight: 800; margin: 0 0 10px; line-height: 1.7; }
+@media (prefers-reduced-motion: reduce) {
+  .wall-scene.idle .wall-runner, .cliff-scene.shake .cliff-climber, .rope-climber.tapping, .rope-confetti span { animation: none; }
+  .wall-runner, .cliff-climber, .rope-climber, .salmon-climber { transition: none; }
+}
+
 </style>
 </head>
 <body>
@@ -1163,7 +1256,7 @@ if ('serviceWorker' in navigator) {
       </button>
       <button class="persona-card nuttan" id="startNu">
         <span class="pc-head"><span class="pc-icon">👑</span><span><h3 style="color:#f472b6">ぬったん</h3><span class="pc-role">なんてたって宇宙一の才能の塊</span></span></span>
-        <p>わっちがもんまり歓迎してやるだぬ！カードリーディングはもう飽きてしまっただぬ。壁・ラダー・検問・アミダ…遊び道具とおしゃべりは全部わっちのものだぬ。チャットとゲーム中心で遊ぶだぬ。</p>
+        <p>わっちがもんまり歓迎してやるだぬ！カードリーディングはもう飽きてしまっただぬ。壁・ラダー・クリフ・綱登り・検問・アミダ…遊び道具とおしゃべりは全部わっちのものだぬ。チャットとゲーム中心で遊ぶだぬ。</p>
       </button>
       <button class="persona-card quick" id="quickMenuTop">
         <span class="pc-head"><span class="pc-icon">🔮</span><span><h3 style="color:#fde68a">カード速引き</h3><span class="pc-role">チャットなし ― サッと引いてサッと確認</span></span></span>
@@ -1267,7 +1360,7 @@ if ('serviceWorker' in navigator) {
     <div id="karmaStatus" role="status"></div>
     <div class="transfer-box">
       <h3>📦 データの書き出し・読み込み（引っ越し用）</h3>
-      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況・ぬったんの記録（絆の記録・お供え図鑑・戦績・ほうきまるのなつき度と乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
+      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況（SASUKE 4関門の記録・デイリーミッション・実績と称号）・ぬったんの記録（絆の記録・お供え図鑑・戦績・ほうきまるのなつき度と乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
       <div class="karma-actions" style="margin-top:0">
         <button class="btn-transfer" id="karmaExportBtn">⬇️ 書き出す（ダウンロード）</button>
         <button class="btn-transfer" id="karmaImportBtn">⬆️ 読み込む（ファイル選択）</button>
@@ -1285,30 +1378,89 @@ if ('serviceWorker' in navigator) {
     <button class="btn-danger" id="karmaResetBtn">記憶をリセットする</button>
   </div>
 
-  <!-- ===== OVERLAY: WALL ===== -->
+  <!-- ===== OVERLAY: WALL（第1関門・反り立つ壁） ===== -->
   <div class="overlay game-ov" id="wallOv">
     <h2>⛰️ SASUKE 第1関門: 反り立つ壁</h2>
-    <p class="desc">カーソルが真ん中の<span style="color:#fbbf24;font-weight:700">黄色ゾーン(44%〜56%)</span>に入った瞬間に「JUMP」を押せだぬ！</p>
+    <p class="desc" id="wallDesc">カーソルが真ん中の<span style="color:#fbbf24;font-weight:700">黄色ゾーン</span>に入った瞬間に「JUMP」を押せだぬ！走って壁を登り切るだぬ！</p>
     <p class="desc" id="wallUnlockNote" style="color:#fde68a">🔓 この壁をクリアすると、第2関門「🐟 サーモンラダー」が解放されます。</p>
+    <div class="diff-row" id="wallDiffRow" role="group" aria-label="難易度"></div>
+    <div class="wall-scene idle" id="wallScene">
+      <span class="ws-sun" aria-hidden="true">☀️</span>
+      <span class="ws-watch" aria-hidden="true">👑<br>🦝</span>
+      <div class="wall-block" aria-hidden="true"></div>
+      <div class="wall-runner" id="wallRunner" aria-hidden="true">🏃</div>
+      <div class="wall-ground" aria-hidden="true"></div>
+    </div>
     <div class="timer-big">⏳ <span id="wallTimer">5.0</span> 秒</div>
-    <div class="wall-track"><div class="wall-zone"></div><div class="wall-cursor" id="wallCursor" style="left:0%"></div></div>
-    <div style="display:flex;gap:12px">
-      <button class="btn-main" id="wallJump" style="background:#fbbf24;color:#1e293b">JUMP!!</button>
+    <div class="wall-track"><div class="wall-zone" id="wallZone"></div><div class="wall-cursor" id="wallCursor" style="left:0%"></div></div>
+    <div class="game-speech" id="wallSpeech" role="status"></div>
+    <p class="game-record-line" id="wallRecordLine"></p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn-main tap-big" id="wallJump" style="background:#fbbf24;color:#1e293b">JUMP!!</button>
       <button class="btn-ghost" id="wallGiveUp">諦める</button>
     </div>
   </div>
 
-  <!-- ===== OVERLAY: SALMON ===== -->
+  <!-- ===== OVERLAY: SALMON（第2関門・サーモンラダー） ===== -->
   <div class="overlay game-ov" id="salmonOv">
     <h2>🐟 SASUKE 第2関門: サーモンラダー</h2>
-    <p class="desc" style="color:#a7f3d0">✅ 解放済み（反り立つ壁クリア済み）</p>
-    <p class="desc">ボタンを連打して上に登れだぬ！ただし赤信号の時にタップすると沼に落ちるだぬ！</p>
+    <p class="desc" style="color:#a7f3d0">✅ 解放済み（反り立つ壁クリア済み）／クリアで第3関門「🧗 クリフハンガー」解放</p>
+    <p class="desc">連打で段を登れだぬ！🟡黄信号はフェイントかも…🔴赤信号でタップすると沼落ちだぬ！</p>
+    <div class="diff-row" id="salmonStageRow" role="group" aria-label="ステージ"></div>
     <div class="timer-big">⏳ <span id="salmonTimer">5.0</span> 秒</div>
     <div class="salmon-signal" id="salmonSignal" style="background:#10b981">🟢 TAP 叩け！</div>
-    <div class="salmon-shaft"><div class="salmon-fill" id="salmonFill" style="height:0%"></div><div class="salmon-pct" id="salmonPct">0%</div></div>
-    <div style="display:flex;gap:12px">
-      <button class="btn-main" id="salmonTap" style="background:#3b82f6;color:#fff">登る!! (TAP)</button>
+    <div class="salmon-wrap">
+      <div class="salmon-shaft"><div class="salmon-rungs" aria-hidden="true"></div><div class="salmon-fill" id="salmonFill" style="height:0%"></div><div class="salmon-climber" id="salmonClimber" aria-hidden="true">🏃</div><div class="salmon-pct" id="salmonPct">0%</div></div>
+    </div>
+    <p class="salmon-pool">🌊 下は沼だぬ 🌊</p>
+    <div class="game-speech" id="salmonSpeech" role="status"></div>
+    <p class="game-record-line" id="salmonRecordLine"></p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn-main tap-big" id="salmonTap" style="background:#3b82f6;color:#fff">登る!! (TAP)</button>
       <button class="btn-ghost" id="salmonGiveUp">諦める</button>
+    </div>
+  </div>
+
+  <!-- ===== OVERLAY: CLIFF（第3関門・クリフハンガー） ===== -->
+  <div class="overlay game-ov" id="cliffOv">
+    <h2>🧗 SASUKE 第3関門: クリフハンガー</h2>
+    <p class="desc" style="color:#a7f3d0">✅ 解放済み（サーモンラダークリア済み）／クリアで第4関門「🪢 綱登り」解放</p>
+    <p class="desc">指の力ゲージが切れる前に、カーソルが<span style="color:#4ade80;font-weight:700">緑ゾーン</span>に入った瞬間にタップして横移動だぬ！外すと滑ってゲージが減るだぬ！</p>
+    <div class="cliff-scene" id="cliffScene">
+      <div class="cliff-face" aria-hidden="true"></div>
+      <div id="cliffHolds" aria-hidden="true"></div>
+      <div class="cliff-climber" id="cliffClimber" aria-hidden="true">🧗</div>
+      <div class="cliff-water" aria-hidden="true">🌊🌊🌊🌊🌊</div>
+    </div>
+    <p class="game-record-line" id="cliffStatusLine" style="margin-bottom:4px"></p>
+    <div class="grip-track" aria-label="指の力ゲージ"><div class="grip-fill" id="cliffGripFill"></div></div>
+    <div class="timing-track"><div class="timing-zone" id="cliffZone"></div><div class="timing-cursor" id="cliffCursor" style="left:0%"></div></div>
+    <div class="game-speech" id="cliffSpeech" role="status"></div>
+    <p class="game-record-line" id="cliffRecordLine"></p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn-main tap-big" id="cliffTap" style="background:#22c55e;color:#052e16">つかむ!! (TAP)</button>
+      <button class="btn-ghost" id="cliffGiveUp">諦める</button>
+    </div>
+  </div>
+
+  <!-- ===== OVERLAY: ROPE（第4関門・綱登りファイナル） ===== -->
+  <div class="overlay game-ov" id="ropeOv">
+    <h2>🪢 SASUKE 第4関門: 綱登り（ファイナル）</h2>
+    <p class="desc" style="color:#fde68a">👑 完全制覇まであと一歩だぬ！ひたすらタップのみ！制限時間内に20m登り切るだぬ！</p>
+    <div class="rope-scene" id="ropeScene">
+      <div class="rope-goal">🏁 20m ゴール 🏁</div>
+      <div class="rope-line" aria-hidden="true"></div>
+      <div class="rope-climber" id="ropeClimber" aria-hidden="true">🧗</div>
+      <div class="rope-ground" aria-hidden="true"></div>
+      <div class="rope-confetti" id="ropeConfetti" aria-hidden="true"></div>
+    </div>
+    <div class="timer-big">⏳ <span id="ropeTimer">10.0</span> 秒</div>
+    <p class="game-record-line" id="ropeStatusLine" style="font-size:15px;font-weight:800;color:#fff"></p>
+    <div class="game-speech" id="ropeSpeech" role="status"></div>
+    <p class="game-record-line" id="ropeRecordLine"></p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn-main tap-big" id="ropeTap" style="background:#f472b6;color:#500724;font-size:24px !important;padding:22px 54px !important">登る!! TAP×∞</button>
+      <button class="btn-ghost" id="ropeGiveUp">諦める</button>
     </div>
   </div>
 
@@ -1329,7 +1481,7 @@ if ('serviceWorker' in navigator) {
 <!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
 <div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 ぬったんの記録</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
-<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">絆の記録・ほうきまるのなつき度・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
+<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
 
@@ -1388,7 +1540,8 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">🔮</span><div><h3>2つのモードとタロットの占い方</h3><p>「✨ NUMENOSモード（フル）」はペルソナとチャットしながら、タロットの長文リーディング（今日＋7日間）を楽しむモードです。「🔮 カード速引きモード」はチャットなしで、カードと短い意味だけをサッと確認するモードで、トップ画面のメニュー「🔮 カード速引き」やチャット画面上部の「⚡ カード速引き」から開けます。デッキ・テーマの選択と「今日の1枚」は、各モードの画面の中で行います。カードを引けるのはNUMENOSモードとカード速引きモードで、引いたカードは「図鑑・履歴」に残ります。ぬったんモードはカードリーディングに飽きてしまった姿なので、カードを引く機能はなく、チャットとゲーム中心です。「今日の1枚」は日付で決まる今日だけのカード（何回開いても同じ）。「3枚スプレッド」は過去・現在・未来を読み解きます。デッキはボイジャー（78枚）／ルノルマン（36枚・組み合わせ読み）／カモワン版マルセイユ（78枚・向きと視線で読む）の3種から選べ、「今日の1枚」・履歴・図鑑はデッキごとに分かれて記録されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」から反り立つ壁・サーモンラダー・検問・アミダ・毛図鑑で遊べます（1枚引き・3枚スプレッド・猫日記・宮殿・画像・献上も左側ランチャーに並んでいます）。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」と話しかけたり、「🎮 ゲーム」メニューから選んだりすると、ぬったんとローカルで遊べます（カードリーディングはしません）。解放の進み具合はチャット上部の進捗バーに常時表示されます：まず「⛰️ 反り立つ壁」をクリアすると「🐟 サーモンラダー」が解放されます（クリア状況は保存されます）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び（SASUKE 4関門）</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」からSASUKE 4関門・検問・アミダ・毛図鑑で遊べます。第1関門「⛰️ 反り立つ壁」は難易度4段階（初級／中級／上級／宇宙級、カーソル速度と黄色ゾーンの幅が変わります）で、走って壁を登るアニメーション付き。クリアすると第2関門「🐟 サーモンラダー」（ステージ制で段数が増え、黄信号のフェイントあり、赤信号タップで沼落ち）が解放され、クリアで第3関門「🧗 クリフハンガー」（指の力ゲージを見ながら緑ゾーンでタップして横移動）、クリアで第4関門「🪢 綱登り（ファイナル）」（ひたすらタップのみ、10秒で20m）が解放されます。綱登りクリアで完全制覇です。連続クリア記録・自己ベスト・解放状況は保存され、チャット上部の進捗バーと「ぬったんの記録」で確認できます。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」「クリフハンガー」「綱登り」と話しかけても遊べます（カードリーディングはしません）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>今日の機嫌・デイリーミッション・実績</h3><p>ぬったんの機嫌は日替わりで「絶好調／普通／眠い／空腹／ご機嫌ななめ」のどれかになり、挨拶・献上リアクション・ゲーム開始時のセリフに影響します（進捗バーと記録画面で確認できます）。デイリーミッションは日替わりのお題3つ（献上3回、じゃんけんで1勝、壁を1回クリア、お散歩1回など）で、1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5です。進捗は保存され、日付が変わるとお題が更新されます。「ぬったんの記録」には実績バッジ（壁10回クリア、じゃんけん5連勝、完全制覇、献上100回など）と現在の称号も表示されます。解放状況・記録・ミッション・実績はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。</p></div></div>
      <div class="guide-item"><span class="gi-icon">📖</span><div><h3>ぬったんの記録・絆の記録・ほうきまるのなつき度・お供え図鑑・季節イベント</h3><p>ぬったんモードの「📖 記録」ボタンや「🎮 ゲーム」メニューから「ぬったんの記録」が開けます。会話・お供え・なぞなぞ／じゃんけん／数当て・散歩イベントで「絆の記録」が少しずつ進み（1日に進む上限あり）、Lv1「出会い」からLv7「家族」、Lv8「宇宙一の相棒」まで称号と新しいセリフが解放されます。ぬったんは唯一無二の存在で、懐いたり迎合したりはしません。これは「こちらの理解と絆が深まった」記録です。受け取ったお供えは品目ごとに「お供え図鑑」に記録され（回数・初めて受け取った日・レア度・コンプリート率）、未入手はシルエットと「？？？」で表示されます。クリスマス・正月・節分・バレンタイン・ひな祭り・桜・七夕・夏祭り・ハロウィンなど季節ごとに挨拶が変わり、季節限定のお供えが献上メニューや散歩に登場します。手下の狸ほうきまるには専用の「なつき度」があります（懐くのは手下のほうです）。Lv1「生意気な手下」からLv7「忠実な右腕」まで、乱入中に会話を続ける、名前を呼んで褒める、乱入中におやつをあげる（献上メニューの「🍃 ほうきまるにもんまりおやつをあげる」や「ほうきまるにシュークリームあげる」）ことで上がり、1日の上限があります。なつき度が低い頃は生意気・そっけなく、半分食べかけのカステラや片方だけの靴下など「しょぼい手土産」全12品目（言い訳セリフ付き）をドヤ顔で持ち込み、お供え図鑑の「しょぼい手土産」枠に記録されます。上がるほど敬意と親しみが増し、レア品目を持ち込む確率と質が上がります（しょぼいものも、たまに原点回帰で持ってきます）。乱入回数・手土産回数も記録されます。記録はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。ぬったんはカードリーディングをしません。</p></div></div>
 <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>テーマ・専用スプレッド・振り返り</h3><p>引く前にテーマ（総合／仕事／お金／人間関係／健康）を選ぶと同じカードでも読みが変わります。ルノルマンには中心がテーマの「9枚ボックス（3×3）」、カモワンには視線の先を補う「ルガール展開」があります。カードをタップすると詳細が開き、図鑑では検索と★お気に入りが使えます。履歴には一言メモを残せて、カレンダー表示で日付から見返せます（メモやお気に入りも書き出しJSONに含まれます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧠</span><div><h3>記憶の編集と引っ越し</h3><p>画面上部の「ステータスを開く」をタップして開くヘッダーの「🧠 記憶」では、AIが覚えた内容をそのまま書き換えて保存できます。ステータス（盾・NUバー）や「記憶・BGM・Voice・テスト・遊び方」は通常は折りたたまれていて、必要な時だけ開けます。また記憶・タロット履歴・図鑑・ゲームの進み具合を1つのJSONファイルに書き出して、別の端末で読み込んで復元もできます（読み込み時は確認画面が出ます）。会話の返しは毎回少しずつ変わり、引いたカードや直近の出来事も会話に反映されます。</p></div></div>
@@ -2998,7 +3151,7 @@ function convoContext() {
     const sys = S.msgs.filter(m => m.isSystem).slice(-4);
     for (let i = sys.length - 1; i >= 0; i--) {
       const t = sys[i].text || "";
-      if (t.includes("反り立つ壁") || t.includes("サーモンラダー") || t.includes("検問") || t.includes("あみだ") || t.includes("かんちょ")) { ctx.game = t; break; }
+      if (t.includes("反り立つ壁") || t.includes("サーモンラダー") || t.includes("クリフハンガー") || t.includes("綱登り") || t.includes("検問") || t.includes("あみだ") || t.includes("かんちょ")) { ctx.game = t; break; }
     }
   }
   return ctx;
@@ -3244,7 +3397,8 @@ function buildExportData() {
 /* ぬったんのコレクション・成長（旧版で読み込む場合は無視されるだけ） */
 offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
 houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
-nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}}
+nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {},
+sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null))}
   };
 }
 function exportDataDownload(onDone) {
@@ -3288,7 +3442,7 @@ function validateImportData(raw) {
     personMemo: null, personMemoAction: "keep",
     history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null,
      favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
- offerCollection: null, nuttanBond: null, houkimaruBond: null, nuttanStats: null, seasonalSeen: null,
+ offerCollection: null, nuttanBond: null, houkimaruBond: null, nuttanStats: null, seasonalSeen: null, sasuke: null,
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "", report: report
   };
   let recognized = false;
@@ -3470,6 +3624,14 @@ out.seasonalSeen = sanitizeSeasonalSeen(seasonalRaw);
 report.restored.push("季節イベントの記録：" + Object.keys(out.seasonalSeen).length + " 件");
 } else if (seasonalRaw!== undefined) report.skipped.push("季節イベントの記録：形式が違うため復元できませんでした");
 
+const sasukeRaw = pickField(progressSrc.sasuke, raw.sasuke);
+if (isObj(sasukeRaw)) {
+recognized = true;
+out.sasuke = sanitizeSasuke(sasukeRaw);
+report.restored.push("SASUKE記録・ミッション・実績：関門クリア " + ((out.wallCleared || sasukeWallTotalClears() > 0) ? 1 : 0) + "〜" + (1 + (out.sasuke.salmonCleared ? 1 : 0) + (out.sasuke.cliffCleared ? 1 : 0) + (out.sasuke.ropeCleared ? 1 : 0)) + "／4・実績 " + Object.keys(out.sasuke.achievements).length + " 件・お題全達成 " + out.sasuke.mission.daysDone + " 日分");
+} else if (sasukeRaw !== undefined) report.skipped.push("SASUKE記録・ミッション・実績：形式が違うため復元できませんでした");
+else report.kept.push("SASUKE記録・ミッション・実績：ファイルに無いため現在のまま残します");
+
 if (!recognized) return null;
   return out;
 }
@@ -3506,7 +3668,8 @@ if (v.nuttanBond!== null && v.nuttanBond) S.nuttanBond = v.nuttanBond;
 if (v.houkimaruBond!== null && v.houkimaruBond) S.houkimaruBond = v.houkimaruBond;
 if (v.nuttanStats!== null && v.nuttanStats) { S.nuttanStats = v.nuttanStats; syncJankenScoreFromStats();}
 if (v.seasonalSeen!== null && v.seasonalSeen) S.seasonalSeen = v.seasonalSeen;
-if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.houkimaruBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
+if (v.sasuke!== null && v.sasuke) S.sasuke = v.sasuke;
+if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.houkimaruBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null || v.sasuke!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
   const ed = $('karmaEdit'); if (ed) ed.value = S.karmaMemory || "";
   renderPersonMemoView();
   renderHeader(); renderToolbar();
@@ -3632,38 +3795,60 @@ if (p && p.nuttanBond && typeof p.nuttanBond === "object") S.nuttanBond = saniti
 if (p && p.houkimaruBond && typeof p.houkimaruBond === "object") S.houkimaruBond = sanitizeHoukimaruBond(p.houkimaruBond);
 if (p && p.nuttanStats && typeof p.nuttanStats === "object") S.nuttanStats = sanitizeNuttanStats(p.nuttanStats);
 if (p && p.seasonalSeen && typeof p.seasonalSeen === "object") S.seasonalSeen = sanitizeSeasonalSeen(p.seasonalSeen);
+if (p && p.sasuke && typeof p.sasuke === "object") S.sasuke = sanitizeSasuke(p.sasuke);
 syncJankenScoreFromStats();
     }
   } catch (e) {}
 }
 function saveGameProgress() {
-   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}})); return true;} catch (e) { return false;}
+   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}, sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null))})); return true;} catch (e) { return false;}
 }
 function renderGameProgress() {
   const el = document.getElementById('gameProgressStrip');
   if (!el) return;
+  ensureSasukeState();
   el.innerHTML = '';
-  el.classList.toggle('done', !!S.wallCleared);
-  const step1 = document.createElement('span'); step1.className = 'gps-step';
-  step1.textContent = S.wallCleared ? '✅ ⛰️壁：クリア済み' : '⬜ ⛰️壁：未クリア';
-  const arrow = document.createElement('span'); arrow.className = 'gps-arrow'; arrow.textContent = '→';
-  const step2 = document.createElement('span'); step2.className = 'gps-step';
-  step2.textContent = S.wallCleared ? '✅ 🐟ラダー：解放済み' : '🔒 🐟ラダー：未解放（詳細は🎮ゲーム内）';
-   el.appendChild(step1); el.appendChild(arrow); el.appendChild(step2);
-if (typeof bondSummaryText === "function" && S.nuttanBond) {
-const op = offeringProgress();
-const bondStep = document.createElement('span'); bondStep.className = 'gps-step';
-bondStep.textContent = '💗絆の記録 ' + bondSummaryText();
-el.appendChild(bondStep);
-if (typeof houkimaruBondSummaryText === "function" && S.houkimaruBond) {
-const houkiStep = document.createElement('span'); houkiStep.className = 'gps-step';
-houkiStep.textContent = '🍃ほうきまるなつき ' + houkimaruBondSummaryText();
-el.appendChild(houkiStep);
-}
-const offerStep = document.createElement('span'); offerStep.className = 'gps-step';
-offerStep.textContent = '🎁お供え図鑑 ' + op.got + '/' + op.total;
-el.appendChild(offerStep);
-}
+  el.classList.toggle('done', !!S.sasuke.ropeCleared);
+  const steps = [
+    S.wallCleared ? '✅ ⛰️壁' : '⬜ ⛰️壁',
+    S.wallCleared ? (S.sasuke.salmonCleared ? '✅ 🐟ラダー' : '⬜ 🐟ラダー') : '🔒 🐟ラダー',
+    S.sasuke.salmonCleared ? (S.sasuke.cliffCleared ? '✅ 🧗クリフ' : '⬜ 🧗クリフ') : '🔒 🧗クリフ',
+    S.sasuke.cliffCleared ? (S.sasuke.ropeCleared ? '👑 🪢綱・完全制覇' : '⬜ 🪢綱登り') : '🔒 🪢綱登り'
+  ];
+  steps.forEach(function (label, i) {
+    if (i > 0) {
+      const arrow = document.createElement('span'); arrow.className = 'gps-arrow'; arrow.textContent = '→';
+      el.appendChild(arrow);
+    }
+    const step = document.createElement('span'); step.className = 'gps-step';
+    step.textContent = label;
+    el.appendChild(step);
+  });
+  if (typeof nuttanMoodLine === "function") {
+    const moodStep = document.createElement('span'); moodStep.className = 'gps-step';
+    moodStep.textContent = nuttanMoodLine();
+    el.appendChild(moodStep);
+  }
+  if (typeof dailyMissionStatus === "function") {
+    const ms = dailyMissionStatus();
+    const missionStep = document.createElement('span'); missionStep.className = 'gps-step';
+    missionStep.textContent = '🎯今日のお題 ' + ms.doneCount + '/3';
+    el.appendChild(missionStep);
+  }
+  if (typeof bondSummaryText === "function" && S.nuttanBond) {
+    const op = offeringProgress();
+    const bondStep = document.createElement('span'); bondStep.className = 'gps-step';
+    bondStep.textContent = '💗絆の記録 ' + bondSummaryText();
+    el.appendChild(bondStep);
+    if (typeof houkimaruBondSummaryText === "function" && S.houkimaruBond) {
+      const houkiStep = document.createElement('span'); houkiStep.className = 'gps-step';
+      houkiStep.textContent = '🍃ほうきまるなつき ' + houkimaruBondSummaryText();
+      el.appendChild(houkiStep);
+    }
+    const offerStep = document.createElement('span'); offerStep.className = 'gps-step';
+    offerStep.textContent = '🎁お供え図鑑 ' + op.got + '/' + op.total;
+    el.appendChild(offerStep);
+  }
   const wn = document.getElementById('wallUnlockNote');
   if (wn) wn.textContent = S.wallCleared ? '✅ クリア済み：サーモンラダーは解放されています。再挑戦もできます。' : '🔓 この壁をクリアすると、第2関門「🐟 サーモンラダー」が解放されます。';
 }
@@ -6202,7 +6387,8 @@ function buildGreeting(initPersona) {
 if (initPersona === 'numenos') {
 return "「あなた様、ようこそお越しくださいました。" + gap + "現在は" + timeStr + "、季節は" + season + "。" + (seasonalClause? seasonalClause: "宇宙の波動は穏やかに満ち、魂を潤すような静けさが流れています。") + memRef + lastClause + "今日の魂の状態を、どうぞ聞かせてください✨」";
 }
-return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + "わっちは宇宙一の才能の塊、ぬったんだぬよ！絆の記録は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
+const moodClause = (typeof nuttanMoodToday === "function") ? nuttanMoodToday().icon + " " + nuttanMoodToday().greet : "";
+return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + moodClause + "わっちは宇宙一の才能の塊、ぬったんだぬよ！絆の記録は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
 }
 
 /* 第一声（モード入室時の挨拶）：現在地の天気を必ず含めて1つの発話にする。
@@ -7289,7 +7475,10 @@ addShield(30); addNu(-40);
 S.showSupplyMenu = false; renderSupplyMenu();
 const rec = recordOffering(itemName, "献上");
 gainBond(rec && rec.isNew? 8: 5, "お供え", { notifyCap: true});
-const reply = supplyReaction(itemName);
+let reply = supplyReaction(itemName);
+if (S.persona === "nu" && Math.random() < 0.6) reply = reply.replace(/」\s*$/, "") + " " + nuttanMoodToday().offer + "」";
+missionProgress('offer', 1);
+checkAchievements(true);
 pushMsg('ai', reply);
 flushBondCelebration(900);
 }
@@ -7390,6 +7579,7 @@ if (S.persona === "nu" && actualText.trim().length >= 2 && S.sameInputCount === 
 ensureNuttanProgressState();
 S.nuttanStats.chats += 1;
 gainBond(2, "会話", {});
+missionProgress('chat', 1);
 if (S.houkimaruTurnsLeft > 0) {
 S.houkimaruTalkedThisVisit = (S.houkimaruTalkedThisVisit || 0) + 1;
 gainHoukimaruBond(2 + houkimaruKindBonus(actualText), "乱入中の会話", { notifyCap: true});
@@ -7430,9 +7620,10 @@ S.nuttanStats.walks += 1;
 if (ev.item) recordOffering(ev.item, "散歩イベント");
 gainBond(3, "散歩イベント", {});
 saveGameProgress();
+missionProgress('walk', 1);
 }
   } else if (randEvent < 0.35 && S.persona === "nu" && S.kupeOccupiedBtn === null) {
-    const btns = ['cat', 'wall', 'salmon', 'scan', 'amida', 'zukan', 'palace'];
+    const btns = ['cat', 'wall', 'salmon', 'cliff', 'rope', 'scan', 'amida', 'zukan', 'palace'];
     S.kupeOccupiedBtn = pick(btns);
     pushMsg('system', "🐾 ぬったんの愛猫くぺたらうがアクションツールバーに飛び乗った！きまぐれに牙を剥いている！");
     renderToolbar();
@@ -7595,7 +7786,7 @@ function checkToolbarAccess(type) {
   }
   return true;
 }
-const GAME_BTN_IDS = ['wall', 'salmon', 'scan', 'amida', 'zukan'];
+const GAME_BTN_IDS = ['wall', 'salmon', 'cliff', 'rope', 'scan', 'amida', 'zukan'];
 function makeToolbarBtn(icon, label, opts) {
   opts = opts || {};
   const btn = document.createElement('button');
@@ -7658,10 +7849,15 @@ function renderGameMenu() {
   m.innerHTML = '';
   const title = document.createElement('div'); title.className = 'gm-title'; title.textContent = '🎮 ゲーム・遊び道具';
   m.appendChild(title);
-  const prog = document.createElement('div'); prog.className = 'gm-progress' + (S.wallCleared ? ' done' : '');
-  prog.textContent = S.wallCleared
-    ? '✅ 解放進捗 2/2 ― ⛰️壁クリア済み → 🐟ラダー解放済み（いつでも遊べます）'
-    : '🔒 解放進捗 1/2 ― ⛰️反り立つ壁：未クリア → 🐟サーモンラダー：未解放。あと壁を1回クリアすれば解放されます。';
+  ensureSasukeState();
+  checkAchievements(true);
+  const prog = document.createElement('div'); prog.className = 'gm-progress' + (S.sasuke.ropeCleared ? ' done' : '');
+  const nextGate = !S.wallCleared ? 'あと「反り立つ壁」を1回クリアすればサーモンラダーが解放されます。'
+    : !S.sasuke.salmonCleared ? 'あと「サーモンラダー」を1回クリアすればクリフハンガーが解放されます。'
+    : !S.sasuke.cliffCleared ? 'あと「クリフハンガー」を1回クリアすれば綱登り（ファイナル）が解放されます。'
+    : !S.sasuke.ropeCleared ? 'あと「綱登り」をクリアすれば完全制覇だぬ！'
+    : '完全制覇済みだぬ！何度でも挑めるだぬ👑';
+  prog.textContent = (S.sasuke.ropeCleared ? '👑' : '🔓') + ' 解放進捗 ' + sasukeUnlockedCount() + '/4 ― ⛰️壁' + (S.wallCleared ? '✅' : '⬜') + ' → 🐟ラダー' + (S.sasuke.salmonCleared ? '✅' : (S.wallCleared ? '⬜' : '🔒')) + ' → 🧗クリフ' + (S.sasuke.cliffCleared ? '✅' : (S.sasuke.salmonCleared ? '⬜' : '🔒')) + ' → 🪢綱登り' + (S.sasuke.ropeCleared ? '👑' : (S.sasuke.cliffCleared ? '⬜' : '🔒')) + '。' + nextGate + ' ' + nuttanMoodLine() + 'だぬ。称号：' + currentTitleText();
   m.appendChild(prog);
   if (S.persona !== 'nu') {
     const note = document.createElement('div'); note.className = 'gm-note';
@@ -7670,8 +7866,11 @@ function renderGameMenu() {
     return;
   }
   const items = [
-    { id: 'wall', icon: '⛰️', label: '反り立つ壁', badge: S.wallCleared ? '✅ クリア済み' : '⬜ 未クリア', badgeCls: S.wallCleared ? 'open' : 'locked', sub: S.wallCleared ? 'クリア済み（ラダー解放中）・再挑戦もできます' : '黄色ゾーン（44%〜56%）でJUMP成功でクリア → ラダー解放', onClick: openWall },
-    { id: 'salmon', icon: S.wallCleared ? '🐟' : '🔒', label: 'サーモンラダー', badge: S.wallCleared ? '✅ 解放済み' : '🔒 未解放', badgeCls: S.wallCleared ? 'open' : 'locked', sub: S.wallCleared ? '解放済み：連打で登れ！赤信号は止まれ' : '未解放：あと「反り立つ壁」を1回クリアすれば解放されます', locked: !S.wallCleared, onClick: openSalmon },
+    { id: 'wall', icon: '⛰️', label: '第1関門 反り立つ壁', badge: S.wallCleared ? '✅ クリア済み' : '⬜ 未クリア', badgeCls: S.wallCleared ? 'open' : 'locked', sub: '難易度4段階（初級〜宇宙級）・クリア' + sasukeWallTotalClears() + '回・' + S.sasuke.wall.streak + '連勝中（ベスト' + S.sasuke.wall.bestStreak + '）' + (S.wallCleared ? '' : ' → クリアでラダー解放'), onClick: openWall },
+    { id: 'salmon', icon: S.wallCleared ? '🐟' : '🔒', label: '第2関門 サーモンラダー', badge: S.sasuke.salmonCleared ? '✅ クリア済み' : (S.wallCleared ? '✅ 解放済み' : '🔒 未解放'), badgeCls: S.wallCleared ? 'open' : 'locked', sub: S.wallCleared ? 'ステージ制（次はステージ' + S.sasuke.salmon.stage + '・' + salmonStageDef(S.sasuke.salmon.stage).steps + '段）・黄信号フェイントあり・クリア' + S.sasuke.salmon.clears + '回' : '未解放：あと「反り立つ壁」を1回クリアすれば解放されます', locked: !S.wallCleared, lockedMsg: "🔒 サーモンラダーはまだ解放されていません。あとやること：『🎮 ゲーム』→『⛰️ 反り立つ壁』で黄色ゾーンでJUMPを1回成功させること。クリアすると即解放され、進捗は保存されます。", onClick: openSalmon },
+    { id: 'cliff', icon: S.sasuke.salmonCleared ? '🧗' : '🔒', label: '第3関門 クリフハンガー', badge: S.sasuke.cliffCleared ? '✅ クリア済み' : (S.sasuke.salmonCleared ? '✅ 解放済み' : '🔒 未解放'), badgeCls: S.sasuke.salmonCleared ? 'open' : 'locked', sub: S.sasuke.salmonCleared ? '指の力ゲージ＋タイミング横移動・クリア' + S.sasuke.cliff.clears + '回・最多' + S.sasuke.cliff.best + '/7手' : '未解放：あと「サーモンラダー」を1回クリアすれば解放されます', locked: !S.sasuke.salmonCleared, lockedMsg: "🔒 クリフハンガーはまだ解放されていません。あとやること：『🎮 ゲーム』→『🐟 サーモンラダー』を1回クリアすること。クリアすると即解放され、進捗は保存されます。", onClick: openCliff },
+    { id: 'rope', icon: S.sasuke.cliffCleared ? '🪢' : '🔒', label: '第4関門 綱登り（ファイナル）', badge: S.sasuke.ropeCleared ? '👑 完全制覇' : (S.sasuke.cliffCleared ? '✅ 解放済み' : '🔒 未解放'), badgeCls: S.sasuke.cliffCleared ? 'open' : 'locked', sub: S.sasuke.cliffCleared ? 'ひたすらタップのみ・10秒で20m・ベスト' + S.sasuke.rope.bestTaps + 'タップ／' + S.sasuke.rope.bestHeight + 'm' : '未解放：あと「クリフハンガー」を1回クリアすれば解放されます', locked: !S.sasuke.cliffCleared, lockedMsg: "🔒 綱登り（ファイナル）はまだ解放されていません。あとやること：『🎮 ゲーム』→『🧗 クリフハンガー』を1回クリアすること。クリアすると即解放され、進捗は保存されます。", onClick: openRope },
+    { id: 'mission', icon: '🎯', label: '今日のお題', badge: dailyMissionStatus().doneCount + '/3 達成', badgeCls: dailyMissionStatus().doneCount >= 3 ? 'open' : 'locked', sub: dailyMissionStatus().items.map(function (x) { return (x.done ? '✅' : '⬜') + x.def.label + '（' + x.prog + '/' + x.def.target + '）'; }).join('／') + '・全達成でほうきまるの手土産確定', onClick: () => openNuttanRecord('mission') },
     { id: 'scan', icon: '🚨', label: '人権検問', sub: 'スキャン結果で盾が増減します', onClick: triggerScan },
     { id: 'amida', icon: '🎰', label: 'アミダくじ', sub: '吉・打ち首・にょる・全回復の運試し', onClick: () => { if (checkToolbarAccess('amida')) { S.amidaPath = null; S.amidaResultIdx = null; renderAmida(); openOverlay('amidaOv'); } } },
      { id: 'zukan', icon: '🧬', label: '毛図鑑', sub: '会話で集めた毛のコレクション', onClick: () => { if (!S.isZekkoumon) { renderZukan(); openOverlay('zukanOv');}}},
@@ -7694,7 +7893,7 @@ function renderGameMenu() {
     b.appendChild(ic); b.appendChild(tx);
     b.addEventListener('click', () => {
       if (occupied) { checkToolbarAccess(it.id); closeGameMenu(); return; }
-      if (it.locked) { pushMsg('system', "🔒 サーモンラダーはまだ解放されていません。あとやること：『🎮 ゲーム』→『⛰️ 反り立つ壁』で黄色ゾーン（44%〜56%）でJUMPを1回成功させること。クリアすると即解放され、進捗は保存されます。"); closeGameMenu(); return; }
+      if (it.locked) { pushMsg('system', it.lockedMsg || "🔒 まだ解放されていません。前の関門をクリアすると解放されます。"); closeGameMenu(); return; }
       closeGameMenu(); it.onClick();
     });
     m.appendChild(b);
@@ -7911,113 +8110,646 @@ function triggerScan() {
   setTimeout(() => pushMsg('ai', "「" + item.msg + "」"), 800);
 }
 
-/* 反り立つ壁 */
-function openWall() {
-  if (!checkToolbarAccess('wall')) return;
-  renderGameProgress();
-  openOverlay('wallOv');
-  S.wallPos = 0; S.wallTimeLeft = 5.0; timers.wallDir = 3.5;
-  $('wallTimer').textContent = '5.0';
-  if (timers.wallIv) clearInterval(timers.wallIv);
-  if (timers.wallTimer) clearInterval(timers.wallTimer);
-  timers.wallIv = setInterval(() => {
-    let next = S.wallPos + timers.wallDir;
-    if (next >= 100) { timers.wallDir = -3.5; next = 100; }
-    if (next <= 0) { timers.wallDir = 3.5; next = 0; }
-    S.wallPos = next;
-    $('wallCursor').style.left = next + '%';
-  }, 16);
-  timers.wallTimer = setInterval(() => {
-    S.wallTimeLeft = parseFloat((S.wallTimeLeft - 0.1).toFixed(2));
-    $('wallTimer').textContent = Math.max(0, S.wallTimeLeft).toFixed(1);
-    if (S.wallTimeLeft <= 0) {
-      stopWall();
-      pushMsg('system', "⏳ 【タイムアップ】時間切れだぬ！");
-      setTimeout(() => pushMsg('ai', "「ぶははは！遅いだぬ！もたもたしてるから時間切れだぬ！壁を前にしてビビっただぬな！」"), 800);
-      closeOverlay('wallOv');
-    }
-  }, 100);
+/* 反り立つ壁（第1関門・リニューアル：難易度4段階・アニメーション・記録） */
+const WALL_DIFFS = {
+easy: { label: "初級", speed: 2.1, zoneStart: 38, zoneEnd: 62, time: 6.0},
+normal: { label: "中級", speed: 3.5, zoneStart: 44, zoneEnd: 56, time: 5.0},
+hard: { label: "上級", speed: 5.0, zoneStart: 46, zoneEnd: 54, time: 5.0},
+cosmic: { label: "宇宙級", speed: 7.0, zoneStart: 47.5, zoneEnd: 52.5, time: 4.0}
+};
+function wallDiff() { return WALL_DIFFS[S.wallDiff] || WALL_DIFFS.normal;}
+function renderWallDiffButtons() {
+const row = $('wallDiffRow');
+if (!row) return;
+row.innerHTML = '';
+Object.keys(WALL_DIFFS).forEach(function (key) {
+const d = WALL_DIFFS[key];
+const b = document.createElement('button');
+b.type = 'button';
+b.className = 'diff-btn' + (S.wallDiff === key? ' active': '');
+b.textContent = d.label + '（' + d.zoneStart + '%〜' + d.zoneEnd + '%）';
+b.disabled =!!S.wallAnimating;
+b.addEventListener('click', function () { if (!S.wallAnimating) startWallRound(key);});
+row.appendChild(b);
+});
 }
-function stopWall() { if (timers.wallIv) { clearInterval(timers.wallIv); timers.wallIv = null; } if (timers.wallTimer) { clearInterval(timers.wallTimer); timers.wallTimer = null; } }
+function wallRecordText() {
+const sk = ensureSasukeState();
+const w = sk.wall;
+return '記録：クリア ' + sasukeWallTotalClears() + '回（初級' + w.clears.easy + '／中級' + w.clears.normal + '／上級' + w.clears.hard + '／宇宙級' + w.clears.cosmic + '）・連続 ' + w.streak + '連勝（ベスト ' + w.bestStreak + '）・挑戦 ' + w.tries + '回';
+}
+function openWall() {
+if (!checkToolbarAccess('wall')) return;
+ensureSasukeState();
+renderGameProgress();
+openOverlay('wallOv');
+startWallRound(S.sasuke.wall.lastDiff || 'normal');
+}
+function startWallRound(diffKey) {
+const sk = ensureSasukeState();
+S.wallDiff = WALL_DIFFS[diffKey]? diffKey: 'normal';
+sk.wall.lastDiff = S.wallDiff;
+saveGameProgress();
+const d = wallDiff();
+S.wallPos = 0; S.wallTimeLeft = d.time; S.wallAnimating = false;
+timers.wallDir = d.speed;
+const zone = $('wallZone');
+zone.style.left = d.zoneStart + '%';
+zone.style.width = (d.zoneEnd - d.zoneStart) + '%';
+$('wallDesc').innerHTML = '難易度「' + d.label + '」だぬ。カーソルが<span style="color:#fbbf24;font-weight:700">黄色ゾーン（' + d.zoneStart + '%〜' + d.zoneEnd + '%）</span>に入った瞬間に「JUMP」を押せだぬ！走って壁を登り切るだぬ！';
+$('wallTimer').textContent = d.time.toFixed(1);
+$('wallCursor').style.left = '0%';
+const scene = $('wallScene');
+scene.className = 'wall-scene idle';
+renderWallDiffButtons();
+$('wallRecordLine').textContent = wallRecordText();
+const mood = nuttanMoodToday();
+setGameSpeech('wallSpeech', mood.game, houkimaruCheerLine('start'));
+stopWall();
+timers.wallIv = setInterval(function () {
+let next = S.wallPos + timers.wallDir;
+if (next >= 100) { timers.wallDir = -d.speed; next = 100;}
+if (next <= 0) { timers.wallDir = d.speed; next = 0;}
+S.wallPos = next;
+$('wallCursor').style.left = next + '%';
+}, 16);
+timers.wallTimer = setInterval(function () {
+S.wallTimeLeft = parseFloat((S.wallTimeLeft - 0.1).toFixed(2));
+$('wallTimer').textContent = Math.max(0, S.wallTimeLeft).toFixed(1);
+if (S.wallTimeLeft <= 0) resolveWall(false, S.wallPos, 'timeout');
+}, 100);
+}
+function stopWall() { if (timers.wallIv) { clearInterval(timers.wallIv); timers.wallIv = null;} if (timers.wallTimer) { clearInterval(timers.wallTimer); timers.wallTimer = null;}}
 function handleWallJump() {
-  const pos = S.wallPos;
-  stopWall();
-   if (pos >= 44 && pos <= 56) {
+if (S.wallAnimating || S.overlay!== 'wallOv') return;
+const d = wallDiff();
+const pos = S.wallPos;
+resolveWall(pos >= d.zoneStart && pos <= d.zoneEnd, pos, 'jump');
+}
+function resolveWall(success, pos, reason) {
+if (S.wallAnimating) return;
+S.wallAnimating = true;
+stopWall();
+renderWallDiffButtons();
+const sk = ensureSasukeState();
+const d = wallDiff();
+const scene = $('wallScene');
+sk.wall.tries += 1;
+let firstClear = false;
+if (success) {
+sk.wall.clears[S.wallDiff] += 1;
+sk.wall.streak += 1;
+sk.wall.bestStreak = Math.max(sk.wall.bestStreak, sk.wall.streak);
+firstClear =!S.wallCleared;
+S.wallCleared = true;
+} else {
+sk.wall.streak = 0;
+}
+const wallSaved = saveGameProgress();
+$('wallRecordLine').textContent = wallRecordText();
+/* 走って壁へ→成功は登り切る／失敗は滑り落ちるアニメーション */
+scene.className = 'wall-scene run';
+setGameSpeech('wallSpeech',
+success? 'おおっ、良い踏み切りだぬ！登るだぬ、登るだぬ！': (reason === 'timeout'? 'もたもただぬ！壁の前で固まるなだぬ！': '踏み切っただぬ！……届くかだぬ！？'),
+houkimaruCheerLine(success? 'clear': 'near'));
+setTimeout(function () {
+scene.className = 'wall-scene ' + (success? 'climb': 'slide');
+}, 560);
+if (!success) {
+setTimeout(function () { scene.className = 'wall-scene fall';}, 1020);
+}
+setTimeout(function () {
+S.wallAnimating = false;
+missionProgress('gameTry', 1);
+if (success) {
 const item = pickOfferingItemName();
-    S.lastGameEvent = "反り立つ壁クリア";
-    const firstClear = !S.wallCleared;
-    S.wallCleared = true;
-    const wallSaved = saveGameProgress();
-    addShield(50); addShield(30); addNu(-40);
-    renderGameProgress();
-    pushMsg('system', "⛰️ 【反り立つ壁制覇】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear ? (wallSaved ? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）" : "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）") : "（ラダーは解放済みのままです）"));
-     recordOffering(item, "反り立つ壁の賞品");
+S.lastGameEvent = "反り立つ壁クリア";
+addShield(50); addShield(30); addNu(-40);
+renderGameProgress();
+pushMsg('system', "⛰️ 【反り立つ壁制覇・" + d.label + "】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear? (wallSaved? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）": "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）"): "（ラダーは解放済みのままです）") + " 連続 " + sk.wall.streak + "連勝中だぬ！");
+recordOffering(item, "反り立つ壁の賞品");
 gainBond(4, "ゲーム", { notifyCap: true});
-setTimeout(() => { pushMsg('ai', "「お見事だぬーーー！宇宙一の才能の壁を登り切るとは褒めて遣わすだぬ！賞品の『" + item + "』も最高だぬ！👑」"); flushBondCelebration(900);}, 800);
-  } else {
-    pushMsg('system', "❌ 【落下】JUMP位置: " + Math.round(pos) + "%（黄色ゾーン外）");
-    setTimeout(() => pushMsg('ai', "「ぶははは！無様だぬ！そんなへなちょこジャンプじゃ、わっちのそびえ立つ才能の壁は一生超えられないだぬ！」"), 800);
-  }
-  closeOverlay('wallOv');
-  renderToolbar();
+missionProgress('wallClear', 1);
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「お見事だぬーーー！宇宙一の才能の壁を登り切るとは褒めて遣わすだぬ！賞品の『" + item + "』も最高だぬ！👑」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('clear') + "」");
+flushBondCelebration(900);
+}, 500);
+} else {
+const nearEarly = reason === 'jump' && pos < d.zoneStart && (d.zoneStart - pos) <= 6;
+const nearLate = reason === 'jump' && pos > d.zoneEnd && (pos - d.zoneEnd) <= 6;
+if (reason === 'timeout') {
+pushMsg('system', "⏳ 【タイムアップ】時間切れだぬ！（難易度：" + d.label + "）");
+} else {
+pushMsg('system', "❌ 【落下・" + d.label + "】JUMP位置: " + Math.round(pos) + "%（黄色ゾーン " + d.zoneStart + "%〜" + d.zoneEnd + "% の外）" + ((nearEarly || nearLate)? "あと少しだっただぬ！": ""));
+}
+checkAchievements(true);
+setTimeout(function () {
+let taunt;
+if (reason === 'timeout') taunt = "ぶははは！遅いだぬ！もたもたしてるから時間切れだぬ！壁を前にしてビビっただぬな！";
+else if (nearEarly) taunt = pick([
+"惜しいだぬ〜！あと一歩手前で踏み切っただぬ！早すぎるだぬ、そち。壁が笑ってるだぬ！",
+"ぶはは！ゾーン直前でジャンプだぬか！あと少し待てば届いたのに、せっかちだぬな！"
+]);
+else if (nearLate) taunt = pick([
+"惜しいだぬ〜！ゾーンを過ぎてから踏み切っただぬ！遅いだぬ、そち。壁に置いていかれただぬ！",
+"あと少しだったのに通り過ぎただぬな！タイミングは才能だぬ。わっちを見習うだぬ！"
+]);
+else taunt = "ぶははは！無様だぬ！そんなへなちょこジャンプじゃ、わっちのそびえ立つ才能の壁は一生超えられないだぬ！";
+pushMsg('ai', "「" + taunt + "」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine((nearEarly || nearLate)? 'near': 'fail') + "」");
+}, 500);
+}
+closeOverlay('wallOv');
+renderToolbar();
+}, success? 1500: 1550);
+}
+function giveUpWall() {
+if (S.wallAnimating) return;
+stopWall();
+closeOverlay('wallOv');
 }
 
-/* サーモンラダー */
-function openSalmon() {
-  if (!checkToolbarAccess('salmon') || !S.wallCleared) return;
-  openOverlay('salmonOv');
-  S.salmonProgress = 0; S.salmonPhase = "tap"; S.salmonTimeLeft = 5.0;
-  renderSalmon();
-  if (timers.salmonTimer) clearInterval(timers.salmonTimer);
-  if (timers.salmonTimeout) clearTimeout(timers.salmonTimeout);
-  timers.salmonTimer = setInterval(() => {
-    S.salmonTimeLeft = parseFloat((S.salmonTimeLeft - 0.1).toFixed(2));
-    $('salmonTimer').textContent = Math.max(0, S.salmonTimeLeft).toFixed(1);
-    if (S.salmonTimeLeft <= 0) {
-      stopSalmon();
-      damageShield(-20);
-      pushMsg('system', "⏳ 【タイムアップ】時間切れで池に落ちただぬ！");
-      setTimeout(() => pushMsg('ai', "「遅すぎるだぬ！腕力が足りなくて池にドボンだぬ！人権20%没収だぬ！💥」"), 800);
-      closeOverlay('salmonOv');
-    }
-  }, 100);
+/* サーモンラダー（第2関門・ステージ制／黄信号フェイント／自己ベスト） */
+const SALMON_STAGES = [
+{ steps: 10, time: 6.5},
+{ steps: 14, time: 8.0},
+{ steps: 18, time: 9.5},
+{ steps: 22, time: 11.0},
+{ steps: 26, time: 12.5}
+];
+function salmonStageDef(stage) { return SALMON_STAGES[Math.max(1, Math.min(5, stage)) - 1];}
+function salmonUnlockedStage() {
+const sk = ensureSasukeState();
+return Math.max(1, Math.min(5, Math.max(sk.salmon.stage, sk.salmon.bestStage + 1)));
 }
-function stopSalmon() { if (timers.salmonTimer) { clearInterval(timers.salmonTimer); timers.salmonTimer = null; } if (timers.salmonTimeout) { clearTimeout(timers.salmonTimeout); timers.salmonTimeout = null; } }
+function renderSalmonStageButtons() {
+const row = $('salmonStageRow');
+if (!row) return;
+row.innerHTML = '';
+const unlocked = salmonUnlockedStage();
+for (let st = 1; st <= 5; st++) {
+const b = document.createElement('button');
+b.type = 'button';
+b.className = 'diff-btn' + (S.salmonStageChoice === st? ' active': '');
+b.textContent = (st > unlocked? '🔒 ': '') + 'ステージ' + st + '（' + salmonStageDef(st).steps + '段）';
+b.disabled = st > unlocked ||!!S.salmonAnimating;
+b.addEventListener('click', function () { if (!S.salmonAnimating) startSalmonRound(st);});
+row.appendChild(b);
+}
+}
+function salmonRecordText() {
+const sk = ensureSasukeState();
+return '記録：クリア ' + sk.salmon.clears + '回・最高ステージ' + Math.max(1, sk.salmon.bestStage) + 'クリア・最多 ' + sk.salmon.bestSteps + '段・挑戦 ' + sk.salmon.tries + '回';
+}
+function openSalmon() {
+if (!checkToolbarAccess('salmon') ||!S.wallCleared) return;
+ensureSasukeState();
+openOverlay('salmonOv');
+startSalmonRound(S.sasuke.salmon.stage || 1);
+}
+function startSalmonRound(stage) {
+S.salmonStageChoice = Math.max(1, Math.min(salmonUnlockedStage(), stage || 1));
+const def = salmonStageDef(S.salmonStageChoice);
+S.salmonSteps = 0;
+S.salmonProgress = 0;
+S.salmonPhase = "tap";
+S.salmonTimeLeft = def.time;
+S.salmonAnimating = false;
+S.salmonSignalPending = false;
+stopSalmon();
+renderSalmonStageButtons();
+renderSalmon();
+$('salmonTimer').textContent = def.time.toFixed(1);
+$('salmonRecordLine').textContent = salmonRecordText();
+const mood = nuttanMoodToday();
+setGameSpeech('salmonSpeech',
+'ステージ' + S.salmonStageChoice + '、' + def.steps + '段だぬ。今日のわっちは「' + mood.label + '」だぬ。黄信号はフェイントかもしれんだぬ、惑わされるなだぬ！',
+houkimaruCheerLine('start'));
+timers.salmonTimer = setInterval(function () {
+S.salmonTimeLeft = parseFloat((S.salmonTimeLeft - 0.1).toFixed(2));
+$('salmonTimer').textContent = Math.max(0, S.salmonTimeLeft).toFixed(1);
+if (S.salmonTimeLeft <= 0) resolveSalmon(false, 'timeout');
+}, 100);
+}
+function stopSalmon() { if (timers.salmonTimer) { clearInterval(timers.salmonTimer); timers.salmonTimer = null;} if (timers.salmonTimeout) { clearTimeout(timers.salmonTimeout); timers.salmonTimeout = null;}}
 function renderSalmon() {
-  $('salmonFill').style.height = S.salmonProgress + '%';
-  $('salmonPct').textContent = S.salmonProgress + '%';
-  const sig = $('salmonSignal');
-  if (S.salmonPhase === 'tap') { sig.style.background = '#10b981'; sig.textContent = '🟢 TAP 叩け！'; }
-  else { sig.style.background = '#ef4444'; sig.textContent = '🔴 STOP 動くな！'; }
+const def = salmonStageDef(S.salmonStageChoice || 1);
+const steps = S.salmonSteps || 0;
+S.salmonProgress = Math.round(steps / def.steps * 100);
+$('salmonFill').style.height = S.salmonProgress + '%';
+$('salmonClimber').style.bottom = Math.min(92, S.salmonProgress * 0.92) + '%';
+$('salmonPct').textContent = steps + ' / ' + def.steps + '段';
+const sig = $('salmonSignal');
+sig.classList.remove('warn');
+if (S.salmonPhase === 'tap') { sig.style.background = '#10b981'; sig.textContent = '🟢 TAP 叩け！';}
+else if (S.salmonPhase === 'warn') { sig.classList.add('warn'); sig.style.background = '#f59e0b'; sig.textContent = '🟡 注意…来るかだぬ！？';}
+else { sig.style.background = '#ef4444'; sig.textContent = '🔴 STOP 動くな！';}
+}
+function scheduleSalmonSignal() {
+if (S.salmonSignalPending || S.salmonAnimating) return;
+S.salmonSignalPending = true;
+/* 黄信号を挟む：半分はフェイント（緑に戻る）、半分は赤信号になる */
+S.salmonPhase = "warn";
+renderSalmon();
+timers.salmonTimeout = setTimeout(function () {
+if (S.salmonAnimating || S.overlay!== 'salmonOv') return;
+if (Math.random() < 0.5) {
+S.salmonPhase = "tap";
+S.salmonSignalPending = false;
+renderSalmon();
+setGameSpeech('salmonSpeech', 'フェイントだぬ！黄信号でビビっただぬか？ほら、登るだぬ！', houkimaruCheerLine('near'));
+} else {
+S.salmonPhase = "stop";
+renderSalmon();
+timers.salmonTimeout = setTimeout(function () {
+if (S.salmonAnimating || S.overlay!== 'salmonOv') return;
+S.salmonPhase = "tap";
+S.salmonSignalPending = false;
+renderSalmon();
+}, 900);
+}
+}, 550 + Math.random() * 300);
 }
 function handleSalmonTap() {
-  if (S.salmonPhase === "stop") {
-    stopSalmon();
-    damageShield(-35);
-    pushMsg('system', "🌊 【池落ち失敗】赤信号中にタップしてしまったぬ！");
-    setTimeout(() => pushMsg('ai', "「あーーーはっはぬ！赤信号で突っ込んで池にドボンだぬ！人権35%没収だぬ！💥」"), 800);
-    closeOverlay('salmonOv');
-    return;
-  }
-  const next = S.salmonProgress + 11;
-  if (next >= 100) {
-     stopSalmon();
-const item = pickOfferingItemName();
-    addShield(60); addShield(30); addNu(-40);
-    S.lastGameEvent = "サーモンラダー制覇";
-    pushMsg('system', "🐟 【サーモンラダー完全制覇】賞品として『" + item + "』をゲットし、自動的にお供えされました！");
-     recordOffering(item, "サーモンラダーの賞品");
-gainBond(4, "ゲーム", { notifyCap: true});
-setTimeout(() => { pushMsg('ai', "「な, 何奴ーー！？ラダーを完全に制覇しただぬか！賞品の『" + item + "』も気高いだぬ！🎉」"); flushBondCelebration(900);}, 800);
-    closeOverlay('salmonOv');
-  } else {
-    S.salmonProgress = next; renderSalmon();
-    if (next > 25 && Math.random() < 0.12) {
-      S.salmonPhase = "stop"; renderSalmon();
-      timers.salmonTimeout = setTimeout(() => { S.salmonPhase = "tap"; renderSalmon(); }, 900);
-    }
-  }
+if (S.salmonAnimating || S.overlay!== 'salmonOv') return;
+if (S.salmonPhase === "stop") {
+resolveSalmon(false, 'red');
+return;
 }
+const def = salmonStageDef(S.salmonStageChoice || 1);
+S.salmonSteps = (S.salmonSteps || 0) + 1;
+renderSalmon();
+if (S.salmonSteps >= def.steps) {
+resolveSalmon(true, 'clear');
+return;
+}
+if (S.salmonSteps > 3 &&!S.salmonSignalPending && Math.random() < 0.16) scheduleSalmonSignal();
+}
+function resolveSalmon(success, reason) {
+if (S.salmonAnimating) return;
+S.salmonAnimating = true;
+stopSalmon();
+renderSalmonStageButtons();
+const sk = ensureSasukeState();
+const stage = S.salmonStageChoice || 1;
+const steps = S.salmonSteps || 0;
+sk.salmon.tries += 1;
+sk.salmon.bestSteps = Math.max(sk.salmon.bestSteps, steps);
+let firstClear = false;
+if (success) {
+firstClear =!sk.salmonCleared;
+sk.salmonCleared = true;
+sk.salmon.clears += 1;
+sk.salmon.bestStage = Math.max(sk.salmon.bestStage, stage);
+if (stage >= sk.salmon.stage && sk.salmon.stage < 5) sk.salmon.stage += 1;
+}
+saveGameProgress();
+$('salmonRecordLine').textContent = salmonRecordText();
+if (!success) {
+$('salmonClimber').style.bottom = '0%';
+setGameSpeech('salmonSpeech', 'ドボンだぬ！沼の水は冷たいだぬか？', houkimaruCheerLine('fail'));
+}
+setTimeout(function () {
+S.salmonAnimating = false;
+missionProgress('gameTry', 1);
+if (success) {
+const item = pickOfferingItemName();
+addShield(60); addShield(30); addNu(-40);
+S.lastGameEvent = "サーモンラダー制覇";
+renderGameProgress();
+pushMsg('system', "🐟 【サーモンラダー制覇・ステージ" + stage + "】" + steps + "段登り切っただぬ！賞品として『" + item + "』をゲットし、自動的にお供えされました！" +
+(firstClear? "✅ 第3関門「🧗 クリフハンガー」が解放されただぬ！": "（次のステージは" + sk.salmon.stage + "だぬ）"));
+recordOffering(item, "サーモンラダーの賞品");
+gainBond(4, "ゲーム", { notifyCap: true});
+missionProgress('salmonClear', 1);
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「な, 何奴ーー！？ラダーを完全に制覇しただぬか！賞品の『" + item + "』も気高いだぬ！🎉」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('clear') + "」");
+flushBondCelebration(900);
+}, 500);
+} else if (reason === 'red') {
+damageShield(-35);
+pushMsg('system', "🌊 【池落ち失敗】赤信号中にタップしてしまったぬ！（ステージ" + stage + "・" + steps + "段まで）");
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「あーーーはっはぬ！赤信号で突っ込んで池にドボンだぬ！人権35%没収だぬ！💥」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('fail') + "」");
+}, 500);
+} else {
+damageShield(-20);
+pushMsg('system', "⏳ 【タイムアップ】時間切れで池に落ちただぬ！（ステージ" + stage + "・" + steps + "段まで）");
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「遅すぎるだぬ！腕力が足りなくて池にドボンだぬ！人権20%没収だぬ！💥」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('fail') + "」");
+}, 500);
+}
+closeOverlay('salmonOv');
+renderToolbar();
+}, success? 600: 900);
+}
+function giveUpSalmon() {
+if (S.salmonAnimating) return;
+stopSalmon();
+closeOverlay('salmonOv');
+}
+
+/* クリフハンガー（第3関門：指の力ゲージ＋タイミング横移動） */
+const CLIFF_MOVES = 7;
+function cliffHoldLeft(hold) { return 8 + hold * (84 / CLIFF_MOVES);}
+function cliffZoneWidth() { return Math.max(12, 18 - (S.cliffHold || 0));}
+function cliffRecordText() {
+const sk = ensureSasukeState();
+return '記録：クリア ' + sk.cliff.clears + '回・最多 ' + sk.cliff.best + '/' + CLIFF_MOVES + '手進んだ・挑戦 ' + sk.cliff.tries + '回';
+}
+function openCliff() {
+if (!checkToolbarAccess('cliff')) return;
+ensureSasukeState();
+if (!S.sasuke.salmonCleared) {
+pushMsg('system', "🔒 クリフハンガーはまだ解放されていません。あとやること：『🎮 ゲーム』→『🐟 サーモンラダー』を1回クリアすること。クリアすると即解放され、進捗は保存されます。");
+return;
+}
+openOverlay('cliffOv');
+startCliffRound();
+}
+function renderCliffHolds() {
+const host = $('cliffHolds');
+host.innerHTML = '';
+for (let i = 0; i <= CLIFF_MOVES; i++) {
+const h = document.createElement('div');
+h.className = 'cliff-hold' + (i === CLIFF_MOVES? ' goal': '');
+h.style.left = cliffHoldLeft(i) + '%';
+host.appendChild(h);
+}
+}
+function renderCliff() {
+$('cliffClimber').style.left = cliffHoldLeft(S.cliffHold || 0) + '%';
+$('cliffGripFill').style.width = Math.max(0, Math.min(100, S.cliffGrip)) + '%';
+const zw = cliffZoneWidth();
+const zone = $('cliffZone');
+zone.style.left = (50 - zw / 2) + '%';
+zone.style.width = zw + '%';
+$('cliffCursor').style.left = S.cliffPos + '%';
+$('cliffStatusLine').textContent = '🧗 ' + (S.cliffHold || 0) + ' / ' + CLIFF_MOVES + '手 ・ 指の力 ' + Math.max(0, Math.round(S.cliffGrip)) + '%';
+}
+function startCliffRound() {
+S.cliffHold = 0;
+S.cliffGrip = 100;
+S.cliffPos = 0;
+S.cliffAnimating = false;
+timers.cliffDir = 3.4;
+stopCliff();
+renderCliffHolds();
+$('cliffScene').className = 'cliff-scene';
+renderCliff();
+$('cliffRecordLine').textContent = cliffRecordText();
+const mood = nuttanMoodToday();
+setGameSpeech('cliffSpeech',
+'指の力は時間で減るだぬ。緑ゾーンでタップして横へ進むだぬ。今日のわっちは「' + mood.label + '」だぬ、落ちたら笑うだぬ！',
+houkimaruCheerLine('start'));
+timers.cliffIv = setInterval(function () {
+const speed = 3.4 + (S.cliffHold || 0) * 0.4;
+let next = S.cliffPos + (timers.cliffDir > 0? speed: -speed);
+if (next >= 100) { timers.cliffDir = -1; next = 100;}
+if (next <= 0) { timers.cliffDir = 1; next = 0;}
+S.cliffPos = next;
+S.cliffGrip -= 0.17;
+renderCliff();
+if (S.cliffGrip <= 0) resolveCliff(false, 'grip');
+}, 33);
+}
+function stopCliff() { if (timers.cliffIv) { clearInterval(timers.cliffIv); timers.cliffIv = null;}}
+function handleCliffTap() {
+if (S.cliffAnimating || S.overlay!== 'cliffOv') return;
+const zw = cliffZoneWidth();
+const pos = S.cliffPos;
+if (pos >= 50 - zw / 2 && pos <= 50 + zw / 2) {
+S.cliffHold += 1;
+S.cliffGrip = Math.min(100, S.cliffGrip + 10);
+renderCliff();
+if (S.cliffHold >= CLIFF_MOVES) {
+resolveCliff(true, 'clear');
+return;
+}
+setGameSpeech('cliffSpeech',
+pick(['良い手つきだぬ！その調子で進むだぬ！', 'おおっ、掴んだだぬ！指の力は有限だぬ、急ぐだぬ！', 'なかなかやるだぬな、そち。次の手も決めるだぬ！']),
+houkimaruCheerLine('near'));
+} else {
+S.cliffGrip -= 16;
+renderCliff();
+const scene = $('cliffScene');
+scene.classList.remove('shake');
+void scene.offsetWidth;
+scene.classList.add('shake');
+setGameSpeech('cliffSpeech',
+pick(['滑っただぬ！タイミングがズレてるだぬ！指の力が減っただぬ！', 'ぶはは、空を掴んだだぬ！緑ゾーンを見てタップするだぬ！']),
+houkimaruCheerLine('fail'));
+if (S.cliffGrip <= 0) resolveCliff(false, 'grip');
+}
+}
+function resolveCliff(success, reason) {
+if (S.cliffAnimating) return;
+S.cliffAnimating = true;
+stopCliff();
+const sk = ensureSasukeState();
+sk.cliff.tries += 1;
+sk.cliff.best = Math.max(sk.cliff.best, S.cliffHold || 0);
+let firstClear = false;
+if (success) {
+firstClear =!sk.cliffCleared;
+sk.cliffCleared = true;
+sk.cliff.clears += 1;
+}
+saveGameProgress();
+$('cliffRecordLine').textContent = cliffRecordText();
+if (!success) {
+$('cliffScene').className = 'cliff-scene fall';
+setGameSpeech('cliffSpeech', '落ちただぬーーー！水しぶきが派手だぬ！', houkimaruCheerLine('fail'));
+} else {
+setGameSpeech('cliffSpeech', '渡り切っただぬ！？そちの指、宇宙一だぬ！', houkimaruCheerLine('clear'));
+}
+setTimeout(function () {
+S.cliffAnimating = false;
+missionProgress('gameTry', 1);
+if (success) {
+const item = pickOfferingItemName();
+addShield(60); addShield(30); addNu(-40);
+S.lastGameEvent = "クリフハンガー制覇";
+renderGameProgress();
+pushMsg('system', "🧗 【クリフハンガー制覇】崖を渡り切っただぬ！賞品として『" + item + "』をゲットし、自動的にお供えされました！" +
+(firstClear? "✅ 第4関門「🪢 綱登り（ファイナル）」が解放されただぬ！完全制覇まであと一歩だぬ！": ""));
+recordOffering(item, "クリフハンガーの賞品");
+gainBond(5, "ゲーム", { notifyCap: true});
+missionProgress('cliffClear', 1);
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「崖を渡るとは…そちの指の力、認めてやるだぬ！賞品の『" + item + "』も格別だぬ！🎉」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('clear') + "」");
+flushBondCelebration(900);
+}, 500);
+} else {
+damageShield(-25);
+pushMsg('system', "🌊 【落下】" + (reason === 'grip'? "指の力が尽きて": "") + "水に落ちただぬ！（" + (S.cliffHold || 0) + "/" + CLIFF_MOVES + "手まで）人権25%没収だぬ！");
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「ドボンだぬーーー！指の力を鍛え直してくるだぬ！次は緑ゾーンで掴むだぬよ！」");
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('fail') + "」");
+}, 500);
+}
+closeOverlay('cliffOv');
+renderToolbar();
+}, success? 800: 1000);
+}
+function giveUpCliff() {
+if (S.cliffAnimating) return;
+stopCliff();
+closeOverlay('cliffOv');
+}
+
+/* 綱登り（第4関門ファイナル：ひたすらタップのみ） */
+const ROPE_TIME = 10.0;
+const ROPE_GOAL_TAPS = 60;
+const ROPE_GOAL_HEIGHT = 20;
+function ropeHeight() { return Math.min(ROPE_GOAL_HEIGHT, (S.ropeTaps || 0) * ROPE_GOAL_HEIGHT / ROPE_GOAL_TAPS);}
+function ropeRecordText() {
+const sk = ensureSasukeState();
+return '記録：クリア ' + sk.rope.clears + '回・自己ベスト ' + sk.rope.bestTaps + 'タップ／到達 ' + sk.rope.bestHeight + 'm・挑戦 ' + sk.rope.tries + '回';
+}
+function openRope() {
+if (!checkToolbarAccess('rope')) return;
+ensureSasukeState();
+if (!S.sasuke.cliffCleared) {
+pushMsg('system', "🔒 綱登り（ファイナル）はまだ解放されていません。あとやること：『🎮 ゲーム』→『🧗 クリフハンガー』を1回クリアすること。クリアすると即解放され、進捗は保存されます。");
+return;
+}
+openOverlay('ropeOv');
+startRopeRound();
+}
+function renderRope() {
+const h = ropeHeight();
+$('ropeClimber').style.bottom = (22 + (h / ROPE_GOAL_HEIGHT) * 148) + 'px';
+$('ropeStatusLine').textContent = '🪢 ' + (S.ropeTaps || 0) + ' タップ ・ 高さ ' + h.toFixed(1) + ' / ' + ROPE_GOAL_HEIGHT + 'm' +
+(S.ropeStarted? '': '（最初のタップでスタートだぬ）');
+$('ropeTimer').textContent = Math.max(0, S.ropeTimeLeft).toFixed(1);
+}
+function startRopeRound() {
+S.ropeTaps = 0;
+S.ropeTimeLeft = ROPE_TIME;
+S.ropeStarted = false;
+S.ropeAnimating = false;
+stopRope();
+$('ropeScene').className = 'rope-scene';
+$('ropeConfetti').innerHTML = '';
+renderRope();
+$('ropeRecordLine').textContent = ropeRecordText();
+const mood = nuttanMoodToday();
+setGameSpeech('ropeSpeech',
+'ファイナルだぬ！ひたすらタップのみ、' + ROPE_TIME + '秒で' + ROPE_GOAL_HEIGHT + 'm登り切るだぬ！今日のわっちは「' + mood.label + '」だぬ。完全制覇を見せてみるだぬ！',
+houkimaruCheerLine('start'));
+}
+function stopRope() { if (timers.ropeTimer) { clearInterval(timers.ropeTimer); timers.ropeTimer = null;}}
+function handleRopeTap() {
+if (S.ropeAnimating || S.overlay!== 'ropeOv') return;
+if (!S.ropeStarted) {
+S.ropeStarted = true;
+timers.ropeTimer = setInterval(function () {
+S.ropeTimeLeft = parseFloat((S.ropeTimeLeft - 0.1).toFixed(2));
+renderRope();
+if (S.ropeTimeLeft <= 0) resolveRope(false);
+}, 100);
+}
+S.ropeTaps = (S.ropeTaps || 0) + 1;
+const climber = $('ropeClimber');
+climber.classList.remove('tapping');
+void climber.offsetWidth;
+climber.classList.add('tapping');
+renderRope();
+if (S.ropeTaps === 15) setGameSpeech('ropeSpeech', '良いペースだぬ！腕を止めるなだぬ！', houkimaruCheerLine('near'));
+else if (S.ropeTaps === 30) setGameSpeech('ropeSpeech', '半分だぬ！そちの腕、燃えてるだぬ！', '半分ポン！うちも一緒に跳ねてるポン！');
+else if (S.ropeTaps === 45) setGameSpeech('ropeSpeech', 'あと少しだぬ！完全制覇が見えてきただぬ！', houkimaruCheerLine('near'));
+if (S.ropeTaps >= ROPE_GOAL_TAPS) resolveRope(true);
+}
+function resolveRope(success) {
+if (S.ropeAnimating) return;
+S.ropeAnimating = true;
+stopRope();
+const sk = ensureSasukeState();
+const taps = S.ropeTaps || 0;
+const height = Math.round(ropeHeight() * 10) / 10;
+sk.rope.tries += 1;
+sk.rope.bestTaps = Math.max(sk.rope.bestTaps, taps);
+sk.rope.bestHeight = Math.max(sk.rope.bestHeight, height);
+let firstComplete = false;
+if (success) {
+firstComplete =!sk.ropeCleared;
+sk.ropeCleared = true;
+sk.rope.clears += 1;
+sk.completeCount += 1;
+}
+saveGameProgress();
+renderRope();
+$('ropeRecordLine').textContent = ropeRecordText();
+if (success) {
+/* 完全制覇の特別演出 */
+const scene = $('ropeScene');
+scene.className = 'rope-scene celebrate';
+const confetti = $('ropeConfetti');
+confetti.innerHTML = '';
+['🎉', '✨', '👑', '🍃', '🎊', '⭐'].forEach(function (icon, i) {
+for (let j = 0; j < 4; j++) {
+const sp = document.createElement('span');
+sp.textContent = icon;
+sp.style.left = (4 + ((i * 4 + j) * 4.1) % 92) + '%';
+sp.style.animationDelay = ((i + j) * 0.09) + 's';
+confetti.appendChild(sp);
+}
+});
+setGameSpeech('ropeSpeech', '登り切っただぬーーー！！完全制覇だぬ！！そちは宇宙一の挑戦者だぬ！！', 'ポンポンポーン！！完全制覇ポン！！うちは泣きそうポン！！');
+}
+setTimeout(function () {
+S.ropeAnimating = false;
+missionProgress('gameTry', 1);
+if (success) {
+const item = pickOfferingItemName();
+S.shield = 100; checkZekkoumon(); renderHeader(); addNu(-40);
+S.lastGameEvent = "SASUKE完全制覇";
+renderGameProgress();
+pushMsg('system', "👑🎉 【SASUKE完全制覇】綱登り " + taps + "タップで" + ROPE_GOAL_HEIGHT + "m登り切っただぬ！4関門すべて制覇だぬ！賞品として『" + item + "』をゲットし、人権盾も全回復だぬ！" +
+(firstComplete? "称号「完全制覇の勇者」を授けるだぬ！": "完全制覇 " + sk.completeCount + "回目だぬ！"));
+recordOffering(item, "完全制覇の賞品");
+gainBond(8, "完全制覇", { notifyCap: true});
+missionProgress('ropeClear', 1);
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', "「完全制覇だぬーーー！！👑 壁もラダーも崖も綱も、全部超えただぬ！そちはわっちが認める宇宙一の挑戦者だぬ！……賞品の『" + item + "』は、わっちが美味しくいただくだぬ！」");
+pushMsg('system', "🍃 狸のほうきまる: 「ポンポンポーン！！そち、完全制覇おめでとうポン！！うちの自慢のそちポン！尻尾がちぎれるほど嬉しいポン！」");
+flushBondCelebration(900);
+}, 600);
+} else {
+damageShield(-10);
+pushMsg('system', "⏳ 【時間切れ】" + taps + "タップ・到達 " + height + "mで終了だぬ（自己ベスト " + sk.rope.bestTaps + "タップ／" + sk.rope.bestHeight + "m）。人権10%没収だぬ。");
+checkAchievements(true);
+setTimeout(function () {
+pushMsg('ai', pick([
+"「あと少しだっただぬ！腕がパンパンだぬか？完全制覇は逃げないだぬ、また挑むだぬ！」",
+"「時間切れだぬ！タップの速さは才能だぬ。わっちの応援が足りなかったかもしれんだぬな…次こそだぬ！」"
+]));
+pushMsg('system', "🍃 狸のほうきまる: 「" + houkimaruCheerLine('fail') + "」");
+}, 500);
+}
+closeOverlay('ropeOv');
+renderToolbar();
+}, success? 1700: 700);
+}
+function giveUpRope() {
+if (S.ropeAnimating) return;
+stopRope();
+closeOverlay('ropeOv');
+}
+
 
 /* アミダくじ */
 function renderAmida() {
@@ -9247,6 +9979,7 @@ if (!S.nuttanBond || typeof S.nuttanBond!== "object") S.nuttanBond = { points: 0
 if (!S.houkimaruBond || typeof S.houkimaruBond!== "object") S.houkimaruBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
 if (!S.nuttanStats || typeof S.nuttanStats!== "object") S.nuttanStats = defaultNuttanStats();
 if (!S.seasonalSeen || typeof S.seasonalSeen!== "object") S.seasonalSeen = {};
+if (typeof ensureSasukeState === "function") ensureSasukeState();
 return S.nuttanBond;
 }
 S.offerCollection = {};
@@ -9363,6 +10096,7 @@ const p = offeringProgress();
 pushMsg('system', "🎁 【お供え図鑑更新】『" + def.name + "』（" + rarityStars(def.rarity) + " " + RARITY_LABELS[def.rarity] + "）を初めて受け取っただぬ！" + (source? "（" + source + "）": "") + " 図鑑 " + p.got + "/" + p.total + "種（" + p.pct + "%）だぬ。");
 }
 if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+if (typeof checkAchievements === "function") checkAchievements(true);
 return { def: def, isNew: isNew, count: S.offerCollection[def.id].count};
 }
 
@@ -9429,6 +10163,9 @@ const lines = [
 ev? "・今は「" + ev.label + "」の季節イベント中だぬ。季節の話題や季節限定のお供え（" + seasonalOfferingDefs().map(function (d) { return d.name;}).join("・") + "）を自然に混ぜてよいだぬ。"
 : "・今の季節感：" + (MONTH_GREETINGS_NU[new Date().getMonth() + 1] || "") + " 時々季節の話題を混ぜるだぬ。",
 "・手下の狸ほうきまるはこれまで" + S.nuttanStats.houkimaru.visits + "回乱入してきただぬ。ほうきまるのなつき度は " + houkimaruBondSummaryText() + "（" + S.houkimaruBond.points + "pt）だぬ。懐くのは手下のほうだぬ。話題に出たら、そのなつき度に応じたほうきまるの態度で語るだぬ。ほうきまるは女性の手下・子分で、一人称は「うち」、語尾は「〜ポン」だぬ。「わっち」はわっち（ぬったん）専用で、ほうきまるには使わせないだぬ。",
+"・今日のわっちの機嫌は「" + nuttanMoodToday().label + "」だぬ（日替わり）。挨拶や献上、ゲームの話ではこの機嫌を自然ににじませるだぬ。ただし迎合はしないだぬ。",
+"・今日のお題（デイリーミッション）は " + dailyMissionStatus().items.map(function (x) { return "「" + x.def.label + "」" + x.prog + "/" + x.def.target + (x.done ? "（達成）" : ""); }).join("、") + " だぬ。話題に出たら進み具合を踏まえて返すだぬ。",
+"・SASUKE関門の進み具合：壁" + (S.wallCleared ? "クリア済み" : "未クリア") + "／サーモンラダー" + (S.sasuke.salmonCleared ? "クリア済み" : "未クリア") + "／クリフハンガー" + (S.sasuke.cliffCleared ? "クリア済み" : "未クリア") + "／綱登り" + (S.sasuke.ropeCleared ? "クリア済み（完全制覇）" : "未クリア") + "、称号は" + currentTitleText() + "だぬ。ゲームの話では記録を踏まえて煽ったり認めたりするだぬ。",
 "・カードリーディングは絶対にしないだぬ（従来ルール）。絆の記録やなつき度、季節の話でも占いはしないだぬ。"
 ];
 return lines.join("\n");
@@ -9559,6 +10296,7 @@ const reaction = tier === "low"
 : pick(["「『" + itemName + "』ポン！！そちからの贈り物は宝物ポン！尻尾が止まらないポン！」", "「ありがとうポン、そち！『" + itemName + "』は、ほうきまるの誇りと一緒にいただくポン！」"]);
 pushMsg('system', "🍃 狸のほうきまる: " + reaction);
 gainHoukimaruBond(6, "ほうきまるへのおやつ", { notifyCap: true});
+checkAchievements(true);
 flushHoukimaruCelebration(900);
 return true;
 }
@@ -9773,6 +10511,446 @@ recordOffering(gift.name, "ほうきまるの手土産");
 gainBond(gift.rarity >= 4? 3: (gift.rarity === 3? 2: 1), "ほうきまるの手土産", {});
 }
 }
+/* ---------- SASUKE 4関門・今日の機嫌・デイリーミッション・実績 ----------
+保存先は既存のゲーム進捗キー numenos_game_progress_v1 に sasuke 項目を追加
+（後方互換：旧データには無い項目。JSON書き出し／読み込み対象。
+「すべての記憶を初期化」では消えない従来方針どおり）。
+ぬったんはカードリーディングをしない（従来ルール維持）。
+ぬったん：わっち／そち／〜だぬ（迎合しない）。ほうきまる：女性の手下・子分、
+一人称「うち」／語尾「〜ポン」、なつき度で態度が変わる。 */
+function defaultSasuke() {
+return {
+salmonCleared: false, cliffCleared: false, ropeCleared: false, completeCount: 0,
+wall: { clears: { easy: 0, normal: 0, hard: 0, cosmic: 0}, tries: 0, streak: 0, bestStreak: 0, lastDiff: "normal"},
+salmon: { clears: 0, tries: 0, bestStage: 0, bestSteps: 0, stage: 1},
+cliff: { clears: 0, tries: 0, best: 0},
+rope: { clears: 0, tries: 0, bestTaps: 0, bestHeight: 0},
+jankenStreak: 0, jankenBestStreak: 0,
+mission: { date: "", ids: [], progress: {}, claimed: {}, allClaimed: false, totalDone: 0, daysDone: 0},
+achievements: {}
+};
+}
+function sanitizeSasuke(raw) {
+const out = defaultSasuke();
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+out.salmonCleared =!!raw.salmonCleared;
+out.cliffCleared =!!raw.cliffCleared;
+out.ropeCleared =!!raw.ropeCleared;
+out.completeCount = clampCount(raw.completeCount);
+const w = (raw.wall && typeof raw.wall === "object")? raw.wall: {};
+if (w.clears && typeof w.clears === "object") ["easy", "normal", "hard", "cosmic"].forEach(function (k) { out.wall.clears[k] = clampCount(w.clears[k]);});
+out.wall.tries = clampCount(w.tries);
+out.wall.streak = clampCount(w.streak);
+out.wall.bestStreak = Math.max(clampCount(w.bestStreak), out.wall.streak);
+if (["easy", "normal", "hard", "cosmic"].includes(w.lastDiff)) out.wall.lastDiff = w.lastDiff;
+const s = (raw.salmon && typeof raw.salmon === "object")? raw.salmon: {};
+out.salmon.clears = clampCount(s.clears);
+out.salmon.tries = clampCount(s.tries);
+out.salmon.bestStage = Math.max(0, Math.min(5, clampCount(s.bestStage)));
+out.salmon.bestSteps = clampCount(s.bestSteps);
+out.salmon.stage = Math.max(1, Math.min(5, clampCount(s.stage) || 1));
+const c = (raw.cliff && typeof raw.cliff === "object")? raw.cliff: {};
+out.cliff.clears = clampCount(c.clears);
+out.cliff.tries = clampCount(c.tries);
+out.cliff.best = clampCount(c.best);
+const r = (raw.rope && typeof raw.rope === "object")? raw.rope: {};
+out.rope.clears = clampCount(r.clears);
+out.rope.tries = clampCount(r.tries);
+out.rope.bestTaps = clampCount(r.bestTaps);
+out.rope.bestHeight = Math.max(0, Math.min(20, Math.round((Number(r.bestHeight) || 0) * 10) / 10));
+out.jankenStreak = clampCount(raw.jankenStreak);
+out.jankenBestStreak = Math.max(clampCount(raw.jankenBestStreak), out.jankenStreak);
+const m = (raw.mission && typeof raw.mission === "object")? raw.mission: {};
+if (typeof m.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(m.date)) out.mission.date = m.date;
+if (Array.isArray(m.ids)) out.mission.ids = m.ids.filter(function (x) { return typeof x === "string";}).slice(0, 3);
+if (m.progress && typeof m.progress === "object") Object.keys(m.progress).forEach(function (k) { out.mission.progress[k] = clampCount(m.progress[k]);});
+if (m.claimed && typeof m.claimed === "object") Object.keys(m.claimed).forEach(function (k) { if (m.claimed[k]) out.mission.claimed[k] = true;});
+out.mission.allClaimed =!!m.allClaimed;
+out.mission.totalDone = clampCount(m.totalDone);
+out.mission.daysDone = clampCount(m.daysDone);
+if (raw.achievements && typeof raw.achievements === "object") {
+Object.keys(raw.achievements).forEach(function (k) {
+const v = raw.achievements[k];
+if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) out.achievements[k] = v;
+});
+}
+/* 解放チェーンの整合：上位関門クリア済みなら下位もクリア済みに寄せる */
+if (out.rope.clears > 0) out.ropeCleared = true;
+if (out.ropeCleared) out.cliffCleared = true;
+if (out.cliff.clears > 0) out.cliffCleared = true;
+if (out.cliffCleared) out.salmonCleared = true;
+if (out.salmon.clears > 0) out.salmonCleared = true;
+return out;
+}
+function ensureSasukeState() {
+if (!S.sasuke || typeof S.sasuke!== "object") S.sasuke = defaultSasuke();
+return S.sasuke;
+}
+S.sasuke = defaultSasuke();
+function sasukeWallTotalClears() {
+const w = ensureSasukeState().wall;
+return w.clears.easy + w.clears.normal + w.clears.hard + w.clears.cosmic;
+}
+function sasukeUnlockedCount() {
+/* 解放済み関門数（壁は常時解放） */
+const sk = ensureSasukeState();
+return 1 + (S.wallCleared? 1: 0) + (sk.salmonCleared? 1: 0) + (sk.cliffCleared? 1: 0);
+}
+function sasukeClearedCount() {
+const sk = ensureSasukeState();
+return (S.wallCleared? 1: 0) + (sk.salmonCleared? 1: 0) + (sk.cliffCleared? 1: 0) + (sk.ropeCleared? 1: 0);
+}
+/* タップ操作：pointerdown で即反応し、連打でスクロール・ズームしない。
+キーボード（Enter／Space）でも押せる */
+function bindTapButton(el, fn) {
+if (!el) return;
+el.addEventListener("pointerdown", function (e) { e.preventDefault(); fn();});
+el.addEventListener("keydown", function (e) {
+if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fn();}
+});
+}
+function setGameSpeech(id, nuttanLine, houkiLine) {
+const el = document.getElementById(id);
+if (!el) return;
+el.innerHTML = "";
+const a = document.createElement("span");
+a.textContent = "👑 ぬったん：「" + nuttanLine + "」";
+el.appendChild(a);
+if (houkiLine) {
+const b = document.createElement("span");
+b.className = "gs-houki";
+b.textContent = "🍃 ほうきまる：「" + houkiLine + "」";
+el.appendChild(b);
+}
+}
+/* ほうきまるの応援セリフ（なつき度で態度が変わる。一人称は「うち」） */
+function houkimaruCheerLine(kind) {
+const tier = houkimaruBondTier();
+const pools = {
+start: {
+low: ["ふん、うちは様子見ポン。まあ、頑張るポン。", "ぬったん様の前で無様な姿は見せないポンよ。"],
+mid: ["そち、頑張るポン！うちが見てるポン！", "いけるポン！落ち着いてやるポン！"],
+high: ["そちなら絶対いけるポン！うちが全力で応援するポン！", "ポンポンポーン！そちの勇姿、目に焼き付けるポン！"]
+},
+near: {
+low: ["惜しいポン…まあ、次はどうだかポン。", "あと少しだったポンね。うちは見てたポン。"],
+mid: ["惜しいポン！あとほんの少しだったポン！次こそポン！", "ドキドキしたポン！もう一回いくポン！"],
+high: ["惜しすぎるポン！！うちの尻尾が止まらなかったポン！次は絶対ポン！", "そち、あと一歩ポン！うちは信じてるポン！"]
+},
+clear: {
+low: ["……やるポンね。認めるポン。", "ふん、まあまあポン。ぬったん様も見てたポン。"],
+mid: ["やったポン！そち、すごいポン！", "ポンポン！クリアおめでとうポン！"],
+high: ["ポンポンポーン！！そちは宇宙一ポン！うちの誇りポン！", "やったポンやったポン！尻尾がちぎれそうポン！"]
+},
+fail: {
+low: ["ふん、そんなものポンか。次は頑張るポン。", "うちは笑ってないポン。……少しだけポン。"],
+mid: ["ドンマイポン！次こそいけるポン！", "そち、怪我はないポンか？もう一回ポン！"],
+high: ["そち、大丈夫ポン！？うちがついてるポン、何度でも挑むポン！", "失敗してもそちはすごいポン！うちは応援し続けるポン！"]
+}
+};
+const pool = (pools[kind] || pools.start)[tier] || pools.start.mid;
+return pick(pool);
+}
+
+/* ---------- ぬったんの今日の機嫌（日付で決まる日替わり） ---------- */
+const NUTTAN_MOODS = [
+{ id: "great", icon: "🌟", label: "絶好調",
+greet: "今日のわっちは絶好調だぬ！才能がキラキラ光ってるだぬ！",
+offer: "絶好調のわっちに献上とは、そちも運が良いだぬ！",
+game: "絶好調だぬ！そちの挑戦、全部見てやるだぬ！失敗したら笑うだぬ！"},
+{ id: "normal", icon: "👑", label: "普通",
+greet: "今日のわっちは普通に宇宙一だぬ。いつも通り最高だぬ。",
+offer: "普通の日でも献上は特別だぬ。分かってるだぬな、そち。",
+game: "さあ挑むだぬ。わっちの壁は今日もそびえてるだぬ。"},
+{ id: "sleepy", icon: "💤", label: "眠い",
+greet: "ふぁあ…今日のわっちは眠いだぬ。才能も半分寝てるだぬ。でも宇宙一だぬ。",
+offer: "眠いわっちへの献上…甘さで目が覚めるだぬ。気が利くだぬ、そち。",
+game: "眠いだぬ…そちの挑戦で目を覚まさせるだぬ。派手にやるだぬ。"},
+{ id: "hungry", icon: "🍩", label: "空腹",
+greet: "お腹が空いただぬ！今日のわっちは空腹だぬ。もんまりしたもの、持ってきただぬか？",
+offer: "空腹のわっちに献上だぬーーー！そち、救世主だぬ！……言い過ぎたぬ。でも嬉しいだぬ。",
+game: "空腹だぬ。クリアしたら賞品はわっちが食べるだぬ。それがルールだぬ。"},
+{ id: "grumpy", icon: "💢", label: "ご機嫌ななめ",
+greet: "ふん、今日のわっちはご機嫌ななめだぬ。理由は聞くなだぬ。でもそちが来たのは悪くないだぬ。",
+offer: "ご機嫌ななめのわっちに献上だぬか。……少しだけ機嫌が直っただぬ。少しだけだぬ。",
+game: "ご機嫌ななめだぬ。そちがクリアしたら、機嫌が直るかもしれないだぬ。"}
+];
+function dateSeedNumber(dateKey) {
+let h = 2166136261;
+const s = String(dateKey || "");
+for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619);}
+return Math.abs(h);
+}
+function nuttanMoodToday() {
+const idx = dateSeedNumber(bondTodayKey()) % NUTTAN_MOODS.length;
+return NUTTAN_MOODS[idx];
+}
+function nuttanMoodLine() {
+const m = nuttanMoodToday();
+return m.icon + " 今日の機嫌：" + m.label;
+}
+
+/* ---------- デイリーミッション（日替わり3つ） ---------- */
+const MISSION_DEFS = [
+{ id: "offer3", icon: "🎁", label: "献上を3回する", target: 3, event: "offer"},
+{ id: "janken1", icon: "✊", label: "じゃんけんで1勝する", target: 1, event: "jankenWin"},
+{ id: "wall1", icon: "⛰️", label: "反り立つ壁を1回クリアする", target: 1, event: "wallClear"},
+{ id: "walk1", icon: "🐾", label: "お散歩イベントを1回起こす", target: 1, event: "walk"},
+{ id: "chat5", icon: "💬", label: "ぬったんと5回おしゃべりする", target: 5, event: "chat"},
+{ id: "riddle1", icon: "❓", label: "なぞなぞに1問正解する", target: 1, event: "riddle"},
+{ id: "num1", icon: "🔢", label: "数当てに1回成功する", target: 1, event: "numguess"},
+{ id: "game2", icon: "🎮", label: "SASUKE関門に2回挑戦する", target: 2, event: "gameTry"},
+{ id: "salmon1", icon: "🐟", label: "サーモンラダーを1回クリアする", target: 1, event: "salmonClear", need: "wall"},
+{ id: "cliff1", icon: "🧗", label: "クリフハンガーを1回クリアする", target: 1, event: "cliffClear", need: "salmon"},
+{ id: "rope1", icon: "🪢", label: "綱登りを1回クリアする", target: 1, event: "ropeClear", need: "cliff"}
+];
+function missionDefById(id) { return MISSION_DEFS.find(function (d) { return d.id === id;}) || null;}
+function missionPoolForToday() {
+const sk = ensureSasukeState();
+return MISSION_DEFS.filter(function (d) {
+if (d.need === "wall") return!!S.wallCleared;
+if (d.need === "salmon") return!!sk.salmonCleared;
+if (d.need === "cliff") return!!sk.cliffCleared;
+return true;
+});
+}
+function ensureDailyMissions() {
+const sk = ensureSasukeState();
+const today = bondTodayKey();
+if (sk.mission.date === today && sk.mission.ids.length === 3) return sk.mission;
+/* 日付シードで決定的に3つ選ぶ（同じ日は同じお題） */
+const pool = missionPoolForToday().slice();
+let seed = dateSeedNumber(today + ":mission");
+const chosen = [];
+while (chosen.length < 3 && pool.length) {
+seed = (Math.imul(seed, 1103515245) + 12345) % 2147483648;
+const idx = Math.abs(seed) % pool.length;
+chosen.push(pool.splice(idx, 1)[0].id);
+}
+sk.mission = {
+date: today, ids: chosen, progress: {}, claimed: {}, allClaimed: false,
+totalDone: sk.mission.totalDone || 0, daysDone: sk.mission.daysDone || 0
+};
+saveGameProgress();
+return sk.mission;
+}
+function dailyMissionStatus() {
+const m = ensureDailyMissions();
+const items = m.ids.map(function (id) {
+const def = missionDefById(id);
+const prog = Math.min(def? def.target: 0, m.progress[id] || 0);
+return { def: def, prog: prog, done:!!(def && prog >= def.target)};
+}).filter(function (x) { return!!x.def;});
+return { mission: m, items: items, doneCount: items.filter(function (x) { return x.done;}).length};
+}
+function grantHoukimaruGiftGuaranteed() {
+/* ミッション全達成の報酬：ほうきまるの手土産確定 */
+ensureNuttanProgressState();
+const tier = houkimaruBondTier();
+let name;
+if (tier === "low") name = pick(shabbyGiftNames().concat(["もんまりおやつ", "どんぐり"]));
+else if (tier === "mid") name = pick(["ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "カスタードシュークリーム", "またたびジャーキー", "四つ葉のクローバー"]);
+else name = pick(["ほうきまるの葉っぱ包み", "特上のおたしみ", "四つ葉のクローバー", "ほうきまるの葉っぱ包み"]);
+const def = offeringDefByName(name);
+const shabby = def && def.category === "shabby"? SHABBY_GIFT_LINES[def.id] || null: null;
+S.nuttanStats.houkimaru.gifts += 1;
+saveGameProgress();
+pushMsg('system', "🍃 狸のほうきまる: 「ミッション全達成のご褒美ポン！『" + name + "』を持ってきたポン！うちの精一杯ポン！」" + (shabby? "「" + shabby.excuse + "」": "") + "自動的にお供えされました。");
+if (shabby && shabby.nuttan) pushMsg('ai', "「" + shabby.nuttan + "👑」");
+recordOffering(name, "ミッション全達成の手土産");
+gainBond(def && def.rarity >= 4? 3: 2, "ほうきまるの手土産", {});
+}
+function missionProgress(event, amount) {
+try {
+const m = ensureDailyMissions();
+let changed = false;
+const newlyDone = [];
+m.ids.forEach(function (id) {
+const def = missionDefById(id);
+if (!def || def.event!== event) return;
+const before = m.progress[id] || 0;
+if (before >= def.target) return;
+m.progress[id] = Math.min(def.target, before + (amount || 1));
+changed = true;
+if (m.progress[id] >= def.target &&!m.claimed[id]) newlyDone.push(def);
+});
+if (!changed) return;
+saveGameProgress();
+newlyDone.forEach(function (def) {
+m.claimed[def.id] = true;
+m.totalDone += 1;
+saveGameProgress();
+pushMsg('system', "🎯 【デイリーミッション達成】" + def.icon + "「" + def.label + "」クリアだぬ！絆ポイント+3だぬ！（今日 " + dailyMissionStatus().doneCount + "/3）");
+pushMsg('ai', "「お題をこなしただぬな、そち。まあ、認めてやるだぬ。残りも頑張るだぬ👑」");
+gainBond(3, "デイリーミッション", { notifyCap: true});
+flushBondCelebration(900);
+});
+if (newlyDone.length && dailyMissionStatus().doneCount >= 3 &&!m.allClaimed) {
+m.allClaimed = true;
+m.daysDone += 1;
+saveGameProgress();
+pushMsg('system', "🎉 【今日のお題・全達成】3つ全部クリアだぬ！ほうきまるの手土産が確定だぬ！");
+gainBond(5, "ミッション全達成", { notifyCap: true});
+setTimeout(function () { grantHoukimaruGiftGuaranteed(); flushBondCelebration(900);}, 700);
+}
+checkAchievements(true);
+renderGameProgress();
+if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+} catch (e) {}
+}
+
+/* ---------- 実績・称号 ---------- */
+const ACHIEVEMENT_DEFS = [
+{ id: "wall-first", icon: "⛰️", name: "壁越えの第一歩", title: "壁越え見習い", desc: "反り立つ壁を初めてクリアする",
+test: function () { return!!S.wallCleared || sasukeWallTotalClears() >= 1;}},
+{ id: "wall-10", icon: "🧱", name: "壁の常連", title: "壁の常連", desc: "反り立つ壁を通算10回クリアする",
+test: function () { return sasukeWallTotalClears() >= 10;}},
+{ id: "wall-streak5", icon: "🔥", name: "壁5連勝", title: "壁の申し子", desc: "反り立つ壁を5回連続クリアする",
+test: function () { return ensureSasukeState().wall.bestStreak >= 5;}},
+{ id: "wall-cosmic", icon: "🌌", name: "宇宙級制覇", title: "宇宙級の挑戦者", desc: "反り立つ壁・宇宙級をクリアする",
+test: function () { return ensureSasukeState().wall.clears.cosmic >= 1;}},
+{ id: "salmon-first", icon: "🐟", name: "ラダー登頂", title: "ラダーの登り手", desc: "サーモンラダーを初めてクリアする",
+test: function () { return!!ensureSasukeState().salmonCleared;}},
+{ id: "salmon-stage5", icon: "🌊", name: "沼の覇者", title: "沼の覇者", desc: "サーモンラダー・ステージ5をクリアする",
+test: function () { return ensureSasukeState().salmon.bestStage >= 5;}},
+{ id: "cliff-first", icon: "🧗", name: "崖の渡り手", title: "崖の渡り手", desc: "クリフハンガーを初めてクリアする",
+test: function () { return!!ensureSasukeState().cliffCleared;}},
+{ id: "janken-streak5", icon: "✊", name: "じゃんけん5連勝", title: "じゃんけん名人", desc: "じゃんけんで5連勝する",
+test: function () { return ensureSasukeState().jankenBestStreak >= 5;}},
+{ id: "offer-100", icon: "🎁", name: "献上100回", title: "献上マスター", desc: "お供えを通算100回受け取ってもらう",
+test: function () { ensureNuttanProgressState(); return S.nuttanStats.offers >= 100;}},
+{ id: "mission-7days", icon: "🎯", name: "お題の達人", title: "お題の達人", desc: "デイリーミッションを7日分全達成する",
+test: function () { return ensureSasukeState().mission.daysDone >= 7;}},
+{ id: "houki-max", icon: "🍃", name: "忠実な右腕の相棒", title: "ほうきまるの相棒", desc: "ほうきまるのなつき度がLv7になる",
+test: function () { ensureNuttanProgressState(); return houkimaruBondLevelFor(S.houkimaruBond.points).lv >= 7;}},
+{ id: "complete", icon: "👑", name: "SASUKE完全制覇", title: "完全制覇の勇者", desc: "第4関門・綱登りをクリアして完全制覇する",
+test: function () { return!!ensureSasukeState().ropeCleared;}}
+];
+let achievementChecking = false;
+function achievementStatus() {
+const sk = ensureSasukeState();
+return ACHIEVEMENT_DEFS.map(function (def) {
+let got = false;
+try { got =!!def.test();} catch (e) { got = false;}
+return { def: def, got: got ||!!sk.achievements[def.id], date: sk.achievements[def.id] || ""};
+});
+}
+function currentTitleText() {
+const got = achievementStatus().filter(function (x) { return x.got;});
+if (!got.length) return "称号なし（実績を集めるだぬ）";
+return "「" + got[got.length - 1].def.title + "」";
+}
+function checkAchievements(announce) {
+if (achievementChecking) return [];
+achievementChecking = true;
+try {
+const sk = ensureSasukeState();
+const newly = [];
+ACHIEVEMENT_DEFS.forEach(function (def) {
+if (sk.achievements[def.id]) return;
+let ok = false;
+try { ok =!!def.test();} catch (e) { ok = false;}
+if (ok) { sk.achievements[def.id] = bondTodayKey(); newly.push(def);}
+});
+if (newly.length) {
+saveGameProgress();
+if (announce) {
+newly.forEach(function (def) {
+pushMsg('system', "🏅 【実績解除】" + def.icon + "「" + def.name + "」達成だぬ！称号「" + def.title + "」を授けるだぬ！");
+});
+pushMsg('ai', "「実績解除だぬ！そちの称号は" + currentTitleText() + "だぬ。まあ、わっちのそばにいる特権だぬ👑」");
+gainBond(2, "実績解除", {});
+flushBondCelebration(900);
+}
+renderGameProgress();
+if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+}
+return newly;
+} finally {
+achievementChecking = false;
+}
+}
+
+/* ---------- 記録画面の追加セクション（機嫌・ミッション／SASUKE・実績） ---------- */
+function appendMissionRecordSection(body) {
+const mood = nuttanMoodToday();
+const status = dailyMissionStatus();
+const sec = recordEl("section", "record-sec");
+sec.id = "recordMissionSec";
+sec.appendChild(recordEl("h3", null, "🎯 今日のお題（デイリーミッション）"));
+sec.appendChild(recordEl("p", "record-note",
+mood.icon + " ぬったんの今日の機嫌：「" + mood.label + "」だぬ。" + mood.greet));
+sec.appendChild(recordEl("p", "record-note",
+"日替わりのお題3つだぬ。1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5だぬ。日付が変わるとお題も変わるだぬ。（今日 " + status.doneCount + "/3 達成）"));
+status.items.forEach(function (item) {
+const row = recordEl("div", "mission-row" + (item.done? " done": ""));
+row.appendChild(recordEl("b", null, (item.done? "✅ ": "⬜ ") + item.def.icon + " " + item.def.label));
+row.appendChild(recordEl("span", "mission-prog", item.prog + " / " + item.def.target));
+sec.appendChild(row);
+});
+if (status.doneCount >= 3) {
+sec.appendChild(recordEl("p", "record-note", "🎉 今日のお題は全達成だぬ！ほうきまるの手土産も届いたはずだぬ。明日また新しいお題だぬ。"));
+}
+sec.appendChild(recordEl("p", "record-note",
+"これまでの達成：お題 " + status.mission.totalDone + " 個／全達成 " + status.mission.daysDone + " 日分だぬ。"));
+body.appendChild(sec);
+}
+function appendSasukeRecordSections(body) {
+const sk = ensureSasukeState();
+const sec = recordEl("section", "record-sec");
+sec.id = "recordSasukeSec";
+sec.appendChild(recordEl("h3", null, "⛰️ SASUKE 4関門の記録"));
+sec.appendChild(recordEl("p", "record-note",
+"解放チェーン：⛰️反り立つ壁 → 🐟サーモンラダー → 🧗クリフハンガー → 🪢綱登り（ファイナル）だぬ。現在 " +
+sasukeClearedCount() + "/4 関門クリア済み" + (sk.ropeCleared? "。完全制覇 " + sk.completeCount + " 回だぬ！👑": "だぬ。")));
+const grid = recordEl("div", "record-grid");
+[
+["⛰️ 反り立つ壁", "クリア " + sasukeWallTotalClears() + "回（初級" + sk.wall.clears.easy + "／中級" + sk.wall.clears.normal + "／上級" + sk.wall.clears.hard + "／宇宙級" + sk.wall.clears.cosmic + "）・挑戦" + sk.wall.tries + "回"],
+["🔥 壁の連続クリア", "現在 " + sk.wall.streak + "連勝／自己ベスト " + sk.wall.bestStreak + "連勝"],
+["🐟 サーモンラダー", sk.salmonCleared || S.wallCleared
+? "クリア " + sk.salmon.clears + "回・最高ステージ" + Math.max(1, sk.salmon.bestStage) + "クリア・最多" + sk.salmon.bestSteps + "段・挑戦" + sk.salmon.tries + "回（次はステージ" + sk.salmon.stage + "）"
+: "🔒 未解放（壁クリアで解放）"],
+["🧗 クリフハンガー", sk.cliffCleared || sk.salmonCleared
+? "クリア " + sk.cliff.clears + "回・最多 " + sk.cliff.best + "/7手進んだ・挑戦" + sk.cliff.tries + "回"
+: "🔒 未解放（ラダークリアで解放）"],
+["🪢 綱登り（ファイナル）", sk.ropeCleared || sk.cliffCleared
+? "クリア " + sk.rope.clears + "回・自己ベスト " + sk.rope.bestTaps + "タップ／到達 " + sk.rope.bestHeight + "m・挑戦" + sk.rope.tries + "回"
+: "🔒 未解放（クリフクリアで解放）"],
+["✊ じゃんけん連勝", "現在 " + sk.jankenStreak + "連勝／自己ベスト " + sk.jankenBestStreak + "連勝"]
+].forEach(function (pair) {
+const cell = recordEl("div", "record-stat");
+cell.appendChild(recordEl("span", "record-stat-label", pair[0]));
+cell.appendChild(recordEl("b", null, pair[1]));
+grid.appendChild(cell);
+});
+sec.appendChild(grid);
+body.appendChild(sec);
+
+const achSec = recordEl("section", "record-sec");
+achSec.id = "recordAchieveSec";
+achSec.appendChild(recordEl("h3", null, "🏅 実績・称号"));
+const statuses = achievementStatus();
+const gotCount = statuses.filter(function (x) { return x.got;}).length;
+achSec.appendChild(recordEl("p", "achieve-title-line",
+"現在の称号：" + currentTitleText() + "（実績 " + gotCount + " / " + statuses.length + "）"));
+const achGrid = recordEl("div", "achieve-grid");
+statuses.forEach(function (st) {
+const item = recordEl("div", "achieve-item" + (st.got? " got": ""));
+const icon = recordEl("span", "ach-icon", st.def.icon);
+icon.setAttribute("aria-hidden", "true");
+item.appendChild(icon);
+const tx = recordEl("div", "achieve-text");
+tx.appendChild(recordEl("b", null, (st.got? "🏅 ": "🔒 ") + st.def.name));
+tx.appendChild(recordEl("small", null, st.def.desc + "／称号「" + st.def.title + "」" +
+(st.got? (st.date? "／達成日 " + st.date.replace(/-/g, "/"): "／達成済み"): "")));
+item.appendChild(tx);
+achGrid.appendChild(item);
+});
+achSec.appendChild(achGrid);
+body.appendChild(achSec);
+}
+
+
 /* ---------- ぬったんの記録画面 ---------- */
 let offerCatalogFilter = "all";
 function recordEl(tag, cls, text) {
@@ -9792,7 +10970,9 @@ function renderNuttanRecord() {
 const body = document.getElementById("nuttanRecordBody");
 if (!body) return;
 ensureNuttanProgressState();
+checkAchievements(false);
 body.innerHTML = "";
+appendMissionRecordSection(body);
 const bond = S.nuttanBond;
 const lv = bondLevelFor(bond.points);
 const next = bondNextLevel(bond.points);
@@ -9908,6 +11088,7 @@ mohBtn.type = "button";
 mohBtn.addEventListener("click", function () { closeOverlay("nuttanRecordOv"); renderZukan(); openOverlay("zukanOv");});
 statsSec.appendChild(mohBtn);
 body.appendChild(statsSec);
+appendSasukeRecordSections(body);
 
 /* お供え図鑑 */
 const offerSec = recordEl("section", "record-sec");
@@ -9953,12 +11134,14 @@ offerSec.appendChild(offerGrid);
 body.appendChild(offerSec);
 }
 function openNuttanRecord(section) {
+checkAchievements(true);
 renderNuttanRecord();
 openOverlay("nuttanRecordOv");
-if (section === "offer" || section === "houki") {
+if (section === "offer" || section === "houki" || section === "mission" || section === "sasuke" || section === "achieve") {
 setTimeout(function () {
 const ov = document.getElementById("nuttanRecordOv");
-const sec = document.getElementById(section === "houki"? "recordHoukiSec": "recordOfferSec");
+const secId = section === "houki" ? "recordHoukiSec" : section === "mission" ? "recordMissionSec" : section === "sasuke" ? "recordSasukeSec" : section === "achieve" ? "recordAchieveSec" : "recordOfferSec";
+const sec = document.getElementById(secId);
 if (ov && sec) ov.scrollTop = Math.max(0, sec.offsetTop - 16);
 }, 60);
 }
@@ -10047,6 +11230,31 @@ function handleNuttanPlayInput(text) {
       return true;
     }
     if (/(数当て|かずあて|数字当て)/.test(t)) { startNuttanPlay('numguess'); return true; }
+    if (/(今日のお題|デイリーミッション|ミッション)/.test(t)) {
+      const ms = dailyMissionStatus();
+      nuttanSay("今日のお題だぬ！" + ms.items.map(function (x) { return (x.done ? "✅" : "⬜") + x.def.icon + "「" + x.def.label + "」" + x.prog + "/" + x.def.target; }).join("／") + "（" + ms.doneCount + "/3達成）だぬ。全部達成でほうきまるの手土産確定だぬ。記録画面も開くだぬ👑");
+      setTimeout(() => openNuttanRecord('mission'), 500);
+      return true;
+    }
+    if (/(今日の機嫌|機嫌は|機嫌どう)/.test(t)) {
+      const mood = nuttanMoodToday();
+      nuttanSay(mood.icon + " 今日のわっちの機嫌は「" + mood.label + "」だぬ。" + mood.greet + "👑");
+      return true;
+    }
+    if (/(実績|称号)/.test(t)) {
+      const ach = achievementStatus();
+      nuttanSay("実績は " + ach.filter(function (x) { return x.got; }).length + "/" + ach.length + "、そちの称号は" + currentTitleText() + "だぬ。記録画面でバッジを見るだぬ👑");
+      setTimeout(() => openNuttanRecord('achieve'), 500);
+      return true;
+    }
+    if (/(クリフハンガー|クリフ)/.test(t)) { openCliff(); return true; }
+    if (/(綱登り|綱のぼり|つなのぼり)/.test(t)) { openRope(); return true; }
+    if (/(サーモンラダー|ラダーに挑戦|ラダーしよう)/.test(t)) {
+      if (S.wallCleared) openSalmon();
+      else nuttanSay("サーモンラダーはまだ解放されてないだぬ。まず反り立つ壁をクリアするだぬ！「🎮 ゲーム」から挑むだぬ👑");
+      return true;
+    }
+    if (/(反り立つ壁|そり立つ壁|壁に挑戦|壁しよう)/.test(t)) { openWall(); return true; }
     return false;
   }
   if (/(やめる|やめたい|おしまい|終了)/.test(t)) {
@@ -10074,6 +11282,7 @@ ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; gainBond(2, "な�
      if (correct) {
 play.riddle = null;
 ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; S.nuttanStats.riddle.solved += 1; gainBond(6, "なぞなぞ正解", { notifyCap: true});
+missionProgress('riddle', 1);
 addShield(5);
       nuttanSay(variedPick([
         "正解だぬーーー！！🎉『" + r.a[0] + "』で大当たりだぬ！そち、なかなかやるだぬな！ご褒美に人権盾+5%だぬ👑",
@@ -10119,7 +11328,17 @@ ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; gainBond(2, "な�
     else { sc.lose += 1; result = "わっちの勝ちだぬーーー！！👑 ふはは、宇宙一の才能はじゃんけんでも宇宙一だぬ！リベンジするなら「じゃんけんしよう」だぬ！"; }
      ensureNuttanProgressState();
 S.nuttanStats.janken = { win: sc.win, lose: sc.lose, draw: sc.draw};
-gainBond(userHand!== nuHand && beats[userHand] === nuHand? 6: 4, "じゃんけん", { notifyCap: true});
+const jankenWon = userHand !== nuHand && beats[userHand] === nuHand;
+if (jankenWon) {
+S.sasuke.jankenStreak += 1;
+S.sasuke.jankenBestStreak = Math.max(S.sasuke.jankenBestStreak, S.sasuke.jankenStreak);
+} else if (userHand !== nuHand) {
+S.sasuke.jankenStreak = 0;
+}
+saveGameProgress();
+gainBond(jankenWon? 6: 4, "じゃんけん", { notifyCap: true});
+if (jankenWon) missionProgress('jankenWin', 1);
+checkAchievements(true);
 nuttanSay("じゃんけんポンだぬ！そちは" + icons[userHand] + userHand + "、わっちは" + icons[nuHand] + nuHand + "だぬ。\n" + result + "\n（戦績：そち " + sc.win + "勝／わっち " + sc.lose + "勝／あいこ " + sc.draw + "回だぬ）");
 flushBondCelebration(900);
 return true;
@@ -10136,6 +11355,7 @@ return true;
      if (guess === g.answer) {
 play.numguess = null;
 ensureNuttanProgressState(); S.nuttanStats.numguess.tried += 1; S.nuttanStats.numguess.solved += 1; gainBond(6, "数当て正解", { notifyCap: true});
+missionProgress('numguess', 1);
 addShield(5);
 nuttanSay("大当たりだぬーーー！！🎉 " + g.answer + "で正解だぬ！そち、勘が冴えてるだぬな。ご褒美に盾+5%だぬ👑");
 flushBondCelebration(900);
@@ -10249,6 +11469,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadKarmaMemory();
   loadTarotData();
   loadGameProgress();
+  ensureDailyMissions();
   /* 読み上げ設定の初期表示を保存済みの自動読み上げ設定に合わせる */
   S.voiceOn = autoSpeakEnabled();
   renderVoiceBtn();
@@ -10457,10 +11678,14 @@ document.addEventListener('DOMContentLoaded', () => {
     renderHeader();
   });
 
-  $('wallJump').addEventListener('click', handleWallJump);
-  $('wallGiveUp').addEventListener('click', () => { stopWall(); closeOverlay('wallOv'); });
-  $('salmonTap').addEventListener('click', handleSalmonTap);
-  $('salmonGiveUp').addEventListener('click', () => { stopSalmon(); closeOverlay('salmonOv'); });
+  bindTapButton($('wallJump'), handleWallJump);
+  $('wallGiveUp').addEventListener('click', giveUpWall);
+  bindTapButton($('salmonTap'), handleSalmonTap);
+  $('salmonGiveUp').addEventListener('click', giveUpSalmon);
+  bindTapButton($('cliffTap'), handleCliffTap);
+  $('cliffGiveUp').addEventListener('click', giveUpCliff);
+  bindTapButton($('ropeTap'), handleRopeTap);
+  $('ropeGiveUp').addEventListener('click', giveUpRope);
   $('evadeBtn').addEventListener('click', handleEvadeKancho);
   $('palaceCreate').addEventListener('click', triggerPalaceCreation);
   $('palaceSend').addEventListener('click', sendPalaceToChat);
