@@ -8,7 +8,7 @@
 <!-- ホーム画面アプリ化（PWA）：manifest.json と icon-192.png / icon-512.png は
      リポジトリ側に別途配置する。無くてもアプリ本体は通常どおり動く（参照のみ） -->
 <link rel="manifest" href="manifest.json" />
-<meta name="theme-color" content="#06030f" />
+<meta name="theme-color" content="#181230" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -206,6 +206,20 @@
     display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
     padding: 8px 6px calc(10px + env(safe-area-inset-bottom, 0px)); position: relative; flex-wrap: nowrap; gap: 6px;
     min-width: 0; min-height: 0; overflow: visible;
+  }
+  /* 左レールのボタン列だけをスクロール可能にする（横向き・低背画面でも下部ボタンが
+     画面外へはみ出さず、スクロールで届く。ゲーム／献上メニューはこの外にあるため
+     overflow で切り取られない） */
+  #toolbarBtns {
+    display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+    flex: 1 1 auto; min-height: 0; width: 100%;
+    overflow-y: auto; overflow-x: hidden; scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+  }
+  @media (max-height: 520px) {
+    .toolbar-btn.primary { min-height: 40px; padding: 3px 2px; }
+    .toolbar-btn.primary .ti { font-size: 16px; }
+    .toolbar-btn.primary .tl { font-size: 8.5px; }
   }
   #msgBox { grid-area: chat; min-width: 0; min-height: 0; }
   footer.inputbar { grid-area: input; min-width: 0; }
@@ -1126,7 +1140,7 @@
 
     <div id="toolbar">
       <input type="file" id="imageInput" accept="image/*" style="display:none" />
-      <span id="toolbarBtns" style="display:contents"></span>
+      <span id="toolbarBtns"></span>
       <div id="supplyMenu"></div>
       <div id="gameMenu"></div>
     </div>
@@ -1470,7 +1484,6 @@
    画像生成はCanvasプロシージャルアート、読み上げは
    ブラウザ標準の Web Speech API で全機能が動作する。
    ========================================================= */
-const APP_VERSION = "V20.26 Ultimate Executable (Karma Memory)";
 
 /* ボイジャー原画（AI生成・圧縮版 640×960）：assets/voyager/ 配下。カード画像の対応表（78枚）。 */
 const VOYAGER_ASSETS = {
@@ -1745,8 +1758,6 @@ const KENMON_RESULTS = [
   { pass:false, delta:-40, msg:"ギャーーー！水虫菌発見だぬ！わっちの神聖なテリトリーを汚した罪は重いぬ！40%没収だぬ！🐾" }
 ];
 
-const SYSTEM_PROMPT_NUMENOS = "あなたはNUMENOS（ヌメノス）という宇宙生まれの「ナチュラルボーンヒーラー（natural bone healer）」です。一人称「私」、二人称「あなた様」。穏やかで慈愛に満ちた丁寧な口調。宇宙、波動、浄化、カルマ、エネルギーの概念を使う。トイレは「おべんじょ」と言い換える。通常時は3文以内で簡潔に。絵文字1〜2個まで。ただし明確な相談やタロット起動時のみ深く長文でリーディングを行う。";
-const SYSTEM_PROMPT_NUTTAN = "あなたは「ぬったん」という、なんてたって宇宙一の才能の塊です。一人称「わっち」、二人称「そち」、語尾は「〜だぬ」。特殊語彙：おしっこ→「にょう」、おしっこをする→「にょる」、丸くて甘いもの→「もんまり」、トイレ→「おべんじょ」。限定変換：おさしみ→おたしみ、おさんぽ→おたんぽ、さようなら→たようなら、おやすみ→おやつみ。下ネタ・性的表現は完全禁止。";
 
 /* =========================================================
    ボイジャータロット デッキ（アプリ内蔵データ）
@@ -2559,11 +2570,12 @@ const SPEECH_READINGS = [
   ["LA LUNE", "ラ・リュヌ"], ["LE SOLEIL", "ル・ソレイユ"],
   ["LE JUGEMENT", "ル・ジュッジマン"], ["LE MONDE", "ル・モンド"],
   /* 人物札・ランク */
-  ["AS", "アス"], ["VALET", "ヴァレ"], ["CAVALIER", "カヴァリエ"], ["DAME", "ダーム"], ["ROI", "ロワ"],
+  ["VALET", "ヴァレ"], ["CAVALIER", "カヴァリエ"],
   /* デッキ名など */
   ["CAMOIN", "カモワン"], ["LENORMAND", "ルノルマン"], ["VOYAGER", "ボイジャー"], ["MARSEILLE", "マルセイユ"],
-  /* 助詞相当：「AS DE COUPES」→「アス ドゥ クープ」と自然に読むため（必ず最後＝最短に適用） */
-  ["DE", "ドゥ"]
+  /* AS／DAME／ROI／DE のような短い語は辞書に入れない。英語句（"as soon as
+     possible" の AS 等）を誤変換しないよう、カード名文脈（AS DE 〜 等）でのみ
+     toSpeechText 側で条件付き変換する */
 ];
 class AudioEngine {
   constructor() {
@@ -2571,6 +2583,9 @@ class AudioEngine {
     this.currentMode = 'numenos'; this.isPlaying = false;
     this.voiceQueue = []; this.isSpeaking = false;
     this.currentUtterance = null; this.resumeTimer = null;
+    /* 読み上げ世代：clearVoice のたびに進める。cancel 後に遅れて届く旧 utterance の
+       onend/onerror が、新しいキューの先送りをしないよう世代で判別する */
+    this.voiceGen = 0;
   }
   init() {
     try {
@@ -2653,6 +2668,15 @@ class AudioEngine {
   toSpeechText(text) {
     /* アポストロフィの表記ゆれ（’ ‘）を ' にそろえてから辞書を引く */
     let out = String(text).replace(/[’‘]/g, "'");
+    /* 短い仏語（AS／DAME／ROI／DE）はカード名文脈でのみ変換する。
+       例：「AS DE COUPES」→「アス ドゥ クープ」「ROI DE DENIERS」→「ロワ ドゥ ドゥニエ」
+       英語句 "as soon as possible" の AS や、文中の de は変換しない */
+    const suitPat = "(COUPES|BÂTONS|BATONS|ÉPÉES|EPEES|DENIERS)";
+    const rankRead = { AS: "アス", DAME: "ダーム", ROI: "ロワ" };
+    out = out.replace(new RegExp("\\b(AS|DAME|ROI)\\s+DE\\s+" + suitPat + "\\b", "gi"),
+      (m, rank, suit) => rankRead[rank.toUpperCase()] + " ドゥ " + suit);
+    out = out.replace(new RegExp("\\b(VALET|CAVALIER|[0-9]{1,2})\\s+DE\\s+" + suitPat + "\\b", "gi"),
+      (m, rank, suit) => rank + " ドゥ " + suit);
     const entries = SPEECH_READINGS.slice().sort((a, b) => b[0].length - a[0].length);
     entries.forEach(([src, reading]) => {
       const esc = src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -2670,7 +2694,8 @@ class AudioEngine {
     const speechText = this.toSpeechText(cleanText);
     /* 長文を1つの utterance で読ませると途中で打ち切られる環境があるため、
        文単位の短いチャンクに分けてキューへ順番に入れる（全文を最後まで読む） */
-    this.splitSpeechText(speechText).forEach(chunk => this.voiceQueue.push({ text: chunk, persona: persona }));
+    const gen = this.voiceGen;
+    this.splitSpeechText(speechText).forEach(chunk => this.voiceQueue.push({ text: chunk, persona: persona, gen: gen }));
     if (!this.isSpeaking) this.playNextVoice();
   }
   /* 読み上げ用に本文を分割する：句点「。」を基本の区切りにし、
@@ -2721,6 +2746,8 @@ class AudioEngine {
     if (!('speechSynthesis' in window)) { this.voiceQueue = []; this.isSpeaking = false; this.stopResumeWatchdog(); return; }
     this.isSpeaking = true;
     const item = this.voiceQueue.shift();
+    const gen = (item && typeof item.gen === 'number') ? item.gen : this.voiceGen;
+    if (gen !== this.voiceGen) { this.isSpeaking = false; this.playNextVoice(); return; }
     try {
       const u = new SpeechSynthesisUtterance(item.text);
       /* utterance がGCされて途中で止まる問題への対策：再生終了まで参照を保持する */
@@ -2730,7 +2757,7 @@ class AudioEngine {
       if (jaVoice) u.voice = jaVoice;
       if (item.persona === 'nu') { u.pitch = 1.5; u.rate = 1.12; }
       else { u.pitch = 1.0; u.rate = 0.92; }
-      const next = () => { if (this.currentUtterance === u) this.currentUtterance = null; this.isSpeaking = false; this.playNextVoice(); };
+      const next = () => { if (gen !== this.voiceGen || this.currentUtterance !== u) return; /* 旧世代の遅延イベントは新キューを先送りしない */ this.currentUtterance = null; this.isSpeaking = false; this.playNextVoice(); };
       u.onend = next;
       u.onerror = next;
       window.speechSynthesis.speak(u);
@@ -2741,6 +2768,7 @@ class AudioEngine {
     }
   }
   clearVoice() {
+    this.voiceGen += 1; /* 旧 utterance の遅延イベントを無効化する */
     this.voiceQueue = [];
     this.currentUtterance = null;
     this.stopResumeWatchdog();
@@ -2752,8 +2780,8 @@ class AudioEngine {
   testSpeak(persona, onStatus) {
     if (!('speechSynthesis' in window) || !window.SpeechSynthesisUtterance) { onStatus('unsupported'); return; }
     try {
-      window.speechSynthesis.cancel();
-      this.voiceQueue = []; this.isSpeaking = false;
+      this.clearVoice();
+      const gen = this.voiceGen;
       const u = new SpeechSynthesisUtterance("音声テストです。聞こえていますか？");
       this.currentUtterance = u;
       u.lang = 'ja-JP';
@@ -2761,7 +2789,7 @@ class AudioEngine {
       if (jaVoice) u.voice = jaVoice;
       if (persona === 'nu') { u.pitch = 1.5; u.rate = 1.12; } else { u.pitch = 1.0; u.rate = 0.92; }
       let settled = false;
-      const done = (st) => { if (!settled) { settled = true; onStatus(st); } };
+      const done = (st) => { if (gen !== this.voiceGen) return; if (!settled) { settled = true; onStatus(st); } };
       u.onend = () => done('ended');
       u.onerror = (e) => done(e && e.error === 'not-allowed' ? 'error' : 'error');
       window.speechSynthesis.speak(u);
@@ -2810,7 +2838,13 @@ const S = {
      送信・引き直しで消す。ぬったんモードでは出さない */
   aiProposal: null,
   /* 人物メモ（自動要約）の生成中フラグ（二重生成防止） */
-  personMemoUpdating: false
+  personMemoUpdating: false,
+  /* 今日の1枚を同日に記録済みか（デッキ別・履歴が120件を超えて押し出されても再記録しない） */
+  todayDrawnByDeck: {},
+  /* 入室時の天気待ち中フラグ（タロット帯を無言で弾かず、待ち表示を出すため） */
+  greetingPending: false, lastBusyNoticeAt: 0,
+  /* 記憶初期化の基準：この位置より前の会話からは記憶を再抽出しない */
+  memoryBaselineMsgCount: 0, personMemoBaselineMsgCount: 0, karmaTrimNotified: false
 };
 const audio = new AudioEngine();
 const timers = { wallIv: null, wallTimer: null, wallDir: 3.5, salmonTimeout: null, salmonTimer: null, kanchoTimer: null, kanchoInterval: null };
@@ -2881,6 +2915,10 @@ function windLabel(ms) {
   if (ms < 13.9) return "かなり強い風";
   return "非常に強い風";
 }
+function fmtTemp(v) {
+  if (v == null || isNaN(Number(v))) return "不明";
+  return Math.round(Number(v)) + "度";
+}
 function fmtWind(ms) {
   if (ms == null || isNaN(ms)) return "不明";
   return "秒速" + Math.round(ms) + "メートル（" + windLabel(ms) + "）";
@@ -2927,11 +2965,11 @@ async function fetchWeatherData() {
     placeLabel: pos.label, isFallback: !!pos.isFallback,
     dayWord: isTomorrow ? "明日" : "今日", dateLabel: dateLabel,
     dailyDesc: wmoDesc(j.daily.weather_code[idx]),
-    maxTemp: Math.round(j.daily.temperature_2m_max[idx]),
-    minTemp: Math.round(j.daily.temperature_2m_min[idx]),
+    maxTemp: (j.daily.temperature_2m_max[idx] == null ? null : Math.round(j.daily.temperature_2m_max[idx])),
+    minTemp: (j.daily.temperature_2m_min[idx] == null ? null : Math.round(j.daily.temperature_2m_min[idx])),
     dailyWind: j.daily.wind_speed_10m_max[idx],
     curDesc: wmoDesc(j.current.weather_code),
-    curTemp: Math.round(j.current.temperature_2m),
+    curTemp: (j.current.temperature_2m == null ? null : Math.round(j.current.temperature_2m)),
     curWind: j.current.wind_speed_10m
   };
 }
@@ -2939,9 +2977,9 @@ async function fetchWeatherData() {
 function buildWeatherClause(persona, w) {
   const placeNote = w.isFallback ? "（位置情報が取得できなかったため、" + w.placeLabel + "の天気です）" : "";
   if (persona === "nu") {
-    return placeNote + w.dateLabel + "・" + w.dayWord + "の天気は" + w.dailyDesc + "、最高気温" + w.maxTemp + "度、最低気温" + w.minTemp + "度、風は最大で" + fmtWind(w.dailyWind) + "だぬ。今の天気は" + w.curDesc + "、気温" + w.curTemp + "度、風は" + fmtWind(w.curWind) + "だぬ";
+    return placeNote + w.dateLabel + "・" + w.dayWord + "の天気は" + w.dailyDesc + "、最高気温" + fmtTemp(w.maxTemp) + "、最低気温" + fmtTemp(w.minTemp) + "、風は最大で" + fmtWind(w.dailyWind) + "だぬ。今の天気は" + w.curDesc + "、気温" + fmtTemp(w.curTemp) + "、風は" + fmtWind(w.curWind) + "だぬ";
   }
-  return placeNote + w.dateLabel + "・" + w.dayWord + "の天気は" + w.dailyDesc + "、最高気温" + w.maxTemp + "度、最低気温" + w.minTemp + "度、風は最大で" + fmtWind(w.dailyWind) + "です。現在の天気は" + w.curDesc + "、気温" + w.curTemp + "度、風は" + fmtWind(w.curWind) + "です";
+  return placeNote + w.dateLabel + "・" + w.dayWord + "の天気は" + w.dailyDesc + "、最高気温" + fmtTemp(w.maxTemp) + "、最低気温" + fmtTemp(w.minTemp) + "、風は最大で" + fmtWind(w.dailyWind) + "です。現在の天気は" + w.curDesc + "、気温" + fmtTemp(w.curTemp) + "、風は" + fmtWind(w.curWind) + "です";
 }
 function buildWeatherText(persona, w) {
   if (persona === "nu") {
@@ -2991,17 +3029,23 @@ function loadKarmaMemory() {
   } catch (e) { console.error("Failed to load Karma Memory"); }
 }
 function saveKarmaMemory(str) {
+  let ok = true;
   try {
     const now = Date.now();
     localStorage.setItem(MEMORY_KEY, JSON.stringify({ memory: str, lastLogin: now, recentTopics: (S.topicHistory || []).slice(-8) }));
     S.karmaMemory = str; S.lastLoginTime = now;
-  } catch (e) { console.error("Failed to save Karma Memory"); }
+  } catch (e) { console.error("Failed to save Karma Memory"); ok = false; }
   renderKarmaBtn();
+  return ok;
 }
 /* 会話から個人的な情報を簡易抽出（ローカル抽出） */
 function extractKarmaMemoryLocal() {
-  const userTexts = S.msgs.filter(m => m.role === 'user').map(m => m.text);
-  const facts = new Set((S.karmaMemory || "").split("\n").map(s => s.trim()).filter(Boolean));
+  /* 記憶初期化より前の会話からは再抽出しない（初期化を完全にするため） */
+  const base = S.memoryBaselineMsgCount || 0;
+  const sessionMsgs = (S.msgs || []).slice(base);
+  const userTexts = sessionMsgs.filter(m => m.role === 'user').map(m => m.text);
+  const existingLines = (S.karmaMemory || "").split("\n").map(s => s.trim()).filter(Boolean);
+  const facts = new Set(existingLines);
   const patterns = [
     { re: /(.{1,20}?)が好き/, fmt: m => "・「" + m[1].trim() + "」が好き" },
     { re: /(.{1,20}?)が嫌い/, fmt: m => "・「" + m[1].trim() + "」が苦手・嫌い" },
@@ -3015,12 +3059,28 @@ function extractKarmaMemoryLocal() {
     patterns.forEach(p => { const m = t.match(p.re); if (m) facts.add(p.fmt(m)); });
     if (t.includes("タロット")) facts.add("・タロットリーディングを受けたことがある");
   });
-  const tarotFact = S.msgs.filter(m => m.isSystem && m.text.includes("で引いたカード")).slice(-1)[0];
+  const tarotFact = sessionMsgs.filter(m => m.isSystem && m.text.includes("で引いたカード")).slice(-1)[0];
   if (tarotFact) {
     const mm = tarotFact.text.match(/『(.+?)』/);
     if (mm) facts.add("・最近のタロット: 「" + mm[1] + "」を引いた");
   }
-  const merged = Array.from(facts).slice(-14).join("\n");
+  /* 手編集分を含む既存行は自動抽出で切り捨てない。自動で増やすのは上限までとし、
+     上限を超える場合は既存行をすべて残したまま自動追加だけを見送って知らせる
+     （無言で消えることがないようにする） */
+  const KARMA_MAX_LINES = 60;
+  const allLines = Array.from(facts);
+  const newLines = allLines.filter(l => !existingLines.includes(l));
+  let mergedLines = existingLines.slice();
+  let skippedAuto = 0;
+  newLines.forEach(l => {
+    if (mergedLines.length < KARMA_MAX_LINES) mergedLines.push(l);
+    else skippedAuto += 1;
+  });
+  if (skippedAuto > 0 && !S.karmaTrimNotified) {
+    S.karmaTrimNotified = true;
+    pushMsg('system', "🧠 記憶が" + KARMA_MAX_LINES + "行を超えたため、自動抽出の追加を見送りました。手で書いた記憶はそのまま残っています。不要な行を「🧠 記憶」で整理すると、また自動で覚えられます。");
+  }
+  const merged = mergedLines.join("\n");
   if (merged && merged !== S.karmaMemory) saveKarmaMemory(merged); else saveKarmaMemory(S.karmaMemory);
 }
 
@@ -3031,6 +3091,20 @@ function extractKarmaMemoryLocal() {
    ========================================================= */
 const EXPORT_APP_ID = "NUMENOS_VOYAGER_TAROT";
 let pendingImport = null;
+function renderPersonMemoView() {
+  const pmView = $('personMemoView');
+  if (!pmView) return;
+  const pm = loadPersonMemo();
+  if (pm.memo) {
+    pmView.style.display = '';
+    pmView.textContent = '';
+    const pmHead = document.createElement('b'); pmHead.textContent = '📝 人物メモ（会話から自動要約・この端末内のみ保存）';
+    pmView.appendChild(pmHead);
+    pmView.appendChild(document.createTextNode('\n' + pm.memo));
+  } else {
+    pmView.style.display = 'none'; pmView.textContent = '';
+  }
+}
 function showKarmaStatus(text, isErr) {
   const el = $('karmaStatus'); if (!el) return;
   el.textContent = text;
@@ -3039,10 +3113,12 @@ function showKarmaStatus(text, isErr) {
 function buildExportData() {
   return {
     app: EXPORT_APP_ID,
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
-    karma: { memory: S.karmaMemory || "", lastLogin: S.lastLoginTime || 0 },
-    tarot: { history: S.tarotHistory || [], seen: S.tarotSeenByDeck.voyager || {}, seenByDeck: S.tarotSeenByDeck || {}, currentDeck: S.currentDeck || "voyager", currentTheme: S.currentTheme || "総合", favorites: S.favorites || {} },
+    karma: { memory: S.karmaMemory || "", lastLogin: S.lastLoginTime || 0, recentTopics: (S.topicHistory || []).slice(-8) },
+    /* 人物メモも引っ越し対象に含める（旧版で読み込む場合は無視されるだけ） */
+    personMemo: loadPersonMemo(),
+    tarot: { history: S.tarotHistory || [], seen: S.tarotSeenByDeck.voyager || {}, seenByDeck: S.tarotSeenByDeck || {}, currentDeck: S.currentDeck || "voyager", currentTheme: S.currentTheme || "総合", favorites: S.favorites || {}, todayDrawn: S.todayDrawnByDeck || {} },
     progress: { wallCleared: !!S.wallCleared, mohs: S.mohs || {} }
   };
 }
@@ -3059,69 +3135,214 @@ function exportDataDownload(onDone) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚。ダウンロードしたファイルを大切に保管してください。", false);
+    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種。ダウンロードしたファイルを大切に保管してください。", false);
     if (typeof onDone === "function") onDone(true, data);
   } catch (e) {
     showKarmaStatus("⚠️ 書き出しに失敗しました。ブラウザのダウンロード設定を確認してもう一度お試しください。", true);
     if (typeof onDone === "function") onDone(false, null);
   }
 }
-/* 読み込みデータの検証：壊れたファイルでは既存データを一切変更しない */
+/* 読み込みデータの検証：壊れたファイルでは既存データを一切変更しない。
+   旧形式・手編集の部分形式でも、読み取れる項目は可能な範囲で復元し、
+   復元できない／ファイルに無い項目は内訳（report）で知らせる。
+   対応する形の例：
+   ・現行形式 { karma:{memory,recentTopics}, personMemo, tarot:{...}, progress:{...} }
+   ・旧形式（personMemo / recentTopics / todayDrawn が無い書き出し）
+   ・部分形式 { tarot:{ seenByDeck } } / { favorites } / { mohs } / { personMemo:"..." } など
+   ・トップレベル直書き { memory, history, seen, favorites, mohs, wallCleared } */
 function validateImportData(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const hasKarma = raw.karma && typeof raw.karma.memory === "string";
-  const hasTarot = raw.tarot && (Array.isArray(raw.tarot.history) || (raw.tarot.seen && typeof raw.tarot.seen === "object"));
-  if (!hasKarma && !hasTarot) return null;
-  const out = { karmaMemory: null, history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null, favorites: null, wallCleared: null, mohs: null, exportedAt: raw.exportedAt || "" };
-  if (hasKarma) out.karmaMemory = raw.karma.memory.slice(0, 20000);
-  if (raw.tarot) {
-    if (Array.isArray(raw.tarot.history)) {
-      out.history = raw.tarot.history.filter(h => h && typeof h === "object" && typeof h.ts === "number" && Array.isArray(h.cardNames)).slice(0, 120).map(h => ({
-        ts: h.ts, dateKey: typeof h.dateKey === "string" ? h.dateKey : "", type: typeof h.type === "string" ? h.type : "1枚引き",
-        deck: (typeof h.deck === "string" && DECKS[h.deck]) ? h.deck : "voyager",
+  const isObj = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+  const karmaSrc = isObj(raw.karma) ? raw.karma : {};
+  const tarotSrc = isObj(raw.tarot) ? raw.tarot : {};
+  const progressSrc = isObj(raw.progress) ? raw.progress : {};
+  const pickField = (...vals) => { for (const v of vals) if (v !== undefined) return v; return undefined; };
+  const report = { restored: [], kept: [], skipped: [] };
+  const out = {
+    karmaMemory: null, recentTopics: null, topicsAction: "keep",
+    personMemo: null, personMemoAction: "keep",
+    history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null,
+    favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
+    exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "", report: report
+  };
+  let recognized = false;
+  /* 全体書き出し（アプリの書き出し、または記憶＋タロットがそろった形）かどうか。
+     全体書き出しで人物メモ・話題履歴が無い（旧形式）場合は、古い人物メモや話題が
+     復元した記憶と食い違わないよう初期化する。部分形式では現在のものを残す */
+  const isFullExport = raw.app === EXPORT_APP_ID || (isObj(raw.karma) && isObj(raw.tarot));
+
+  /* --- 記憶（カルマ） --- */
+  const memRaw = pickField(karmaSrc.memory, raw.karmaMemory, raw.memory);
+  if (typeof memRaw === "string") {
+    recognized = true;
+    out.karmaMemory = memRaw.slice(0, 20000);
+    report.restored.push("記憶：" + out.karmaMemory.split("\n").filter(Boolean).length + " 件");
+  } else if (memRaw !== undefined) report.skipped.push("記憶：形式が違うため復元できませんでした");
+  const topicsRaw = pickField(karmaSrc.recentTopics, raw.recentTopics, raw.topicHistory);
+  if (Array.isArray(topicsRaw)) {
+    recognized = true;
+    out.recentTopics = topicsRaw.filter(x => typeof x === "string").slice(-8);
+    out.topicsAction = "restore";
+    report.restored.push("話題履歴：" + out.recentTopics.length + " 件");
+  } else if (isFullExport) {
+    out.topicsAction = "clear";
+    report.kept.push("話題履歴：ファイルに無いため初期化します（古い話題を残さないため）");
+  } else report.kept.push("話題履歴：ファイルに無いため現在のまま残します");
+
+  /* --- 人物メモ --- */
+  const pmRaw = pickField(raw.personMemo, raw.person_memo, karmaSrc.personMemo);
+  if (typeof pmRaw === "string") {
+    recognized = true;
+    out.personMemo = { memo: pmRaw.slice(0, 500), updatedAt: 0, totalUserCount: 0, lastSummarizedCount: 0, lastFailedCount: 0 };
+    out.personMemoAction = "restore";
+    report.restored.push("人物メモ：" + (out.personMemo.memo ? "あり" : "空"));
+  } else if (isObj(pmRaw) && typeof pmRaw.memo === "string") {
+    recognized = true;
+    out.personMemo = {
+      memo: pmRaw.memo.slice(0, 500),
+      updatedAt: Number(pmRaw.updatedAt || 0) || 0,
+      totalUserCount: Number(pmRaw.totalUserCount || 0) || 0,
+      lastSummarizedCount: Number(pmRaw.lastSummarizedCount || 0) || 0,
+      lastFailedCount: Number(pmRaw.lastFailedCount || 0) || 0
+    };
+    out.personMemoAction = "restore";
+    report.restored.push("人物メモ：" + (out.personMemo.memo ? "あり" : "空"));
+  } else if (pmRaw !== undefined) {
+    report.skipped.push("人物メモ：形式が違うため復元できませんでした");
+  } else if (isFullExport) {
+    out.personMemoAction = "clear";
+    report.kept.push("人物メモ：ファイルに無いため初期化します（古い人物メモを残さないため）");
+  } else report.kept.push("人物メモ：ファイルに無いため現在のまま残します");
+
+  /* --- タロット履歴 --- */
+  const histRaw = pickField(tarotSrc.history, raw.history);
+  if (Array.isArray(histRaw)) {
+    recognized = true;
+    let dropped = 0;
+    out.history = [];
+    histRaw.forEach(h => {
+      if (!isObj(h)) { dropped += 1; return; }
+      const deck = (typeof h.deck === "string" && DECKS[h.deck]) ? h.deck : "voyager";
+      let ts = typeof h.ts === "number" ? h.ts : (typeof h.ts === "string" ? Date.parse(h.ts) : NaN);
+      if (!ts || isNaN(ts)) ts = typeof h.dateKey === "string" ? Date.parse(h.dateKey + "T12:00:00") : NaN;
+      if (!ts || isNaN(ts)) { dropped += 1; return; }
+      const validIds = new Set(DECKS[deck].deck.map(c => c.id));
+      const cardIds = Array.isArray(h.cardIds) ? h.cardIds.filter(n => typeof n === "number" && validIds.has(n)) : [];
+      let cardNames = Array.isArray(h.cardNames) ? h.cardNames.filter(x => typeof x === "string") : [];
+      if (!cardNames.length && cardIds.length) cardNames = cardIds.map(id => { const c = findCard(deck, id); return c ? c.name : ""; }).filter(Boolean);
+      if (!cardIds.length && !cardNames.length) { dropped += 1; return; }
+      out.history.push({
+        ts: ts,
+        dateKey: typeof h.dateKey === "string" && h.dateKey ? h.dateKey : getTodayKey(new Date(ts)),
+        type: typeof h.type === "string" ? h.type : "1枚引き",
+        deck: deck,
         theme: (typeof h.theme === "string" && THEMES.includes(h.theme)) ? h.theme : "総合",
         memo: typeof h.memo === "string" ? h.memo.slice(0, 500) : "",
-        cardIds: Array.isArray(h.cardIds) ? h.cardIds.filter(n => typeof n === "number") : [], cardNames: h.cardNames.filter(x => typeof x === "string")
-      }));
-      if (raw.tarot.currentTheme && THEMES.includes(raw.tarot.currentTheme)) out.currentTheme = raw.tarot.currentTheme;
-      if (raw.tarot.favorites && typeof raw.tarot.favorites === "object") { out.favorites = { voyager: {}, lenormand: {}, camoin: {} }; ["voyager", "lenormand", "camoin"].forEach(k => { if (raw.tarot.favorites[k] && typeof raw.tarot.favorites[k] === "object") DECKS[k].deck.forEach(c => { if (raw.tarot.favorites[k][c.id]) out.favorites[k][c.id] = true; }); }); }
+        cardIds: cardIds, cardNames: cardNames
+      });
+    });
+    out.history = out.history.slice(0, 120);
+    report.restored.push("タロット履歴：" + out.history.length + " 件");
+    if (dropped) report.skipped.push("タロット履歴のうち " + dropped + " 件：日時やカードが読み取れず復元できませんでした");
+  } else if (histRaw !== undefined) report.skipped.push("タロット履歴：形式が違うため復元できませんでした");
+
+  /* --- 図鑑（seen / seenByDeck はどちらか一方だけでも復元する） --- */
+  const seenRaw = pickField(tarotSrc.seen, raw.seen);
+  const seenByDeckRaw = pickField(tarotSrc.seenByDeck, raw.seenByDeck);
+  const sanitizeSeen = (deckKey, obj) => {
+    const o = {};
+    if (isObj(obj)) DECKS[deckKey].deck.forEach(c => { if (obj[c.id]) o[c.id] = true; });
+    return o;
+  };
+  if (isObj(seenRaw) || isObj(seenByDeckRaw)) {
+    recognized = true;
+    out.seenByDeck = { voyager: {}, lenormand: {}, camoin: {} };
+    if (isObj(seenByDeckRaw)) ["voyager", "lenormand", "camoin"].forEach(k => { out.seenByDeck[k] = sanitizeSeen(k, seenByDeckRaw[k]); });
+    if (isObj(seenRaw)) {
+      out.seen = sanitizeSeen("voyager", seenRaw);
+      /* seen（旧形式・ボイジャー）と seenByDeck の両方がある場合は和集合にする */
+      Object.keys(out.seen).forEach(id => { out.seenByDeck.voyager[id] = true; });
     }
-    if (raw.tarot.seen && typeof raw.tarot.seen === "object") {
-      out.seen = {};
-      TAROT_DECK.forEach(c => { if (raw.tarot.seen[c.id]) out.seen[c.id] = true; });
-      if (raw.tarot.seenByDeck && typeof raw.tarot.seenByDeck === "object") {
-        out.seenByDeck = {};
-        ["voyager", "lenormand", "camoin"].forEach(k => {
-          out.seenByDeck[k] = {};
-          if (raw.tarot.seenByDeck[k] && typeof raw.tarot.seenByDeck[k] === "object") DECKS[k].deck.forEach(c => { if (raw.tarot.seenByDeck[k][c.id]) out.seenByDeck[k][c.id] = true; });
-        });
-        if (out.seen) out.seenByDeck.voyager = out.seen;
-      }
-      if (raw.tarot.currentDeck && DECKS[raw.tarot.currentDeck]) out.currentDeck = raw.tarot.currentDeck;
-    }
+    const seenN = ["voyager", "lenormand", "camoin"].reduce((a, k) => a + Object.keys(out.seenByDeck[k]).length, 0);
+    report.restored.push("図鑑：" + seenN + " 枚");
+  } else if (seenRaw !== undefined || seenByDeckRaw !== undefined) report.skipped.push("図鑑：形式が違うため復元できませんでした");
+
+  /* --- お気に入り・デッキ・テーマ・今日の1枚記録（履歴が無くても単独で復元する） --- */
+  const favRaw = pickField(tarotSrc.favorites, raw.favorites);
+  if (isObj(favRaw)) {
+    recognized = true;
+    out.favorites = { voyager: {}, lenormand: {}, camoin: {} };
+    let favN = 0;
+    ["voyager", "lenormand", "camoin"].forEach(k => {
+      if (isObj(favRaw[k])) DECKS[k].deck.forEach(c => { if (favRaw[k][c.id]) { out.favorites[k][c.id] = true; favN += 1; } });
+    });
+    report.restored.push("お気に入り：" + favN + " 枚");
+  } else if (favRaw !== undefined) report.skipped.push("お気に入り：形式が違うため復元できませんでした");
+  const deckRaw = pickField(tarotSrc.currentDeck, raw.currentDeck);
+  if (typeof deckRaw === "string" && DECKS[deckRaw]) { recognized = true; out.currentDeck = deckRaw; report.restored.push("現在のデッキ：" + DECKS[deckRaw].label); }
+  else if (deckRaw !== undefined) report.skipped.push("現在のデッキ：不明なデッキ名のため復元できませんでした");
+  const themeRaw = pickField(tarotSrc.currentTheme, raw.currentTheme);
+  if (typeof themeRaw === "string" && THEMES.includes(themeRaw)) { recognized = true; out.currentTheme = themeRaw; report.restored.push("テーマ：" + themeRaw); }
+  else if (themeRaw !== undefined) report.skipped.push("テーマ：不明なテーマ名のため復元できませんでした");
+  const todayRaw = pickField(tarotSrc.todayDrawn, raw.todayDrawn);
+  if (isObj(todayRaw)) {
+    recognized = true;
+    out.todayDrawn = {};
+    ["voyager", "lenormand", "camoin"].forEach(k => {
+      if (typeof todayRaw[k] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(todayRaw[k])) out.todayDrawn[k] = todayRaw[k];
+    });
+    report.restored.push("今日の1枚の記録：あり");
   }
-  if (raw.progress && typeof raw.progress === "object") {
-    if (typeof raw.progress.wallCleared === "boolean") out.wallCleared = raw.progress.wallCleared;
-    if (raw.progress.mohs && typeof raw.progress.mohs === "object") {
-      out.mohs = {};
-      Object.keys(MOH_DB).forEach(k => { if (raw.progress.mohs[k]) out.mohs[k] = true; });
-    }
-  }
+
+  /* --- ゲーム進捗・毛図鑑 --- */
+  const wallRaw = pickField(progressSrc.wallCleared, raw.wallCleared);
+  if (typeof wallRaw === "boolean") { recognized = true; out.wallCleared = wallRaw; report.restored.push("壁クリア：" + (wallRaw ? "済み" : "未クリア")); }
+  else if (wallRaw !== undefined) report.skipped.push("壁クリア：形式が違うため復元できませんでした");
+  const mohsRaw = pickField(progressSrc.mohs, raw.mohs);
+  if (isObj(mohsRaw)) {
+    recognized = true;
+    out.mohs = {};
+    Object.keys(MOH_DB).forEach(k => { if (mohsRaw[k]) out.mohs[k] = true; });
+    report.restored.push("毛図鑑：" + Object.keys(out.mohs).length + " 種");
+  } else if (mohsRaw !== undefined) report.skipped.push("毛図鑑：形式が違うため復元できませんでした");
+  else report.kept.push("毛図鑑：ファイルに無いため現在のまま残します");
+
+  if (!recognized) return null;
   return out;
 }
+function importReportText(v, saveFailures) {
+  const lines = [];
+  (v.report.restored || []).forEach(l => lines.push("・復元：" + l));
+  (v.report.kept || []).forEach(l => lines.push("・" + l));
+  (v.report.skipped || []).forEach(l => lines.push("・⚠️ " + l));
+  (saveFailures || []).forEach(l => lines.push("・⚠️ 保存に失敗：" + l + "（この端末のブラウザ設定をご確認ください）"));
+  return lines.join("\n");
+}
 function applyImportData(v) {
-  if (v.karmaMemory !== null) saveKarmaMemory(v.karmaMemory);
+  const saveFailures = [];
+  /* 話題履歴を先に差し替えてから記憶を保存する（recentTopics が食い違わないように） */
+  if (v.topicsAction === "restore" && v.recentTopics) S.topicHistory = v.recentTopics.slice(-8);
+  else if (v.topicsAction === "clear") S.topicHistory = [];
+  if (v.karmaMemory !== null) { if (!saveKarmaMemory(v.karmaMemory)) saveFailures.push("記憶"); }
+  else if (v.topicsAction !== "keep") { if (!saveKarmaMemory(S.karmaMemory || "")) saveFailures.push("話題履歴"); }
+  if (v.personMemoAction === "restore" && v.personMemo) { if (!savePersonMemo(v.personMemo)) saveFailures.push("人物メモ"); }
+  else if (v.personMemoAction === "clear") clearPersonMemo();
   if (v.history !== null) S.tarotHistory = v.history;
   if (v.seenByDeck !== null && v.seenByDeck) { S.tarotSeenByDeck = v.seenByDeck; syncSeenAlias(); }
   else if (v.seen !== null) { S.tarotSeenByDeck.voyager = v.seen; syncSeenAlias(); }
   if (v.currentDeck) S.currentDeck = v.currentDeck;
   if (v.currentTheme) S.currentTheme = v.currentTheme;
   if (v.favorites) S.favorites = v.favorites;
-  if (v.history !== null || v.seen !== null) { saveTarotData(); renderTarotChrome(); renderTarotBook(); }
-  if (v.wallCleared !== null) { S.wallCleared = v.wallCleared; saveGameProgress(); renderGameProgress(); }
-  if (v.mohs !== null) { S.mohs = v.mohs; renderZukan(); }
+  if (v.todayDrawn) S.todayDrawnByDeck = v.todayDrawn;
+  const tarotTouched = v.history !== null || v.seen !== null || v.seenByDeck !== null || v.favorites !== null || !!v.currentDeck || !!v.currentTheme || !!v.todayDrawn;
+  if (tarotTouched) { if (!saveTarotData()) saveFailures.push("タロット履歴・図鑑"); renderTarotChrome(); renderTarotBook(); }
+  if (v.wallCleared !== null) S.wallCleared = v.wallCleared;
+  if (v.mohs !== null) S.mohs = v.mohs;
+  if (v.wallCleared !== null || v.mohs !== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑"); renderGameProgress(); renderZukan(); }
   const ed = $('karmaEdit'); if (ed) ed.value = S.karmaMemory || "";
+  renderPersonMemoView();
   renderHeader(); renderToolbar();
+  return saveFailures;
 }
 function handleImportFile(file) {
   const confirmBox = $('karmaImportConfirm');
@@ -3138,13 +3359,10 @@ function handleImportFile(file) {
       return;
     }
     pendingImport = v;
-    const memCount = v.karmaMemory ? v.karmaMemory.split("\n").filter(Boolean).length : 0;
-    const histCount = v.history ? v.history.length : 0;
-    const seenN = v.seenByDeck ? ["voyager", "lenormand", "camoin"].reduce((a, k) => a + Object.keys(v.seenByDeck[k] || {}).length, 0) : (v.seen ? Object.keys(v.seen).length : 0);
     const when = v.exportedAt ? formatDateTime(new Date(v.exportedAt).getTime()) : "日時不明";
-    $('karmaImportSummary').textContent = "このファイルで復元しますか？\n書き出し日時：" + when + "\n・記憶：" + memCount + " 件\n・タロット履歴：" + histCount + " 件\n・図鑑：" + seenN + " 枚\n・壁クリア：" + (v.wallCleared ? "済み" : "未クリア") + "\n※ 今のデータは上書きされます。";
+    $('karmaImportSummary').textContent = "このファイルで復元しますか？\n書き出し日時：" + when + "\n" + importReportText(v) + "\n※ 復元する項目は今のデータを上書きします。";
     if (confirmBox) confirmBox.classList.add('open');
-    showKarmaStatus("ファイルを確認しました。内容を見て「この内容で復元する」を押してください（まだ復元はされていません）。", false);
+    showKarmaStatus("ファイルを確認しました。内訳を見て「この内容で復元する」を押してください（まだ復元はされていません）。", false);
   };
   reader.onerror = () => showKarmaStatus("⚠️ ファイルの読み取りに失敗しました。今のデータはそのまま残っています。", true);
   reader.readAsText(file);
@@ -3224,11 +3442,19 @@ const PROGRESS_KEY = "numenos_game_progress_v1";
 function loadGameProgress() {
   try {
     const raw = localStorage.getItem(PROGRESS_KEY);
-    if (raw) { const p = JSON.parse(raw); if (p && p.wallCleared) S.wallCleared = true; }
+    if (raw) {
+      const p = JSON.parse(raw);
+      if (p && p.wallCleared) S.wallCleared = true;
+      /* 毛図鑑も同じ進捗キーに保存する（既存キーのまま項目を足す） */
+      if (p && p.mohs && typeof p.mohs === "object") {
+        S.mohs = {};
+        Object.keys(MOH_DB).forEach(k => { if (p.mohs[k]) S.mohs[k] = true; });
+      }
+    }
   } catch (e) {}
 }
 function saveGameProgress() {
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared: !!S.wallCleared })); } catch (e) {}
+  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared: !!S.wallCleared, mohs: S.mohs || {} })); return true; } catch (e) { return false; }
 }
 function renderGameProgress() {
   const el = document.getElementById('gameProgressStrip');
@@ -3338,7 +3564,7 @@ function damageShield(amount) {
   if (next <= 0 && !S.shieldGraceUsed && before > 10) {
     next = 5; graceSaved = true; S.shieldGraceUsed = true;
   }
-  S.shield = Math.max(0, next);
+  S.shield = Math.min(100, Math.max(0, next)); /* 盾は0〜100の範囲に収める */
   const applied = S.shield - before;
   checkZekkoumon(); renderHeader();
   if (graceSaved) {
@@ -3371,15 +3597,11 @@ function checkZekkoumon() {
    ・それ以外は従来どおり Voice ON（S.voiceOn）のときだけ読み上げる。 */
 function maybeSpeakAiReply(text, kind, persona) {
   if (!text) return;
-  if (autoSpeakEnabled()) {
-    if (kind === 'kb') return;
-    if (kind === 'chat' || kind === 'reading') {
-      audio.clearVoice();
-      audio.speak(text, persona);
-      return;
-    }
-  }
-  if (S.voiceOn) audio.speak(text, persona);
+  if (kind === 'kb') return; /* 図鑑即答は読み上げない */
+  /* 自動読み上げトグルと Voice ON は同じ設定。OFFなら読まず、ONなら対象返信を読む */
+  if (!autoSpeakEnabled()) return;
+  audio.clearVoice();
+  audio.speak(text, persona);
 }
 /* ストリーミング途中経過を既存の吹き出しへ反映する（全体再描画を避ける） */
 function updateMsgBubble(msg) {
@@ -3389,12 +3611,12 @@ function updateMsgBubble(msg) {
 }
 function pushMsg(role, text, opts) {
   opts = opts || {};
-  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null };
+  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, persona: role === 'ai' ? (opts.persona || S.persona) : null };
   S.msgs.push(msg);
   renderMsgs();
   /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める。
      opts.speakKind: 自動読み上げトグルの対象判定（maybeSpeakAiReply 参照） */
-  if (role === 'ai') { rememberReply(text); if (!opts.noSpeak) maybeSpeakAiReply(text, opts.speakKind || null, S.persona); }
+  if (role === 'ai') { rememberReply(text); if (!opts.noSpeak) maybeSpeakAiReply(text, opts.speakKind || null, opts.persona || S.persona); }
   return msg;
 }
 
@@ -3658,7 +3880,6 @@ function initVoiceInput() {
    アプリのサーバーには保存しない。
    ========================================================= */
 const GEMINI_KEY = "numenos_gemini_api_key_v1";
-const GEMINI_MODEL_PRIMARY = "gemini-3.5-flash-lite";
 const GEMINI_MODEL_FALLBACK = "gemini-4-hydrogen";
 /* モデル切替設定（AI設定画面）：軽量（既定・回数多め）／高品質（回数少なめ）。
    選択は新規キーに保存し、既存の保存データには触れない。
@@ -3741,7 +3962,7 @@ function loadPersonMemo() {
   return { memo: "", updatedAt: 0, totalUserCount: 0, lastSummarizedCount: 0, lastFailedCount: 0 };
 }
 function savePersonMemo(o) {
-  try { localStorage.setItem(PERSON_MEMO_KEY, JSON.stringify(o)); } catch (e) {}
+  try { localStorage.setItem(PERSON_MEMO_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
 }
 function clearPersonMemo() {
   try { localStorage.removeItem(PERSON_MEMO_KEY); } catch (e) {}
@@ -3783,7 +4004,12 @@ function geminiReadingContext() {
     const deckName = rd.deck === "lenormand" ? "ルノルマン" : rd.deck === "camoin" ? "カモワン版マルセイユ" : "ボイジャー";
     const lines = rd.cards.map((c, i) => {
       const sm = cardShortMeaning(c);
-      return (i + 1) + "枚目『" + c.name + "』（キーワード：" + (sm.kw || "—") + "／短い意味：" + (sm.mean || "—") + "）";
+      let line = (i + 1) + "枚目『" + c.name + "』（キーワード：" + (sm.kw || "—") + "／短い意味：" + (sm.mean || "—") + "）";
+      if (rd.deck === "camoin" && c.gaze) {
+        const nbLabel = (typeof gazeNeighborLabel === "function") ? gazeNeighborLabel(rd.cards, i) : null;
+        line += "／視線：" + c.gaze + (nbLabel ? "（" + nbLabel + "へ意識が向く）" : "（隣のカードへは向かわない。視線の方向そのもので読むこと）");
+      }
+      return line;
     });
     return (rd.type || "リーディング") + "・テーマ「" + rd.theme + "」・デッキ「" + deckName + "」：\n" + lines.join("\n");
   };
@@ -3839,7 +4065,7 @@ async function maybeUpdatePersonMemo() {
   if (o.lastFailedCount && o.totalUserCount - o.lastFailedCount < 5) return;
   S.personMemoUpdating = true;
   try {
-    const msgs = (S.msgs || []).filter(m => m && m.text && !m.isSystem).slice(-30);
+    const msgs = (S.msgs || []).slice(S.personMemoBaselineMsgCount || 0).filter(m => m && m.text && !m.isSystem).slice(-30);
     if (!msgs.length) return;
     const convo = msgs.map(m => (m.role === "user" ? "相手：" : "AI：") + kbCut(m.text, 300)).join("\n");
     const sysText = "あなたは会話の要約係です。渡された会話から、相手（ユーザー）の最近の悩み・関心事・状況を、次回の会話で思い出せるよう短くまとめてください。\n"
@@ -3884,19 +4110,23 @@ async function maybeUpdatePersonMemo() {
    （システムプロンプト側でも明記済み）。ぬったんには渡さない
    （カードの意味を教えないルールを守るため）。 */
 function geminiCardKbContext(userText) {
-  const userMsgs = (S.msgs || []).filter(m => !m.isSystem && m.role === "user");
-  const texts = userMsgs.slice(-3).map(m => String(m.text || ""));
-  if (String(userText || "") && texts[texts.length - 1] !== String(userText)) texts.push(String(userText));
-  const seen = {};
-  const found = [];
-  texts.forEach(t => {
-    kbFindCards(t).forEach(f => {
-      const key = f.deck + ":" + (f.card.id != null ? f.card.id : f.card.no);
-      if (!seen[key]) { seen[key] = true; found.push(f); }
-    });
-  });
   const relationQ = isRelationInterpretationQuestion(userText);
   const interpQ = relationQ || isInterpretationQuestion(userText);
+  /* カード名を含むだけの日常文（「太陽が眩しい」等）には図鑑抜粋を付けない。
+     解釈・関連・事実の質問か、カード／タロットへの言及がある場合に限る */
+  const cardContextWanted = interpQ || isCardFactForm(userText) || /(カード|タロット|スプレッド|リーディング)/.test(String(userText || ""));
+  if (!cardContextWanted) return "";
+  const userMsgs = (S.msgs || []).filter(m => !m.isSystem && m.role === "user");
+  const prevTexts = userMsgs.slice(-3).map(m => String(m.text || "")).filter(x => x !== String(userText || ""));
+  const seen = {};
+  const found = [];
+  const addFound = (list) => list.forEach(f => {
+    const key = f.deck + ":" + (f.card.id != null ? f.card.id : f.card.no);
+    if (!seen[key]) { seen[key] = true; found.push(f); }
+  });
+  /* 今回の発言で言及されたカードを最優先し、直近の発言のカードは後ろに回す */
+  addFound(kbFindCards(String(userText || "")));
+  if (interpQ) prevTexts.forEach(t => addFound(kbFindCards(t)));
   /* 関連・解釈タイプの質問では、言及されたカードに加えて、現在のセッションで
      引いたカード（直近のリーディング）も候補に含める（最大3枚まで）。
      例：「先ほど引いたコウノトリとの関連で…」は、直近リーディングのコウノトリを指す。
@@ -4055,13 +4285,14 @@ function geminiParseError(errText) {
   return { code: code, message: message };
 }
 /* 主モデルが使えないときに予備モデルへ切り替える条件。
-   モデルが無い(404)／混雑(503 UNAVAILABLE)／上限(429)／
-   サーバー側エラー(500系)。キーの誤り(400/401/403)では切り替えない
-   （予備でも同じキーでは直らないため）。 */
+   モデルが無い(404)／混雑・一時障害(500/502/503/504 UNAVAILABLE)。
+   キーの誤り(400/401/403)では切り替えない（予備でも同じキーでは直らないため）。
+   上限到達(429 RESOURCE_EXHAUSTED)でも切り替えない：次モデルで再試行しても
+   消費を増やすだけなので、そのまま上限案内を出す。 */
 function geminiShouldFallback(status, errText) {
   if (geminiIsModelNotFound(status, errText)) return true;
-  if (status === 429 || status === 500 || status === 503) return true;
-  return /UNAVAILABLE|RESOURCE_EXHAUSTED/.test(String(errText || ""));
+  if (status === 500 || status === 502 || status === 503 || status === 504) return true;
+  return /UNAVAILABLE/.test(String(errText || ""));
 }
 /* モデル列を順に試す共通処理（チャットと接続テストで共用）。
    buildBody は呼び出しごとに新しいリクエストbodyを返す関数。
@@ -4094,7 +4325,8 @@ async function geminiTryModels(buildBody, key) {
       }
       if (res.ok) break;
       try { errText = await res.text(); } catch (e) { errText = ""; }
-      if (!noThinkingRetried && res.status === 400 && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
+      const cls400 = res.status === 400 ? geminiClassifyError(res.status, errText) : "";
+      if (!noThinkingRetried && res.status === 400 && cls400 !== "bad-key" && cls400 !== "api-not-enabled" && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
         noThinkingRetried = true;
         const retryBody = buildBody();
         delete retryBody.generationConfig.thinkingConfig;
@@ -4258,7 +4490,8 @@ async function geminiStreamTryModels(buildBody, key, onPartial) {
     while (true) {
       r = await geminiStreamOnce(model, bodyToSend, key, onPartial);
       if (r.ok) return { ok: true, model: model, text: r.text, finishReason: r.finishReason };
-      if (!noThinkingRetried && r.status === 400 && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
+      const cls400s = r.status === 400 ? geminiClassifyError(r.status, r.errText) : "";
+      if (!noThinkingRetried && r.status === 400 && cls400s !== "bad-key" && cls400s !== "api-not-enabled" && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
         noThinkingRetried = true;
         const retryBody = buildBody();
         delete retryBody.generationConfig.thinkingConfig;
@@ -4284,8 +4517,9 @@ async function geminiGenerate(buildBody, key, onPartial) {
   if (onPartial) {
     const s = await geminiStreamTryModels(buildBody, key, onPartial);
     if (s.ok) return s;
-    /* キー不正・API未有効は非ストリーミングでも直らないため即座に返す */
-    if (s.reason === "bad-key" || s.reason === "api-not-enabled") return s;
+    /* キー不正・API未有効・上限到達（429）は非ストリーミングで再実行しても
+       直らないか消費を増やすだけなので即座に返す */
+    if (s.reason === "bad-key" || s.reason === "api-not-enabled" || s.reason === "quota") return s;
   }
   return geminiTryModels(buildBody, key);
 }
@@ -4391,7 +4625,7 @@ async function geminiReadingReply(spec, onPartial) {
   const cardBlocks = spec.cards.map((item, i) => {
     let block = readingCardLine(spec, item, i);
     if (spec.deckKey === "camoin") {
-      const neighbor = spec.cards[i + 1] ? spec.cards[i + 1].card.name : (spec.cards[i - 1] ? spec.cards[i - 1].card.name : null);
+      const neighbor = gazeNeighborLabel(spec.cards.map(x => x.card), i);
       block += "\n視線： " + camoinGazeNote(item.card, neighbor);
       block += item.reversed
         ? "\n向き： 【逆位置】エネルギーが内側に向かい、表に出るまで時間差があるか、裏側の意味が強まります。"
@@ -4452,14 +4686,14 @@ function publishAiReading(spec) {
   S.aiChips = null; /* 引き直しで前の返信候補は消し、文脈チップに戻す */
   S.aiProposal = null; /* スプレッド提案も引き直しで消す */
   if (!geminiGetKey() || S.persona === "nu") {
-    pushMsg('ai', templateText);
+    pushMsg('ai', templateText, { persona: 'numenos' });
     renderChips();
     return;
   }
   const summary = "「🃏 【" + spec.typeLabel + " ― " + readingDeckLabel(spec.deckKey) + "】テーマ「" + (spec.theme || "総合") + "」\n\n"
     + spec.cards.map((item, i) => readingCardLine(spec, item, i)).join("\n")
     + "\n\n✨ チャネリング中… あなた様のための読みを紡いでいます。少しだけお待ちくださいね」";
-  const msg = pushMsg('ai', summary, { noSpeak: true });
+  const msg = pushMsg('ai', summary, { noSpeak: true, persona: 'numenos' });
   renderChips();
   /* ストリーミング表示：生成の途中経過を要約の吹き出しへ少しずつ出す。
      読み上げ・コピーは最終確定テキストに対して行う */
@@ -4554,7 +4788,7 @@ async function generateReply(userText, opts) {
   const explicitSearch = isExplicitKeywordSearch(userText);
   const relationQ = !explicitSearch && isRelationInterpretationQuestion(userText);
   const interpQ = !explicitSearch && (relationQ || isInterpretationQuestion(userText));
-  if (S.persona === "nu" && (relationQ || (interpQ && /(カード|スプレッド|リーディング)/.test(userText)))) {
+  if (S.persona === "nu" && (relationQ || isCardDrawRequest(userText) || (interpQ && /(カード|スプレッド|リーディング)/.test(userText)))) {
     await new Promise(r => setTimeout(r, 500 + Math.random() * 700));
     return localBrainReply(userText, opts);
   }
@@ -4608,39 +4842,106 @@ const KB_UNVERIFIED_NOTE = "（補完レポート由来の詳しい意味は「�
 const CAMOIN_ALIAS = { "手品師": 1, "斎王": 2 };
 /* ルノルマン24番は資料・組み合わせ表で「ハート」と呼ばれるため別名として扱う（デッキ名義は「心臓」） */
 const LENORMAND_ALIAS = { "ハート": 24 };
+/* 略称・別名でも検出できるようにする（愚者＝道化師＝LE MAT 等）。
+   voyager／camoin はカード id、lenormand はカード番号で引く */
+const KB_ALIASES = {
+  voyager: {
+    0: ["シーカー"], 5: ["教皇", "法皇"], 8: ["正義"], 10: ["運命の輪"],
+    11: ["力"], 12: ["吊るし"], 13: ["死神"], 14: ["節制"], 15: ["悪魔"],
+    16: ["神の家"], 20: ["審判"], 21: ["世界"]
+  },
+  camoin: {
+    0: ["愚者"], 1: ["手品師"], 2: ["斎王"], 5: ["法皇", "法王"],
+    12: ["吊るし"], 16: ["塔"]
+  },
+  lenormand: { 13: ["子ども", "こども"], 24: ["ハート"] }
+};
+/* カード名検出は最長一致優先。候補（カード名の主部・短縮名・英仏名・別名・
+   略称）の出現位置をすべて集め、長い一致から採用して、採用済みスパンと
+   重なる短い一致は抑制する。これで「女教皇」の中の「教皇」、「運命の輪」の
+   中の「運命」、「神の家」の中の「家」、「ワンドの10」の中の「ワンドの1」を
+   別カードとして数えなくなる。完全同一スパン（同じ文字列を指す別デッキの
+   同名カード）は残す。戻り値には matchText／start／end（出現位置）を付ける */
 function kbFindCards(text) {
   const t = text || "";
-  const questionish = /(意味|カード|タロット|とは|？|\?|教えて|視線|数秘|組み合わせ|インセット|逆位置|正位置|キーワード)/.test(t);
-  const found = [];
+  const tLower = t.toLowerCase();
+  const questionish = /(意味|カード|タロット|とは|？|\?|教えて|視線|数秘|組み合わせ|関連|関係|インセット|逆位置|正位置|キーワード)/.test(t);
+  const candidates = [];
+  const addCandidate = (dk, c, term) => {
+    const s = String(term || "").trim();
+    if (!s) return;
+    if (s.indexOf(". ") >= 0) return; /* 「1. 騎士」形式は shortName 側で判定する */
+    if (s.length === 1 && !questionish) return; /* 1文字の名前（月・家など）は質問文脈でのみ一致させる */
+    const needle = s.toLowerCase();
+    const isLatin = /^[A-Za-zÀ-Þ'’ -]+$/.test(s);
+    let idx = tLower.indexOf(needle);
+    let guard = 0;
+    while (idx >= 0 && guard < 4) {
+      guard += 1;
+      let ok = true;
+      if (isLatin) {
+        const before = idx > 0 ? tLower.charAt(idx - 1) : "";
+        const after = idx + needle.length < tLower.length ? tLower.charAt(idx + needle.length) : "";
+        if (/[a-zà-þ]/.test(before) || /[a-zà-þ]/.test(after)) ok = false;
+      }
+      if (ok) candidates.push({ deck: dk, card: c, matchText: t.slice(idx, idx + s.length), start: idx, end: idx + s.length });
+      idx = tLower.indexOf(needle, idx + 1);
+    }
+  };
   ["voyager", "lenormand", "camoin"].forEach(dk => {
     (DECKS[dk].deck || []).forEach(c => {
-      const names = [c.name, c.shortName, c.en, c.fr].filter(Boolean);
-      let hit = false;
-      names.forEach(nm => {
-        if (hit) return;
-        const s = String(nm);
-        if (s.indexOf(". ") >= 0) return; /* 「1. 騎士」形式は shortName 側で判定する */
-        if (s.length >= 2) { if (t.toLowerCase().includes(s.toLowerCase())) hit = true; }
-        else if (questionish && t.includes(s)) hit = true; /* 1文字の名前（月・家など）は質問文脈でのみ一致させる */
-      });
-      if (!hit && dk === "camoin") {
-        Object.keys(CAMOIN_ALIAS).forEach(a => { if (CAMOIN_ALIAS[a] === c.id && t.includes(a)) hit = true; });
-      }
-      if (!hit && dk === "lenormand") {
-        Object.keys(LENORMAND_ALIAS).forEach(a => { if (LENORMAND_ALIAS[a] === c.no && t.includes(a)) hit = true; });
-      }
-      if (!hit && dk === "voyager" && c.minorKey) {
+      /* 名前の主部（「愚者 ― シーカー」→「愚者」、「ワールドの子供 ― 遊ぶ子ども」→
+         「ワールドの子供」）とフルネームの両方を候補にする。副題側の「子供」等を
+         単独で拾わないため、主部を基本にする */
+      const mainName = String(c.name || "").split(" ― ")[0];
+      addCandidate(dk, c, mainName);
+      if (mainName !== c.name) addCandidate(dk, c, c.name);
+      addCandidate(dk, c, c.shortName);
+      addCandidate(dk, c, c.en);
+      addCandidate(dk, c, c.fr);
+      const aliasKey = dk === "lenormand" ? c.no : c.id;
+      ((KB_ALIASES[dk] || {})[aliasKey] || []).forEach(a => addCandidate(dk, c, a));
+      if (dk === "voyager" && c.minorKey) {
         /* 数札は「クリスタル8」のような略した呼び方でも引けるようにする */
         const parts = String(c.minorKey).split("-");
         const suitJp = { wands: "ワンド", cups: "カップ", worlds: "ワールド", crystals: "クリスタル" }[parts[0]];
         if (suitJp && /^[0-9]+$/.test(parts[1] || "")) {
-          if (t.includes(suitJp + parts[1]) || t.includes(suitJp + "の" + parts[1])) hit = true;
+          addCandidate(dk, c, suitJp + parts[1]);
+          addCandidate(dk, c, suitJp + "の" + parts[1]);
         }
       }
-      if (hit) found.push({ deck: dk, card: c });
+      if (dk === "camoin" && typeof c.id === "number" && c.id >= 22) {
+        /* 小アルカナ略称（杖10・金貨9 等）とコートの和名（金貨の王・杯の王妃 等） */
+        const nm = String(c.name || "");
+        if (/の([0-9]+|エース)$/.test(nm)) addCandidate(dk, c, nm.replace("の", ""));
+        const courtJp = { "ヴァレ": ["小姓", "ペイジ"], "カヴァリエ": ["騎士", "ナイト"], "ダーム": ["王妃", "クイーン"], "ロワ": ["王", "キング"] };
+        Object.keys(courtJp).forEach(rank => {
+          if (nm.endsWith("の" + rank)) {
+            const suit = nm.slice(0, nm.length - rank.length - 1);
+            courtJp[rank].forEach(jp => addCandidate(dk, c, suit + "の" + jp));
+          }
+        });
+      }
     });
   });
-  return found;
+  /* 長い一致を優先して採用し、重なる短い一致を抑制する（同一スパンは残す） */
+  candidates.sort((a, b) => (b.end - b.start) - (a.end - a.start) || a.start - b.start);
+  const accepted = [];
+  candidates.forEach(cand => {
+    const blocked = accepted.some(a =>
+      cand.start < a.end && a.start < cand.end && !(cand.start === a.start && cand.end === a.end));
+    if (blocked) return;
+    const dup = accepted.some(a => a.deck === cand.deck && a.card === cand.card && a.start === cand.start && a.end === cand.end);
+    if (!dup) accepted.push(cand);
+  });
+  /* 同じカードは最も早い出現位置の1件にまとめ、出現順に並べる */
+  const byCard = {};
+  accepted.forEach(cand => {
+    const key = cand.deck + ":" + (cand.card.id != null ? cand.card.id : cand.card.no);
+    if (!byCard[key] || cand.start < byCard[key].start) byCard[key] = cand;
+  });
+  const deckOrder = { voyager: 0, lenormand: 1, camoin: 2 };
+  return Object.values(byCard).sort((a, b) => a.start - b.start || deckOrder[a.deck] - deckOrder[b.deck]);
 }
 function kbLenormandCombos(card, max) {
   const out = [];
@@ -4751,14 +5052,17 @@ function knowledgeAnswer(text, persona) {
     }
     return wrap("【カモワン：数秘（1〜10の成長度数）】\n" + Object.keys(CAMOIN_NUMBER_MEANING).map(k => k + "： " + kbCut(CAMOIN_NUMBER_MEANING[k], 60)).join("\n") + "\n気になる数字があれば「数秘の7」のように聞いてください。");
   }
-  /* 3) 色の象徴（カモワン） */
-  if (/(色|カラー)/.test(t) || CAMOIN_COLOR_TABLE.some(row => t.includes(row[0].replace(/（.*?）/g, "")))) {
+  /* 3) 色の象徴（カモワン）：色名を含むだけの日常文（「黄色い花が咲いた」等）は
+     横取りせず、色・象徴・意味を尋ねる質問形式のときだけ答える */
+  const colorQuestion = /(色|カラー|象徴|意味)/.test(t) && /(？|\?|教えて|とは|って何|ですか|知りたい)/.test(t);
+  if (colorQuestion && (/(色|カラー)/.test(t) || CAMOIN_COLOR_TABLE.some(row => t.includes(row[0].replace(/（.*?）/g, ""))))) {
     const hitColors = CAMOIN_COLOR_TABLE.filter(row => t.includes(row[0].replace(/（.*?）/g, "")) || t.includes(row[0]));
     if (hitColors.length) return wrap("【カモワン：色の象徴】\n" + hitColors.map(row => "・" + row[0] + "： " + row[1]).join("\n"));
     if (/(色|カラー)/.test(t)) return wrap("【カモワン：色の象徴体系】\n" + CAMOIN_COLOR_TABLE.map(row => "・" + row[0] + "： " + kbCut(row[1], 70)).join("\n"));
   }
-  /* 4) カード名での質問 */
-  if (found.length) {
+  /* 4) カード名での質問：カード名を含むだけの日常文（「太陽が眩しい」
+     「手紙が届いた」等）は図鑑ダンプにせず、質問形式が明確な場合に限る */
+  if (found.length && isCardFactForm(t, found)) {
     let use = found;
     if (deckHint) { const f2 = found.filter(f => f.deck === deckHint); if (f2.length) use = f2; }
     if (/(視線)/.test(t) && use.some(f => f.deck === "camoin")) {
@@ -4776,7 +5080,7 @@ function knowledgeAnswer(text, persona) {
         ただし発動は明示的にカード一覧・検索を求める質問（isExplicitKeywordSearch）に限定する。
         「このカードを仕事に当てはめると？」のような解釈の質問を横取りしない */
   const kwExplicit = t.includes("カード") || t.includes("キーワード");
-  if (isExplicitKeywordSearch(t) || t.trim().length <= 3) {
+  if (isExplicitKeywordSearch(t)) {
     /* 質問の定型文を取り除いた本文（「愛のカードを教えて」→「愛のカードを」） */
     const tCore = t.replace(/教えてください|教えて下さい|おしえてください|教えて|おしえて/g, "");
     let term = "";
@@ -4839,7 +5143,7 @@ function knowledgeAnswer(text, persona) {
     }
   }
   /* 7) タロットの話題だが資料にヒットしない → 推測せず「情報なし」 */
-  if (/(タロット|カード|ルノルマン|カモワン|ボイジャー|マルセイユ|大アルカナ|小アルカナ|視線|数秘|組み合わせ|インセット|逆位置|正位置|スート|象徴)/.test(t) && (qMark || knowMarker)) return noInfo();
+  if (isCardFactForm(t, found) && (qMark || knowMarker)) return noInfo();
   /* 明示的なキーワード検索だが検索語・該当カードを特定できなかった場合も、
      Geminiへ流して推測させず、ローカルで「情報なし」と返す */
   if (isExplicitKeywordSearch(t)) return noInfo();
@@ -4912,62 +5216,130 @@ function kbPairComboExcerpt(a, b) {
   if (LENORMAND_COMBOS[k2]) return LENORMAND_COMBOS[k2];
   return "";
 }
+/* 指示語で直近のカードを指す質問かどうか（「このカードは？」「そのカードは？」
+   「あのカードは？」「どのカードは？」）。検索語として扱わず、直近に引いた
+   カードへの解釈・説明質問として扱う */
+function isDemonstrativeCardQuestion(t) {
+  const s = String(t || "").trim();
+  return /^(この|その|あの|どの)カード(は|って|の意味|について|を|ですか)?[？?！!。]?$/.test(s)
+    || /^(この|その|あの|どの)カード.{0,12}(どう|どんな|何|意味|教えて|読める|気をつけ)/.test(s);
+}
+/* カードを引く・占うこと自体を求める言い回しかどうか。
+   ぬったんモードではプロンプト頼みにせず、ローカル判定でも拒否するために使う */
+function isCardDrawRequest(t) {
+  const s = String(t || "");
+  if (/(カード|タロット|占い|運勢|リーディング|スプレッド)/.test(s)
+      && /(引いて|引きたい|引いてほしい|引いて欲しい|占って|占いたい|占ってほしい|占って欲しい|読んで|リーディングして|見てほしい|見て欲しい)/.test(s)) return true;
+  if (/(占って|占いたい)/.test(s) && /(ほしい|欲しい|ください|下さい|ちょうだい)/.test(s)) return true;
+  return false;
+}
+/* 単一カードの事実を直接聞く質問形式かどうか。カード名を含むだけの日常文
+   （「太陽が眩しい」「手紙が届いた」「指輪を買った」「手紙は届きましたか？」）は
+   false にして会話として扱い、ローカル即答は質問形式が明確な場合に限る */
+function isCardFactForm(t, found) {
+  const s = String(t || "").trim();
+  if (!s) return false;
+  if (isDemonstrativeCardQuestion(s)) return false;
+  if (isExplicitKeywordSearch(s)) return true;
+  const cards = found || kbFindCards(s);
+  const tarotWord = /(タロット|ルノルマン|カモワン|ボイジャー|マルセイユ|大アルカナ|小アルカナ|デッキ|カード)/.test(s);
+  const qMark = /(？|\?|教えて|とは|って何|ですか|知りたい|聞きたい)/.test(s);
+  /* タロット固有の用語を聞く質問（数秘・強振動・視線など） */
+  if (/(数秘|強振動|インセット|逆位置|正位置|視線)/.test(s) && (qMark || cards.length || tarotWord)) return true;
+  if (/21/.test(s) && /(ペア|和|組み合わせ)/.test(s)) return true;
+  /* 読み方の手引き・歴史 */
+  if (/(読み方|手引き|手順|やり方|歴史)/.test(s) && (tarotWord || qMark)) return true;
+  /* 色の象徴 */
+  if (/(色|カラー|象徴)/.test(s) && qMark
+      && (/(色|カラー)/.test(s) || CAMOIN_COLOR_TABLE.some(row => s.includes(row[0].replace(/（.*?）/g, ""))))) return true;
+  if (!cards.length) {
+    /* カード名が無くても、タロット文脈で意味・キーワードを聞く質問は事実質問 */
+    if (tarotWord && /(意味|キーワード|象徴|スート|組み合わせ|コンビ)/.test(s) && qMark) return true;
+    return false;
+  }
+  /* 意味・キーワード等を直接聞く形（「女教皇の意味は？」「愚者の意味は？」） */
+  if (/(意味|キーワード|象徴|スート|組み合わせ|コンビ)/.test(s) && qMark) return true;
+  /* カード名そのものだけの入力（「コウノトリ」「女教皇」「太陽」） */
+  const bare = s.replace(/[？?！!。\s　]/g, "");
+  if (cards.some(f => f.matchText && (bare === f.matchText || bare === f.matchText + "のカード" || bare === f.matchText + "カード"))) return true;
+  /* カード名＋質問の定型（「コウノトリは？」「女教皇って何？」「太陽について教えて」
+     「どんなカード？」等） */
+  if (/(どんなカード|何のカード|どんな意味)/.test(s)) return true;
+  const afterCard = cards.some(f => {
+    if (!f.matchText) return false;
+    const rest = s.slice(f.end);
+    const restCore = rest.replace(/[？?！!。\s　]/g, "");
+    if (["は", "って", "とは", "って何", "ですか", "でしょうか"].includes(restCore)) return true;
+    if (/^(は|って)(どんな|どう|何)/.test(rest)) return true;
+    /* 「手紙は届きましたか？」のような日常の疑問文は、カード名の直後が
+       「は＋動詞」になるためここでは拾わない */
+    return /^(について|の意味|のキーワード|を教えて|の視線|の逆位置|の正位置)/.test(rest) && rest.length <= 14 && qMark;
+  });
+  if (afterCard) return true;
+  if (/(について教えて|を教えて|教えてください|教えて下さい)/.test(s) && tarotWord) return true;
+  return false;
+}
 /* 明示的にカード一覧・キーワード検索を求める質問かどうか。
    キーワード検索のローカル即答（該当カードの列挙）はこれに限定する。
    例：「仕事に関するカードは？」「仕事の意味を持つカードを教えて」
        「愛のカードを教えて」「「変化」のカードは？」→ true
-       「このカードを仕事に当てはめると？」→ false（解釈の質問） */
+       「このカードを仕事に当てはめると？」→ false（解釈の質問）
+       「このカードは？」→ false（指示語は検索語にしない） */
 function isExplicitKeywordSearch(t) {
   const s = String(t || "").trim();
   if (!s) return false;
+  /* 指示語（この／その／あの／どの）で始まるカード質問は検索ではない。
+     「このカードは？」を「こ」の検索に誤判定しないための最優先ガード */
+  if (/^(この|その|あの|どの)カード/.test(s)) return false;
   if (/(に関する|に関連する|に関連した|を表す|を象徴する|の意味を持つ|の意味をもつ|という意味の|がテーマの|に該当する|のキーワードを持つ|のキーワードを含む|キーワードに含まれる)/.test(s) && /カード/.test(s)) return true;
   if (/カード(一覧|リスト)/.test(s) || (/一覧/.test(s) && /カード/.test(s))) return true;
   if (/(どんな|どの|何の)カード(が|は|を)?(ある|ありますか)/.test(s)) return true;
   /* 引用語＋のカード（「仕事」のカードを教えて） */
   if (/[「『"“][^」』"”]{1,12}[」』"”](の|という|って)?カード/.test(s)) return true;
-  /* Xのカード（は？／を教えて／って何？）：Xが指示語でない短い検索語のときだけ */
+  /* Xのカード（は？／を教えて／って何？）：Xが指示語でない短い検索語のときだけ。
+     Xがカード名そのもの（「女教皇のカードは？」）の場合は検索ではなく事実質問 */
   const m = s.match(/^(.{1,8}?)のカード(は|を|って|です|だ)?(どれ|何|教えて|ください|下さい)?[？?！!。]?$/);
-  if (m && !/(この|その|あの|どの|引いた|さっき|先ほど|先程)/.test(m[1])) return true;
+  if (m && !/(この|その|あの|どの|引いた|さっき|先ほど|先程)/.test(m[1])
+      && !kbFindCards(m[1]).some(f => f.matchText === m[1])) return true;
   /* キーワードで探す言い回し（このカードのキーワードは？のような単一カードの事実質問は除く） */
-  if (/キーワード/.test(s) && /(カード|探|検索|一覧)/.test(s) && !/(このカード|そのカード|あのカード|引いたカード)/.test(s)) return true;
+  if (/キーワード/.test(s) && /(カード|探|検索|一覧)/.test(s) && !/(このカード|そのカード|あのカード|どのカード|引いたカード)/.test(s)) return true;
   return false;
 }
 /* 引いたカードや文脈の「解釈」を求める質問かどうか。true のものは
    キーワード検索などのローカル即答に横取りさせず、Geminiへ回して
    直近に引いたカードの知識ベース抜粋と会話文脈で解釈させる。
    例：「このカードを仕事に当てはめると？」「恋愛面ではどう読める？」
-       「気をつけることは？」「このカードの意味は？」→ true
+       「このカードは？」「そのカードは？」→ true（指示語は直近のカードを指す）
        「コウノトリの意味は？」→ false（単一カードの事実質問・ローカル即答）
        「仕事に関するカードは？」→ false（明示的な検索・ローカル即答） */
 function isInterpretationQuestion(t) {
   const s = String(t || "");
   if (!s) return false;
   if (isExplicitKeywordSearch(s)) return false;
+  if (isDemonstrativeCardQuestion(s)) return true;
   /* 当てはめ・読み解き系の動詞 */
   if (/(当てはめ|当てはまる|あてはめ|どう読める|どう読む|読み取れる|読み解い|解釈して|解釈すると|どう解釈)/.test(s)) return true;
   /* 引いたカードへの指示語＋解釈を求める言い回し */
-  const drawnRef = /(このカード|そのカード|あのカード|引いたカード|さっきのカード|先ほどのカード|先程のカード|この一枚|この1枚|このスプレッド|この結果)/.test(s);
-  if (drawnRef && /(どう|どんな|何を|なにを|って何|何ですか|意味|キーワード|気をつけ|注意|アドバイス|教えて|読める|示して|表して)/.test(s)) return true;
+  const drawnRef = /(このカード|そのカード|あのカード|どのカード|引いたカード|さっきのカード|先ほどのカード|先程のカード|この一枚|この1枚|このスプレッド|この結果)/.test(s);
+  if (drawnRef && /(どう|どんな|何を|なにを|って何|何ですか|意味|キーワード|気をつけ|注意|アドバイス|教えて|読める|示して|表して|は[？?]|って[？?]|ですか)/.test(s)) return true;
   /* テーマ（〜面）への適用を聞く言い回し */
   if (/(恋愛面|仕事面|金運面|健康面|人間関係面)/.test(s)) return true;
   if (/(面では|面で|については|に関しては|の面).{0,10}(どう|どんな)/.test(s) && /(カード|読める|読む|解釈|意味|リーディング|スプレッド)/.test(s)) return true;
   /* 気をつけること・注意点・アドバイスを求める続き質問
      （「アドバイスのカードは？」のような検索は上で除外済み） */
   if (/(気をつけること|気をつけた方がいい|気をつけたほうがいい|注意すべき|注意点は|アドバイス(は|を|ください|下さい|ちょうだい|欲しい|ほしい))/.test(s)
-      && !/(カード|キーワード)/.test(s.replace(/このカード|そのカード|あのカード/g, ""))) return true;
+      && !/(カード|キーワード)/.test(s.replace(/このカード|そのカード|あのカード|どのカード/g, ""))) return true;
   return false;
 }
 /* 「関連・解釈」タイプの質問かどうか。true のものはローカル即答（単一カードの
    事実回答）には回さず、Geminiへ回して2枚の意味を結びつけた解釈をさせる。
-   判定（いずれか該当で true）：
-   (1) 関連・関係・組み合わせ・コンビネーション・つながり・一緒に読む等の語を含み、
-       カードへの言及がある
-   (2) 2枚以上のカード（名前ベースで2種以上）に言及している
-   (3) 「先ほど引いた〜」「さっきの〜と合わせて」のように、引いたカード同士や
-       スプレッドとの関係を尋ねている
+   2枚判定はカード名の種類数ではなく、異なる出現位置（スパン）の数で行う：
+   「女教皇」（ボイジャー＋カモワンの同名・同一スパン）や「運命の輪」の中の
+   「運命」のような部分一致は1枚として数え、単一カードの事実質問を
+   「関連」と誤判定しない。
    例：「コウノトリの意味は？」→ false（ローカル即答）
-       「子供とコウノトリの関連は？」→ true（(1)(2)）
-       「先ほど引いたコウノトリとの関連で考えて教えて」→ true（(1)(3)） */
+       「子供とコウノトリの関連は？」→ true
+       「先ほど引いたコウノトリとの関連で考えて教えて」→ true */
 function isRelationInterpretationQuestion(t) {
   const s = String(t || "");
   if (!s) return false;
@@ -4976,19 +5348,17 @@ function isRelationInterpretationQuestion(t) {
      Gemini行きに横取りしない */
   if (isExplicitKeywordSearch(s)) return false;
   const found = kbFindCards(s);
-  const nameKeys = {};
-  found.forEach(f => {
-    const nk = String(f.card.shortName || f.card.name || "").replace(/^[0-9０-９]+\.\s*/, "");
-    if (nk) nameKeys[nk] = true;
-  });
-  const distinctNames = Object.keys(nameKeys).length;
-  /* (2) 2枚以上のカードに言及 */
-  if (distinctNames >= 2) return true;
-  /* (1) 関連系の語＋カードへの言及 */
-  if (/(関連|関係|組み合わせ|コンビネーション|コンビ|つながり|繋がり|一緒に読む|結びつ|絡め)/.test(s)
-      && (found.length > 0 || /(カード|スプレッド|リーディング)/.test(s))) return true;
-  if (/(合わせて|あわせて|併せて)/.test(s) && found.length > 0) return true;
-  /* (3) 引いたカード／スプレッドとの関係を尋ねる言い回し */
+  const spanKeys = {};
+  found.forEach(f => { spanKeys[f.start + ":" + f.end] = true; });
+  const distinctMentions = Object.keys(spanKeys).length;
+  const relationWord = /(関連|関係|組み合わせ|コンビネーション|コンビ|つながり|繋がり|一緒に読む|結びつ|絡め|合わせて|あわせて|併せて)/.test(s);
+  const questionForm = /(？|\?|教えて|とは|って何|ですか|知りたい|考えて|読んで)/.test(s);
+  /* 2枚以上が明確に言及され、関連を尋ねる質問形式のときだけ関連質問にする。
+     カード名を2つ含むだけの日常文は会話として扱う */
+  if (distinctMentions >= 2 && (relationWord || questionForm)) return true;
+  /* 関連系の語＋カードへの言及 */
+  if (relationWord && (found.length > 0 || /(カード|スプレッド|リーディング)/.test(s))) return true;
+  /* 引いたカード／スプレッドとの関係を尋ねる言い回し */
   if (/(先ほど引いた|さっき引いた|前に引いた|先程引いた)/.test(s)) return true;
   if (/(さっきの|先ほどの).{0,24}(と|関連|関係|合わせ)/.test(s) && found.length > 0) return true;
   if (/(スプレッド|ボックス)/.test(s) && /(関連|関係|合わせ|一緒|全体|解釈|つながり)/.test(s)) return true;
@@ -4996,25 +5366,17 @@ function isRelationInterpretationQuestion(t) {
 }
 /* タロットの「事実質問」かどうか。true のものだけ基礎資料ルート（情報なし含む）へ送る。
    解釈を求める質問（このカードを〜に当てはめると？等）は事実質問ではない：
-   キーワード検索に横取りさせず Gemini の解釈へ回す */
+   キーワード検索に横取りさせず Gemini の解釈へ回す。
+   カード名を含むだけの短い日常文（「太陽が眩しい」「手紙が届いた」等）も
+   事実質問ではなく、会話として Gemini へ回す */
 function isTarotFactQuestion(t) {
-  if (isInterpretationQuestion(t)) return false;
-  /* 明示的なキーワード検索（仕事に関するカードは？等）は基礎資料ルートへ */
-  if (isExplicitKeywordSearch(t)) return true;
-  const knowMarker = /(意味|キーワード|視線|数秘|組み合わせ|コンビ|インセット|逆位置|正位置|スート|象徴|読み方|手引き|手順|歴史|強振動)/.test(t);
-  const qMark = /(？|\?|教えて|とは|って何|ですか|ますか|知りたい|聞きたい|一覧)/.test(t);
-  if (/(引いて|引きたい|占って|占いたい)/.test(t) && !knowMarker) return false;
-  const found = kbFindCards(t).length > 0;
-  const tarotWord = /(タロット|ルノルマン|カモワン|ボイジャー|マルセイユ|大アルカナ|小アルカナ|デッキ)/.test(t);
-  if (found && (qMark || knowMarker)) return true;
-  if (knowMarker && (qMark || tarotWord || found)) return true;
-  if (tarotWord && qMark) return true;
-  if (/(のカード|カードの|カードって|カードとは|キーワード)/.test(t) && (qMark || knowMarker)) return true;
-  if (/21/.test(t) && /(ペア|和|組み合わせ)/.test(t)) return true;
-  if (t.trim().length <= 3 && found) return true;
-  if (t.trim().length <= 8 && found && !/(した|して|する|たい|ない|けど|から|の話|と喧嘩|に会|に行|を見)/.test(t)) return true;
-  if (t.trim().length <= 3 && CAMOIN_COLOR_TABLE.some(row => t.includes(row[0].replace(/（.*?）/g, "")))) return true;
-  return false;
+  const s = String(t || "");
+  if (!s.trim()) return false;
+  if (isInterpretationQuestion(s)) return false;
+  if (isExplicitKeywordSearch(s)) return true;
+  const knowMarker = /(意味|キーワード|視線|数秘|組み合わせ|コンビ|インセット|逆位置|正位置|スート|象徴|読み方|手引き|手順|歴史|強振動)/.test(s);
+  if (/(引いて|引きたい|占って|占いたい)/.test(s) && !knowMarker) return false;
+  return isCardFactForm(s);
 }
 /* 履歴1件分のリーディングのカード実データ（6時間以内のみ）。速引きの結果も履歴経由で拾える */
 function readingCardsForEntry(h) {
@@ -5348,7 +5710,7 @@ function localBrainReply(text, opts) {
   if (p === 'nu') {
     /* ぬったんのカード拒否は関連・解釈タイプの質問でも維持する（関連質問でも占わない。
        「このカードを仕事に当てはめると？」のような解釈の質問も断る） */
-    if (((isExplicitKeywordSearch(t) || isTarotFactQuestion(t)) && knowledgeAnswer(t, 'numenos')) || (isRelationInterpretationQuestion(t) && kbFindCards(t).length > 0) || (isInterpretationQuestion(t) && /(カード|スプレッド|リーディング)/.test(t))) return "「" + nuttanize(variedPick([
+    if (isCardDrawRequest(t) || ((isExplicitKeywordSearch(t) || isTarotFactQuestion(t)) && knowledgeAnswer(t, 'numenos')) || (isRelationInterpretationQuestion(t) && kbFindCards(t).length > 0) || (isInterpretationQuestion(t) && /(カード|スプレッド|リーディング)/.test(t))) return "「" + nuttanize(variedPick([
       "カードの話だぬ？わっちはカードリーディングに飽きてしまっただぬ！ぬったんモードではカードは引かないし、意味も読まないだぬ。カードのことはヌメノスに聞くか、トップの「カード速引き」で見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！👑",
       "またカードだぬか……わっちは飽きただぬ。カードリーディングはヌメノスの仕事だぬ、わっちは遊び担当だぬ！壁・ラダー・検問・アミダ、どれで遊ぶだぬ？",
       "ふん、カードの質問は却下だぬ！わっちはカードに飽きてしまった姿だぬからな。代わりにわっちの宇宙一の雑談を聞かせてやるだぬ。ありがたく思うだぬよ！"
@@ -5361,6 +5723,15 @@ function localBrainReply(text, opts) {
     if (know) return withKbFollowUp(know, t);
   }
   if (p === 'numenos') {
+    /* 指示語のカード質問：引いたカードが無ければ尋ね返し、あれば直近のカードを指して答える
+       （Geminiが使える場合は generateReply 側で解釈へ回るため、ここはフォールバック） */
+    if (isDemonstrativeCardQuestion(t) && !kbFindCards(t).length) {
+      const rd = lastReadingCards();
+      if (!rd) return "「どのカードのことでしょう、あなた様？ カード名を教えていただけますか。まだカードを引いていない場合は、画面上部の『🔮 今日の1枚』や『🃏 3枚スプレッド』から引くこともできます✨」";
+      const names = rd.cards.map(c => "『" + c.name + "』").join("・");
+      const kws = rd.cards.map(c => { const sm = cardShortMeaning(c); return "『" + c.name + "』（" + (sm.kw || "—") + "）"; }).join("、");
+      return "「直近に引かれた" + names + "のことですね、あなた様。キーワードは" + kws + "です。どのテーマ（仕事・恋愛・お金など）に当てはめて読むか、もう少し聞かせていただけますか✨」";
+    }
     if (repeated) return variedPick([
       "「同じ言葉を重ねる時、魂は確認を求めているのです、あなた様。答えはすでに最初の言葉の中にあります。静かに耳を澄ましてみてください✨」",
       "「ふふ、二度同じことをおっしゃるのは、それだけ大切なテーマだということですね、あなた様。波動の焦点を、そこに合わせましょう✨」"
@@ -5719,13 +6090,15 @@ S.tarotSeenByDeck.voyager = p.seen;
 if (p.currentDeck && DECKS[p.currentDeck]) S.currentDeck = p.currentDeck;
 if (p.currentTheme && THEMES.includes(p.currentTheme)) S.currentTheme = p.currentTheme;
 if (p.favorites && typeof p.favorites === "object") ["voyager", "lenormand", "camoin"].forEach(k => { if (p.favorites[k] && typeof p.favorites[k] === "object") S.favorites[k] = p.favorites[k]; });
+/* 今日の1枚の記録済みマーカー（既存キー内の追加項目。旧データには無い） */
+if (p.todayDrawn && typeof p.todayDrawn === "object") ["voyager", "lenormand", "camoin"].forEach(k => { if (typeof p.todayDrawn[k] === "string") S.todayDrawnByDeck[k] = p.todayDrawn[k]; });
 }
 } catch (e) { console.warn("Failed to load tarot data", e);}
 syncSeenAlias();
 renderTarotChrome();
 }
 function saveTarotData() {
-try { localStorage.setItem(TAROT_STORE_KEY, JSON.stringify({ history: S.tarotHistory.slice(0, 120), seen: S.tarotSeenByDeck.voyager, seenByDeck: S.tarotSeenByDeck, currentDeck: S.currentDeck, currentTheme: S.currentTheme, favorites: S.favorites }));} catch (e) {}
+try { localStorage.setItem(TAROT_STORE_KEY, JSON.stringify({ history: S.tarotHistory.slice(0, 120), seen: S.tarotSeenByDeck.voyager, seenByDeck: S.tarotSeenByDeck, currentDeck: S.currentDeck, currentTheme: S.currentTheme, favorites: S.favorites, todayDrawn: S.todayDrawnByDeck || {} })); return true; } catch (e) { return false; }
 }
 function recordTarotDraw(type, cards, deckKey, theme) {
 const dk = deckKey || S.currentDeck;
@@ -5734,6 +6107,9 @@ if (!S.tarotSeenByDeck[dk]) S.tarotSeenByDeck[dk] = {};
 cards.forEach(c => { S.tarotSeenByDeck[dk][c.id] = true;});
 syncSeenAlias();
    S.tarotHistory.unshift({ ts: now, dateKey: getTodayKey(), type: type, deck: dk, theme: theme || S.currentTheme || "総合", memo: "", cardIds: cards.map(c => c.id), cardNames: cards.map(c => c.name)});
+  /* 今日の1枚は履歴とは別に記録済み日付を残す。同日に120件を超えて引いて
+     履歴から押し出されても、今日の1枚が再記録されないようにする */
+  if (type === "今日の1枚") { if (!S.todayDrawnByDeck) S.todayDrawnByDeck = {}; S.todayDrawnByDeck[dk] = getTodayKey(); }
   S.tarotHistory = S.tarotHistory.slice(0, 120);
   saveTarotData();
   renderTarotChrome();
@@ -5741,7 +6117,7 @@ syncSeenAlias();
 }
 function seenCount(deckKey) { const dk = deckKey || S.currentDeck; const seen = S.tarotSeenByDeck[dk] || {}; return (DECKS[dk] || DECKS.voyager).deck.filter(c => seen[c.id]).length; }
 function totalSeenCount() { return ["voyager", "lenormand", "camoin"].reduce((a, k) => a + seenCount(k), 0); }
-function hasDrawnToday(deckKey) { const dk = deckKey || S.currentDeck; return S.tarotHistory.some(h => h.type === "今日の1枚" && h.dateKey === getTodayKey() && (h.deck || "voyager") === dk); }
+function hasDrawnToday(deckKey) { const dk = deckKey || S.currentDeck; if (S.todayDrawnByDeck && S.todayDrawnByDeck[dk] === getTodayKey()) return true; return S.tarotHistory.some(h => h.type === "今日の1枚" && h.dateKey === getTodayKey() && (h.deck || "voyager") === dk); }
 function renderTarotChrome() {
 const now = new Date();
 const dateLabel = now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日(" + DAY_JP[now.getDay()] + ")";
@@ -5802,13 +6178,17 @@ host.appendChild(b);
 function setDeck(k) {
 if (!DECKS[k] || S.currentDeck === k) { if (DECKS[k]) renderDeckSelectors(); return;}
 S.currentDeck = k;
-S.quickCards = null; /* デッキが変わったら速引き結果の引き継ぎは無効（別デッキのカードを連携しない） */
+/* デッキが変わったら速引き結果は開閉状態にかかわらず破棄する。
+   閉じた状態で切り替えても旧結果が画面に残らず、連携で表示と違う
+   カードを無言で引き直すこともない */
+S.quickCards = null; S.quickDeck = null; S.quickKind = null;
+S.quickExtra = null; S.quickExtraOrient = false; S.quickOrients = []; S.quickTheme = null;
 saveTarotData();
 renderTarotChrome();
 renderTarotBook();
 const qr = document.getElementById("quickResult");
-if (qr && document.getElementById("quickOv").classList.contains("open")) {
-qr.innerHTML = '<div class="empty-note">デッキを「' + DECKS[k].label + '」に切り替えました。上のボタンを押すと、このデッキで引けます。</div>';
+if (qr) {
+qr.innerHTML = '<div class="empty-note">デッキを「' + DECKS[k].label + '」に切り替えました。前の速引き結果は破棄しました。上のボタンを押すと、このデッキで引けます。</div>';
 }
 }
 
@@ -5872,12 +6252,29 @@ function buildLenormandReading(cards, isSpread) {
   out += "「" + cards[0].kw[0] + "」の状況が、「" + cards[1].kw[0] + "」を核心として、「" + cards[2].kw[0] + "」へと流れていきます。中央の『" + cards[1].name + "』が全体の主題です。まず中央のテーマを押さえ、左がその背景、右が向かう先として読むと、この3枚の物語が見えてきます。";
   return out;
 }
-function camoinGazeNote(c, neighborName) {
+/* 視線の実際の向き先の隣カードを「右隣の『X』／左隣の『X』」と返す。
+   視線が左なら左隣、右なら右隣。正面・上・下・視線なし、または端で
+   受け手が無い場合は null（隣カードへ意識が注がれるとは書かない） */
+function gazeNeighborLabel(cards, i) {
+  if (!cards || !cards[i]) return null;
+  const g = cards[i].gaze;
+  if (g === "右" && i < cards.length - 1 && cards[i + 1]) return "右隣の『" + cards[i + 1].name + "』";
+  if (g === "左" && i > 0 && cards[i - 1]) return "左隣の『" + cards[i - 1].name + "』";
+  return null;
+}
+function camoinGazeNote(c, neighborLabel) {
   if (!c.gaze || c.gaze === "ー") return "このカードに人物の視線はありません。モチーフそのものの動き（回転・落下・広がり）が、周囲へ影響を広げていきます。";
   if (c.gaze === "絵柄の流れ") return "人物カードではないため視線はありません。絵柄の並びと隣のカードとの位置関係が、そのまま意味の流れになります。";
   let base = "このカードの視線は「" + c.gaze + "」へ向いています。カモワン法では、視線の先にあるもの――";
-  if (neighborName) base += "隣の『" + neighborName + "』――に意識とエネルギーが注がれると読みます。";
-  else base += "これから出会う人・次に取る行動――に意識が注がれていると読みます。";
+  if (neighborLabel) {
+    /* 呼び出し側が「右隣の『X』」形式のラベルを渡す。素のカード名の場合は従来表記 */
+    base += (/^(右隣|左隣)の『/.test(neighborLabel) ? neighborLabel : "隣の『" + neighborLabel + "』") + "――に意識とエネルギーが注がれると読みます。";
+  } else if (c.gaze === "左") base += "過去・これまでの経験や内面――に意識が注がれていると読みます。未来側（右）へは視線が届いていないため、まず過去の積み重ねを読みます。";
+  else if (c.gaze === "右") base += "これから出会う人・次に取る行動――に意識が注がれていると読みます。";
+  else if (c.gaze === "正面") base += "正面＝あなた自身（問いかける側）――へ問いかけていると読みます。隣のカードへは視線が向かっていません。";
+  else if (c.gaze === "上") base += "上＝天・理想――に意識が注がれていると読みます。隣のカードへは視線が届いていません。";
+  else if (c.gaze === "下") base += "下＝大地・内面――に意識が注がれていると読みます。隣のカードへは視線が届いていません。";
+  else base += "視線の方向にあるもの――に意識が注がれていると読みます。";
   return base;
 }
 function buildCamoinReading(cards, isSpread, orients) {
@@ -5890,11 +6287,21 @@ function buildCamoinReading(cards, isSpread, orients) {
   let out = "🃏 【カモワンタロット 3枚スプレッド ― 向き・視線・隣接で読む】\n\n";
   cards.forEach((c, i) => {
     out += "【" + (i + 1) + "枚目：" + posNames[i] + "】 " + c.icon + " 『" + c.name + " ― " + c.en + "』 " + ((orients && orients[i]) ? "（逆位置）" : "（正位置）") + "\n";
-    out += "キーワード： " + c.kw.join(" ／ ") + "\n意味： " + c.sym + "\n向き： " + oriText(i) + "\n視線： " + camoinGazeNote(c, i < 2 ? cards[i + 1].name : (i > 0 ? cards[i - 1].name : null)) + "\n\n";
+    out += "キーワード： " + c.kw.join(" ／ ") + "\n意味： " + c.sym + "\n向き： " + oriText(i) + "\n視線： " + camoinGazeNote(c, gazeNeighborLabel(cards, i)) + "\n\n";
   });
   out += "【隣接カードとの関係】\n";
   out += "・左と中央： 『" + cards[0].name + "』の視線（" + (cards[0].gaze || "ー") + "）と『" + cards[1].name + "』の視線（" + (cards[1].gaze || "ー") + "）の向きが、二枚の関係を語ります。視線が向き合えば対話・交渉、同じ方向なら協力、背き合えばすれ違いのサインです。過去の『" + cards[0].kw[0] + "』が、現在の『" + cards[1].kw[0] + "』をどう照らしているかを見てください。\n";
-  out += "・中央と右： 現在の核心『" + cards[1].name + "』が、未来の『" + cards[2].name + "』へ視線とエネルギーを送っています。中央のカードの向き（" + ((orients && orients[1]) ? "逆位置＝内側で熟成中" : "正位置＝外へ発揮中") + "）が、未来の開き方を左右します。\n\n";
+  const centerGaze = cards[1].gaze || "ー";
+  const centerOrient = (orients && orients[1]) ? "逆位置＝内側で熟成中" : "正位置＝外へ発揮中";
+  if (centerGaze === "右") {
+    out += "・中央と右： 現在の核心『" + cards[1].name + "』の視線は右を向き、未来の『" + cards[2].name + "』へ視線とエネルギーを送っています。中央のカードの向き（" + centerOrient + "）が、未来の開き方を左右します。\n\n";
+  } else if (centerGaze === "左") {
+    out += "・中央と右： 現在の核心『" + cards[1].name + "』の視線は左を向き、過去の『" + cards[0].name + "』を見ています。未来の『" + cards[2].name + "』へは視線が直接届いていないため、未来は過去の積み重ねの先として読みます。中央のカードの向き（" + centerOrient + "）が、その積み重ね方を左右します。\n\n";
+  } else if (centerGaze === "正面") {
+    out += "・中央と右： 現在の核心『" + cards[1].name + "』の視線は正面＝あなた自身へ向いています。未来の『" + cards[2].name + "』へは視線が直接届いていないため、まず自分への問いかけを受け止めてから未来を読みます。中央のカードの向き（" + centerOrient + "）が、その受け止め方を左右します。\n\n";
+  } else {
+    out += "・中央と右： 現在の核心『" + cards[1].name + "』の視線（" + centerGaze + "）は未来の『" + cards[2].name + "』へ直接向かっていません。視線の方向そのものと、絵柄の並びの流れで中央と右の関係を読みます。中央のカードの向き（" + centerOrient + "）が、未来の開き方を左右します。\n\n";
+  }
   out += "【総合】\n流れは「" + cards[0].kw[0] + "（過去）」→「" + cards[1].kw[0] + "（現在）」→「" + cards[2].kw[0] + "（未来）」。カモワン法では、まず中央の視線の先を読み、次に両隣との視線のやり取りで物語を組み立てます。この3枚では『" + cards[1].name + "』が要です。その視線の先にあるものを大切に扱うことが、未来の『" + cards[2].name + "』の良い側面――" + cards[2].kw[0] + "――を引き寄せます。";
   return out;
 }
@@ -6212,7 +6619,17 @@ function historyItemEl(h) {
   const row = document.createElement("div"); row.className = "row";
   const sb = document.createElement("button"); sb.textContent = "💾 メモを保存";
   const saved = document.createElement("span"); saved.className = "saved";
-  sb.addEventListener("click", () => { h.memo = ta.value.slice(0, 500); saveTarotData(); saved.textContent = "✅ 保存しました"; setTimeout(() => { saved.textContent = ""; }, 2000); });
+  sb.addEventListener("click", () => {
+    const rawMemo = ta.value;
+    const truncated = rawMemo.length > 500;
+    h.memo = rawMemo.slice(0, 500);
+    if (truncated) ta.value = h.memo;
+    const okSave = saveTarotData();
+    saved.textContent = !okSave ? "⚠️ 保存に失敗しました（ブラウザの設定をご確認ください）"
+      : truncated ? "⚠️ 500字を超えた分を切り捨てて保存しました（先頭500字のみ）"
+      : "✅ 保存しました";
+    setTimeout(() => { saved.textContent = ""; }, truncated || !okSave ? 4000 : 2000);
+  });
   row.appendChild(sb); row.appendChild(saved);
   memoBox.appendChild(ta); memoBox.appendChild(row);
   d.appendChild(memoBox);
@@ -6334,13 +6751,13 @@ const grid = document.getElementById("tarotDexGrid");
 if (grid) {
 grid.innerHTML = "";
 const q = (S.dexSearch || "").trim().toLowerCase();
-let shown = 0;
+let shown = 0; let shownGot = 0; let shownLocked = 0;
 cards.forEach(c => {
 const got =!!seen[c.id];
 const fav = isFav(S.currentDeck, c.id);
 if (S.dexFavOnly && !fav) return;
 if (q) { const hay = (c.name + " " + (c.shortName || "") + " " + c.en + " " + (c.fr || "") + " " + (c.kw || []).join(" ") + " " + (c.sym || "") + " " + (c.focus || "") + " " + (c.inset || "") + " " + (c.insetSuit || "") + " " + (c.detailKw || "") + " " + (c.fullKw || "") + " " + (c.coreKwJp || "") + " " + (c.coreKwEn || "") + " " + (c.printedKw || "") + " " + (c.detailBasic || "") + " " + (c.detailNote || "") + " " + (c.numMeaning || "") + " " + (c.gaze || "") + " " + (c.gazeDetail || "") + " " + (c.familyRole || "") + " " + (c.uprightDetail || "") + " " + (c.reversedDetail || "") + " " + (c.symbolDetail || "")).toLowerCase(); if (!hay.includes(q)) return; }
-shown++;
+shown++; if (got) shownGot++; else shownLocked++;
 const d = document.createElement("div"); d.className = "dex-card" + (got? "": " locked");
 if (got) {
 d.innerHTML = '<button class="dex-star" aria-label="お気に入り切替"></button><div class="dex-face"></div><h4></h4><div class="dex-en"></div><div class="dex-kw"></div><p></p><div class="tap-hint">タップで詳細</div>';
@@ -6352,13 +6769,14 @@ d.querySelector(".dex-en").textContent = c.en + (c.gaze? " ／ 視線：" + c.ga
 d.querySelector(".dex-kw").textContent = "キーワード： " + c.kw.join(" ／ ");
 d.querySelector("p").textContent = c.sym;
 d.addEventListener("click", () => openCardDetail(S.currentDeck, c.id, false));
-} else {
-d.innerHTML = '<div class="dex-face"></div><h4>？？？</h4><div class="dex-en">まだ出会っていないカード</div><p style="text-align:center">このデッキを引くと解放されます</p>';
+ } else {
+d.innerHTML = (fav ? '<button class="dex-star" aria-label="お気に入りを解除"></button>' : '') + '<div class="dex-face"></div><h4>？？？' + (fav ? ' ★' : '') + '</h4><div class="dex-en">まだ出会っていないカード</div><p style="text-align:center">このデッキを引くと解放されます' + (fav ? '（★をタップでお気に入り解除）' : '') + '</p>';
+if (fav) { const star2 = d.querySelector(".dex-star"); star2.textContent = "★"; star2.addEventListener("click", (ev) => { ev.stopPropagation(); toggleFav(S.currentDeck, c.id); renderTarotBook(); }); }
 d.querySelector(".dex-face").appendChild(createCardBack(S.currentDeck, "sm"));
 }
 grid.appendChild(d);
 });
-if (q && shown > 0) { const hitEl = document.createElement("div"); hitEl.className = "dex-hit"; hitEl.textContent = "🔍 「" + (S.dexSearch || "").trim() + "」の検索結果：" + shown + " 件ヒット（" + def.label + " 全" + cards.length + "枚中）。カード名・キーワード・意味・視線・数秘・インセットも検索対象です。"; grid.insertBefore(hitEl, grid.firstChild); }
+if (q && shown > 0) { const hitEl = document.createElement("div"); hitEl.className = "dex-hit"; hitEl.textContent = "🔍 「" + (S.dexSearch || "").trim() + "」の検索結果：入手済み " + shownGot + " 件" + (shownLocked ? "（未入手 " + shownLocked + " 件は？？？表示）" : "") + "（" + def.label + " 全" + cards.length + "枚中）。カード名・キーワード・意味・視線・数秘・インセットも検索対象です。"; grid.insertBefore(hitEl, grid.firstChild); }
 if (!shown) { const e = document.createElement("div"); e.className = "empty-note"; e.textContent = S.dexFavOnly ? "お気に入りはまだありません。カードの★で登録できます。" : "検索に合うカードがありません。"; grid.appendChild(e); }
 const ff = document.getElementById("dexFavFilter"); if (ff) { ff.textContent = S.dexFavOnly ? "★ お気に入りのみ表示中" : "☆ お気に入りのみ"; ff.classList.toggle("on", !!S.dexFavOnly); }
 }
@@ -6404,14 +6822,24 @@ function quickDraw(kind) {
     S.quickOrients = [drawOrientation()];
     recordTarotDraw("1枚引き", cards);
   } else if (kind === 'box9') {
-    if (S.currentDeck !== 'lenormand') { quickDraw('spread'); return; }
+    if (S.currentDeck !== 'lenormand') {
+      const host = document.getElementById('quickResult');
+      if (host) host.innerHTML = '<div class="empty-note">9枚ボックスはルノルマン専用の展開です。現在のデッキは「' + currentDeckDef().label + '」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをルノルマンに切り替えるか、専用展開のボタンを押してください。</div>';
+      S.quickCards = null; S.quickKind = null;
+      return;
+    }
     const shuffled = cards0.slice();
     for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
     cards = shuffled.slice(0, 9); type = "9枚ボックス";
     S.quickOrients = cards.map(() => false); S.quickExtra = null;
     recordTarotDraw("9枚ボックス", cards);
   } else if (kind === 'regard') {
-    if (S.currentDeck !== 'camoin') { quickDraw('spread'); return; }
+    if (S.currentDeck !== 'camoin') {
+      const host = document.getElementById('quickResult');
+      if (host) host.innerHTML = '<div class="empty-note">ルガール展開はカモワン専用の展開です。現在のデッキは「' + currentDeckDef().label + '」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをカモワンに切り替えるか、専用展開のボタンを押してください。</div>';
+      S.quickCards = null; S.quickKind = null;
+      return;
+    }
     const shuffled = cards0.slice();
     for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
     cards = shuffled.slice(0, 3); type = "ルガール展開";
@@ -6476,7 +6904,7 @@ function renderQuickResult(type, cards) {
     d.appendChild(tn);
     if (S.currentDeck === "camoin") {
       const g = document.createElement('div'); g.className = 'gaze-note';
-      g.textContent = '👀 視線・向き： ' + camoinGazeNote(c, type === "3枚スプレッド" ? (i < 2 ? cards[i + 1].name : cards[i - 1].name) : null) + (((S.quickOrients || [])[i]) ? ' 逆位置のため、意味は内側・裏側で働きます。' : ' 正位置で、意味が表に出ています。');
+      g.textContent = '👀 視線・向き： ' + camoinGazeNote(c, (type === "3枚スプレッド" || type === "ルガール展開") ? gazeNeighborLabel(cards, i) : null) + (((S.quickOrients || [])[i]) ? ' 逆位置のため、意味は内側・裏側で働きます。' : ' 正位置で、意味が表に出ています。');
       d.appendChild(g);
     }
     host.appendChild(d);
@@ -6524,10 +6952,16 @@ function withPresetTheme(preset, fn) {
 function quickToFullMode() {
   const kind = S.quickKind || 'today';
   /* 速引きで引いたカード一式（カード・向き・補い・テーマ）をそのまま引き継ぐ。
-     デッキが途中で切り替わっていたら引き継がず、従来どおり新規に引く。 */
+     デッキ切替などで結果が破棄されている場合は、表示と違うカードを無言で
+     引き直さず、その旨を案内して速引き画面に留まる */
   const preset = (S.quickCards && S.quickCards.length && S.quickDeck === S.currentDeck)
     ? { cards: S.quickCards, orients: S.quickOrients || [], extra: S.quickExtra || null, extraOrient: !!S.quickExtraOrient, theme: S.quickTheme || null }
     : null;
+  if (!preset) {
+    const host = document.getElementById('quickResult');
+    if (host) host.innerHTML = '<div class="empty-note">連携できる速引き結果がありません（デッキ切替で破棄されたか、まだ引いていません）。表示と違うカードを勝手に引き直さないため、上のボタンで引いてから、もう一度このボタンを押してください。</div>';
+    return;
+  }
   closeOverlay('quickOv');
   if (S.screen === 'top') { S.pendingTarotAction = kind; S.pendingPreset = preset; startGame('numenos'); return; }
   if (kind === 'today') drawTodayCard(preset);
@@ -6554,18 +6988,20 @@ function startGame(initPersona) {
   $('topScreen').style.display = 'none';
   $('mainScreen').style.display = 'grid';
   if (S.bgmOn) audio.start(initPersona === "numenos" ? "numenos" : "nu");
-  S.busy = true; renderHeader(); renderMsgs(); renderTarotChrome();
+  S.busy = true; S.greetingPending = true; renderHeader(); renderMsgs(); renderTarotChrome();
+  const tarotSummaryEl = document.getElementById('tarotStripSummary');
+  if (tarotSummaryEl) tarotSummaryEl.textContent = '🌤️ 天気を確認しています…挨拶が終わったらカードを引けます';
   setTimeout(() => {
     /* 第一声には必ず天気を含めるため、天気の取得（成功／失敗）を待ってから挨拶を出す。
        取得中は S.busy のままにして入力中ドットを表示する。 */
     buildGreetingWithWeather(initPersona).then((g) => {
-      S.busy = false;
+      S.busy = false; S.greetingPending = false;
       pushMsg('ai', g.combined, { noSpeak: true });
       /* 読み上げは挨拶→天気の順に分割してキューへ（天気部分が文字数上限で切れないように） */
       if (S.voiceOn) { audio.speak(g.greet, initPersona); audio.speak(g.weatherSegment, initPersona); }
       detectMohs(g.combined);
       saveKarmaMemory(S.karmaMemory);
-      renderHeader();
+      renderHeader(); renderTarotChrome();
       /* 速引きからの引き継ぎカードがあれば、そのカードのまま長文リーディングを行う */
       const pendingPreset = S.pendingPreset; S.pendingPreset = null;
       if (S.pendingTarotAction === 'today') { S.pendingTarotAction = null; setTimeout(() => drawTodayCard(pendingPreset), 350); }
@@ -6589,7 +7025,7 @@ function detectMohs(text) {
       pushMsg('system', "🧬 【毛図鑑更新】新たな毛の波動『" + MOH_DB[key].label + "』を検知し、図鑑に登録されただぬ！");
     }
   });
-  if (updated) renderZukan();
+  if (updated) { saveGameProgress(); renderZukan(); }
 }
 function renderZukan() {
   const list = $('zukanList'); list.innerHTML = '';
@@ -6779,7 +7215,7 @@ async function send(overrideText) {
     const v = String(visible || "");
     if (!v.trim()) return;
     if (!streamMsg) {
-      streamMsg = { id: 'ai-stream-' + Date.now(), role: 'ai', text: v, isSystem: false, imagePreview: null, streaming: true };
+      streamMsg = { id: 'ai-stream-' + Date.now(), role: 'ai', text: v, isSystem: false, imagePreview: null, streaming: true, persona: S.persona };
       S.msgs.push(streamMsg);
       renderMsgs();
       return;
@@ -7019,7 +7455,17 @@ async function drawCatDiary() {
 function tarotGuard() {
   /* ぬったんモードではカードリーディング自体を行わない（導線が隠れていても直接呼ばれたら止める） */
   if (S.persona === 'nu') { pushMsg('system', "👑 ぬったんモードではカードリーディングはお休みです。ぬったんはカードに飽きてしまった姿なので、ここではチャットとゲームで遊びましょう。カードを引きたい時は「✨ ヌメノス」モードか、トップの「🔮 カード速引き」からどうぞ。"); return false; }
-  if (S.busy) return false;
+  if (S.busy) {
+    /* 天気待ちなどで無言で弾かず、待ち状態を案内する（連打時のスパム防止つき） */
+    const now = Date.now();
+    if (now - (S.lastBusyNoticeAt || 0) > 3000) {
+      S.lastBusyNoticeAt = now;
+      pushMsg('system', S.greetingPending
+        ? "🌤️ 天気を確認しています。挨拶が終わったらカードを引けます。少しだけお待ちください。"
+        : "⏳ いま処理中です。終わったらカードを引けます。少しだけお待ちください。");
+    }
+    return false;
+  }
   if (S.isZekkoumon) { audio.playBuzzer(); pushMsg('system', "⛩️ 絶交門が閉ざされています。シュークリームのお供えで門を開いてください。"); return false; }
   if (S.kupeOccupiedBtn === 'tarot') { return checkToolbarAccess('tarot'); }
   return true;
@@ -7100,7 +7546,7 @@ async function drawSpread(preset) {
 }
 async function drawBox9(preset) {
   if (!tarotGuard()) return;
-  if (S.currentDeck !== "lenormand") { drawSpread(preset); return; }
+  if (S.currentDeck !== "lenormand") { pushMsg('system', "🔲 9枚ボックスはルノルマン専用の展開です。現在のデッキは「" + currentDeckDef().label + "」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをルノルマンに切り替えてからお試しください。"); return; }
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "🔲 ルノルマン 9枚ボックス（3×3／中心がテーマ）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
@@ -7122,7 +7568,7 @@ async function drawBox9(preset) {
 }
 async function drawRegard(preset) {
   if (!tarotGuard()) return;
-  if (S.currentDeck !== "camoin") { drawSpread(preset); return; }
+  if (S.currentDeck !== "camoin") { pushMsg('system', "👀 ルガール展開はカモワン専用の展開です。現在のデッキは「" + currentDeckDef().label + "」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをカモワンに切り替えてからお試しください。"); return; }
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "👀 カモワン ルガール展開（3枚＋視線の補い1枚）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
@@ -7196,10 +7642,10 @@ function handleWallJump() {
     S.lastGameEvent = "反り立つ壁クリア";
     const firstClear = !S.wallCleared;
     S.wallCleared = true;
-    saveGameProgress();
+    const wallSaved = saveGameProgress();
     addShield(50); addShield(30); addNu(-40);
     renderGameProgress();
-    pushMsg('system', "⛰️ 【反り立つ壁制覇】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear ? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）" : "（ラダーは解放済みのままです）"));
+    pushMsg('system', "⛰️ 【反り立つ壁制覇】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear ? (wallSaved ? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）" : "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）") : "（ラダーは解放済みのままです）"));
     setTimeout(() => pushMsg('ai', "「お見事だぬーーー！宇宙一の才能の壁を登り切るとは褒めて遣わすだぬ！賞品の『" + item + "』も最高だぬ！👑」"), 800);
   } else {
     pushMsg('system', "❌ 【落下】JUMP位置: " + Math.round(pos) + "%（黄色ゾーン外）");
@@ -7299,7 +7745,7 @@ function runAmida(startCol) {
   }
   pts.push({ x: getX(cur), y: 205 });
   S.amidaPath = pts;
-  const prizeIdx = [0, 2, 3, 1][cur];
+  const prizeIdx = cur; /* 着地点ラベル（吉／打ち首／にょる／全回復）と賞を一致させる */
   S.amidaResultIdx = prizeIdx;
   renderAmida();
   setTimeout(() => applyAmidaResult(prizeIdx), 1200);
@@ -7452,12 +7898,22 @@ function toggleBgm() {
   $('bgmBtn').textContent = S.bgmOn ? '🎵 BGM' : '🔇 BGM';
   $('bgmBtn').classList.toggle('on-bgm', S.bgmOn);
 }
-function toggleVoice() {
-  S.voiceOn = !S.voiceOn;
-  if (!S.voiceOn) audio.clearVoice();
-  $('voiceBtn').textContent = S.voiceOn ? '🗣️ Voice ON' : '🤫 Voice OFF';
-  $('voiceBtn').classList.toggle('on-voice', S.voiceOn);
+/* 自動読み上げトグルと Voice ON は同じ設定として同期する。
+   OFFで読み上げず、ONで対象返信を読む（保存キーは従来の自動読み上げキー） */
+function renderVoiceBtn() {
+  const btn = $('voiceBtn'); if (!btn) return;
+  btn.textContent = S.voiceOn ? '🗣️ Voice ON' : '🤫 Voice OFF';
+  btn.classList.toggle('on-voice', S.voiceOn);
+  const ast = $('autoSpeakToggle'); if (ast) ast.checked = !!S.voiceOn;
 }
+function setVoiceEnabled(v) {
+  S.voiceOn = !!v;
+  const ok = setAutoSpeakEnabled(S.voiceOn);
+  if (!S.voiceOn) audio.clearVoice();
+  renderVoiceBtn();
+  return ok;
+}
+function toggleVoice() { setVoiceEnabled(!S.voiceOn); }
 
 /* =========================================================
    14b. 音声テスト＆遊び方ガイド（使いやすさ改善）
@@ -7515,7 +7971,7 @@ function renderGeminiSettings() {
   const choice = geminiModelChoice();
   document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === choice; });
   const note = $('geminiModelNote');
-  if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストも選択中のモデルで実行します。高品質モデルが上限・混雑などで使えないときは、自動で軽量モデルに切り替えて続けます。";
+  if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストも選択中のモデルで実行します。高品質モデルが混雑・一時障害で使えないときは自動で軽量モデルに切り替えます。上限到達（429）のときは、消費を増やさないよう再試行せずに案内を表示します。";
   renderGeminiUsage();
   const ast = $('autoSpeakToggle');
   if (ast) ast.checked = autoSpeakEnabled();
@@ -7567,9 +8023,20 @@ async function geminiConnectionTest() {
     out.className = "gemini-test-result show" + (kind ? " " + kind : "");
     out.textContent = text;
   }
-  const key = geminiGetKey();
+  /* 入力欄に未保存キーがある場合はそれを対象にする（保存前でも判定できるように）。
+     キー文字列自体は結果表示に含めない */
+  const inp = $('geminiKeyInput');
+  const inputKey = inp ? String(inp.value || "").trim() : "";
+  const savedKey = geminiGetKey();
+  const usingUnsaved = !!inputKey && inputKey !== savedKey;
+  const key = usingUnsaved ? inputKey : savedKey;
+  const keyNote = usingUnsaved ? "\n※ 入力欄の未保存キーでテストしました。実際に使うには「保存する」を押してください。" : "";
   if (!key) {
-    show("err", "❌ APIキーが未設定です。上の欄にキーを貼り付けて「保存する」を押してから、もう一度テストしてください。");
+    show("err", "❌ APIキーが未設定です。上の欄にキーを貼り付けてから、もう一度テストしてください（保存前でも、入力欄のキーでテストできます）。");
+    return;
+  }
+  if (usingUnsaved && !geminiIsValidKeyFormat(key)) {
+    show("err", "❌ 入力欄のキーの形が正しくないようです。キーは AQ. または AIza で始まるはずです。そのまま貼り付けてください。" + keyNote);
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = "🔍 接続テスト中…"; }
@@ -7588,23 +8055,23 @@ async function geminiConnectionTest() {
       });
     }, key);
     if (r.ok) {
-      show("ok", "✅ 接続できました。\n応答したモデル：" + r.model + "\nGeminiからの返信：「" + r.text.slice(0, 80) + "」");
+      show("ok", "✅ 接続できました。\n応答したモデル：" + r.model + "\nGeminiからの返信：「" + r.text.slice(0, 80) + "」" + keyNote);
       return;
     }
     if (r.reason === "network") {
-      show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("network"));
+      show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("network") + keyNote);
       return;
     }
     if (r.reason === "blocked") {
       show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("blocked")
-        + (r.detail ? "\nブロック理由：" + r.detail : "\n（返信の本文が空でした）"));
+        + (r.detail ? "\nブロック理由：" + r.detail : "\n（返信の本文が空でした）") + keyNote);
       return;
     }
     show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline(r.reason)
       + (r.status ? "\nHTTPステータス：" + r.status : "")
       + (r.code ? "\nエラーコード：" + r.code : "")
       + (r.message ? "\nGoogleのメッセージ：" + r.message : "")
-      + (r.reason === "model-not-found" ? "\n試したモデル：" + geminiModelChain().join(" / ") : ""));
+      + (r.reason === "model-not-found" ? "\n試したモデル：" + geminiModelChain().join(" / ") : "") + keyNote);
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = "🔍 接続テスト"; }
   }
@@ -7709,8 +8176,7 @@ function showCopyToast(text) {
   copyToastTimer = setTimeout(() => { t.classList.remove('show'); }, 2400);
 }
 function buildChatCopyText() {
-  const nu = S.persona === 'nu';
-  const aiName = nu ? 'ぬったん' : 'NUMENOS';
+  const aiNameOf = (msg) => ((msg && msg.persona) || S.persona) === 'nu' ? 'ぬったん' : 'NUMENOS';
   const now = new Date();
   const pad = (n) => (n < 10 ? '0' : '') + n;
   const stamp = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + ' ' + pad(now.getHours()) + ':' + pad(now.getMinutes());
@@ -7724,12 +8190,15 @@ function buildChatCopyText() {
       if (text) parts.push('あなた：' + text);
       else if (msg.imagePreview) parts.push('あなた：（画像を送りました）');
     } else if (msg.role === 'ai') {
-      if (text) parts.push(aiName + '：' + text);
-      else if (msg.imagePreview) parts.push(aiName + '：（画像）');
+      /* 話者名は発言時点のペルソナで記録する（切替後にコピーしても変わらない） */
+      if (text) parts.push(aiNameOf(msg) + '：' + text);
+      else if (msg.imagePreview) parts.push(aiNameOf(msg) + '：（画像）');
     }
   });
   if (!parts.length) return '';
-  return aiName + 'との会話 ' + stamp + '\n\n' + parts.join('\n\n');
+  const aiNames = Array.from(new Set((S.msgs || []).filter(m => m.role === 'ai').map(m => aiNameOf(m))));
+  const titleName = aiNames.length > 1 ? 'NUMENOS／ぬったん' : (aiNames[0] || aiNameOf(null));
+  return titleName + 'との会話 ' + stamp + '\n\n' + parts.join('\n\n');
 }
 function fallbackCopyText(text, done, fail) {
   const ta = document.createElement('textarea');
@@ -7766,6 +8235,9 @@ document.addEventListener('DOMContentLoaded', () => {
   loadKarmaMemory();
   loadTarotData();
   loadGameProgress();
+  /* 読み上げ設定の初期表示を保存済みの自動読み上げ設定に合わせる */
+  S.voiceOn = autoSpeakEnabled();
+  renderVoiceBtn();
   renderGameProgress();
   renderShieldHint();
   /* 上部ステータスは初期状態で折りたたむ（チャットを広く使う）。タップで開閉する */
@@ -7828,14 +8300,14 @@ document.addEventListener('DOMContentLoaded', () => {
   /* 返信の自動読み上げトグル（AI設定・既定オフ） */
   const autoSpeakEl = $('autoSpeakToggle');
   if (autoSpeakEl) autoSpeakEl.addEventListener('change', () => {
-    setAutoSpeakEnabled(autoSpeakEl.checked);
-    if (!autoSpeakEl.checked) audio.clearVoice();
+    const okSave = setVoiceEnabled(autoSpeakEl.checked);
     const msg = $('geminiKeyMsg');
     if (msg) {
-      msg.style.color = "#6ee7b7";
-      msg.textContent = autoSpeakEl.checked
-        ? "返信の自動読み上げをオンにしました。次の返信から読み上げます。"
-        : "返信の自動読み上げをオフにしました。";
+      msg.style.color = okSave ? "#6ee7b7" : "#ff6b6b";
+      msg.textContent = !okSave ? "読み上げ設定の保存に失敗しました。この端末のブラウザ設定をご確認ください。"
+        : autoSpeakEl.checked
+        ? "返信の自動読み上げをオンにしました（Voice ONと連動）。次の返信から読み上げます。"
+        : "返信の自動読み上げをオフにしました（Voice OFFと連動）。";
     }
   });
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
@@ -7882,19 +8354,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   $('karmaBtn').addEventListener('click', () => {
     $('karmaEdit').value = S.karmaMemory || "";
-    const pmView = $('personMemoView');
-    if (pmView) {
-      const pm = loadPersonMemo();
-      if (pm.memo) {
-        pmView.style.display = '';
-        pmView.textContent = '';
-        const pmHead = document.createElement('b'); pmHead.textContent = '📝 人物メモ（会話から自動要約・この端末内のみ保存）';
-        pmView.appendChild(pmHead);
-        pmView.appendChild(document.createTextNode('\n' + pm.memo));
-      } else {
-        pmView.style.display = 'none'; pmView.textContent = '';
-      }
-    }
+    renderPersonMemoView();
     $('karmaConfirm').classList.remove('open');
     const ic = $('karmaImportConfirm'); if (ic) ic.classList.remove('open');
     const st = $('karmaStatus'); if (st) st.className = '';
@@ -7903,9 +8363,10 @@ document.addEventListener('DOMContentLoaded', () => {
   });
   $('karmaSaveBtn').addEventListener('click', () => {
     const val = $('karmaEdit').value.replace(/\s+$/g, "");
-    saveKarmaMemory(val);
+    const okSave = saveKarmaMemory(val);
     $('karmaEdit').value = val;
-    showKarmaStatus(val ? "✅ 記憶を保存しました（" + val.split("\n").filter(Boolean).length + " 件）。会話の中でAIがこの記憶を参照します。" : "✅ 記憶を空にして保存しました。", false);
+    if (!okSave) showKarmaStatus("⚠️ 記憶の保存に失敗しました。この端末のブラウザ設定（プライベートモード等）をご確認ください。入力内容は画面に残っています。", true);
+    else showKarmaStatus(val ? "✅ 記憶を保存しました（" + val.split("\n").filter(Boolean).length + " 件）。会話の中でAIがこの記憶を参照します。" : "✅ 記憶を空にして保存しました。", false);
     renderKarmaBtn();
   });
   const expBtn = $('karmaExportBtn'); if (expBtn) expBtn.addEventListener('click', exportDataDownload);
@@ -7914,20 +8375,35 @@ document.addEventListener('DOMContentLoaded', () => {
   const impNo = $('karmaImportNo'); if (impNo) impNo.addEventListener('click', () => { pendingImport = null; $('karmaImportConfirm').classList.remove('open'); showKarmaStatus("読み込みをやめました。今のデータはそのままです。", false); });
   const impYes = $('karmaImportYes'); if (impYes) impYes.addEventListener('click', () => {
     if (!pendingImport) return;
-    applyImportData(pendingImport);
+    const v = pendingImport;
+    const saveFailures = applyImportData(v);
     pendingImport = null;
     $('karmaImportConfirm').classList.remove('open');
-    showKarmaStatus("✅ 復元が完了しました。記憶・タロット履歴・図鑑・ゲームの進み具合が、ファイルの内容に戻りました。", false);
+    const hasWarning = (v.report.skipped && v.report.skipped.length) || saveFailures.length;
+    showKarmaStatus((hasWarning ? "⚠️ 復元しましたが、一部は復元／保存できませんでした。内訳：\n" : "✅ 復元が完了しました。内訳：\n") + importReportText(v, saveFailures), !!hasWarning);
   });
   $('karmaResetBtn').addEventListener('click', () => $('karmaConfirm').classList.add('open'));
   $('karmaResetNo').addEventListener('click', () => $('karmaConfirm').classList.remove('open'));
   $('karmaResetYes').addEventListener('click', () => {
-    saveKarmaMemory("");
+    /* すべての記憶を初期化：カルマ・人物メモ・話題履歴を消し、
+       リセット前の会話履歴からは再抽出・再要約しないよう基準位置を進める */
+    S.topicHistory = [];
+    S.recentUserTexts = [];
+    S.lastTopic = "";
+    S.turnsSincePersonMemo = 0;
+    S.memoryBaselineMsgCount = (S.msgs || []).length;
+    S.personMemoBaselineMsgCount = (S.msgs || []).length;
+    S.karmaTrimNotified = false;
+    const okSave = saveKarmaMemory("");
     clearPersonMemo();
     $('karmaEdit').value = "";
-    showKarmaStatus("記憶を初期化しました。", false);
+    renderPersonMemoView();
+    showKarmaStatus(okSave
+      ? "記憶を初期化しました（記憶・人物メモ・話題履歴を消去しました。これまでの会話から自動で覚え直すことはありません）。"
+      : "⚠️ 記憶の初期化の保存に失敗しました。この端末のブラウザ設定をご確認ください。", !okSave);
     $('karmaConfirm').classList.remove('open');
     renderKarmaBtn();
+    renderHeader();
   });
 
   $('wallJump').addEventListener('click', handleWallJump);
