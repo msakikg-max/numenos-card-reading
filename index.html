@@ -14,6 +14,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="apple-mobile-web-app-title" content="NUMENOS" />
+<!-- オフライン対応（Service Worker）：sw.js 本体はリポジトリ側に別途配置する。
+     想定するキャッシュ戦略は、index.html（ナビゲーション）はネットワーク優先＋
+     キャッシュフォールバック（古い版に張り付かない）、カード画像・manifest・
+     アイコンはキャッシュ優先、Gemini API・天気API等の外部通信はキャッシュしない。
+     登録失敗・非対応環境でもアプリは通常どおり動作する（図鑑・履歴・
+     テンプレートリーディング・ローカル即答は端末内データだけで動く）。 -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  });
+}
+</script>
 <title>NUMENOS カードリーディング</title>
 <style>
   * { box-sizing: border-box; }
@@ -528,6 +541,46 @@
   .quick-card .qc-kw { font-size: 11.5px; color: #fde68a; margin-top: 7px; }
   .quick-card p { font-size: 12.5px; color: #e2e8f0; line-height: 1.65; margin: 6px 0 0; }
   .quick-note { font-size: 11.5px; color: #94a3b8; line-height: 1.65; }
+  /* ===== 結果の画像共有ボタン ===== */
+  .share-img-btn {
+    display: inline-block; margin-top: 9px; padding: 9px 18px; border-radius: 999px; cursor: pointer;
+    font-size: 12.5px; font-weight: 800; color: #1c1917; border: none;
+    background: linear-gradient(90deg, #fbbf24, #f472b6); box-shadow: 0 3px 12px rgba(244,114,182,.35);
+  }
+  .share-img-btn:active { transform: scale(.97); }
+  .share-img-btn:disabled { opacity: .55; }
+  .quick-share-row { text-align: center; margin: 4px 0 8px; }
+  /* ===== 月の振り返り ===== */
+  .monthly-btn {
+    width: 100%; margin-top: 10px; padding: 11px; border-radius: 12px; cursor: pointer;
+    font-size: 13px; font-weight: 800; color: #fff; border: none;
+    background: linear-gradient(90deg, #4f46e5, #9333ea);
+  }
+  .monthly-btn:active { transform: scale(.98); }
+  .monthly-btn:disabled { opacity: .55; }
+  .monthly-result {
+    margin-top: 10px; padding: 11px 12px; border-radius: 12px; white-space: pre-wrap;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(196,181,253,.35);
+    font-size: 12.5px; line-height: 1.75; color: #e2e8f0; text-align: left;
+  }
+  /* ===== 読み上げの声カスタム ===== */
+  .voice-custom-row { margin-top: 10px; font-size: 12.5px; color: #e2e8f0; line-height: 1.6; }
+  .voice-custom-row label { display: block; font-weight: 700; margin-bottom: 4px; }
+  .voice-custom-row select {
+    width: 100%; padding: 9px 10px; border-radius: 10px; font-size: 13px;
+    background: rgba(255,255,255,.08); color: #f1f5f9; border: 1px solid rgba(255,255,255,.2);
+  }
+  .voice-custom-row select:disabled { opacity: .45; }
+  .voice-custom-row input[type="range"] { width: 100%; accent-color: #818cf8; min-height: 32px; }
+  .voice-custom-row input[type="range"]:disabled { opacity: .45; }
+  .voice-custom-val { color: #fde68a; font-weight: 800; }
+  .voice-custom-note { font-size: 11.5px; color: #94a3b8; line-height: 1.7; margin: 8px 0 0; }
+  .voice-test-btn {
+    margin-top: 10px; padding: 9px 16px; border-radius: 999px; cursor: pointer;
+    font-size: 12.5px; font-weight: 800; color: #e0e7ff;
+    background: rgba(99,102,241,.25); border: 1px solid rgba(129,140,248,.6);
+  }
+  .voice-test-btn:disabled { opacity: .45; }
   #quickBook, #quickToFull { width: 100%; border-radius: 12px; padding: 12px; font-size: 13px; font-weight: 800; cursor: pointer; margin-top: 10px; min-height: 46px; }
   #quickBook { background: rgba(255,255,255,.08); color: #e0e7ff; border: 1px solid rgba(255,255,255,.2); }
   #quickToFull { background: linear-gradient(90deg, #4f46e5, #db2777); color: #fff; border: none; }
@@ -1036,7 +1089,47 @@
   .quick-btns button, #quickToday, #quickOne, #quickSpread, #quickSpecial,
   #quickBook, #quickToFull, #quickGuideBtn,
   .toolbar-btn, .toolbar-btn.primary { border-radius: 12px; }
-  .deck-btn, .theme-btn, .spread-btn { border-radius: 999px; }
+  .deck-btn,.theme-btn,.spread-btn { border-radius: 999px;}
+
+/* ぬったんの記録・お供え図鑑・なつき度 */
+.record-sec { background: rgba(255,255,255,.04); border: 1px solid rgba(244,114,182,.25); border-radius: 14px; padding: 14px; margin-bottom: 14px;}
+.record-sec h3 { margin: 0 0 10px; font-size: 15px; color: #f9a8d4;}
+.record-note { font-size: 12px; color: #cbd5e1; line-height: 1.7; margin: 8px 0 0;}
+.record-sub { display: block; font-size: 11.5px; color: #94a3b8; margin-top: 2px; line-height: 1.6;}
+.record-bond-head { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; min-width: 0;}
+.record-bond-lv { font-size: 30px; font-weight: 900; color: #f472b6; line-height: 1; flex-shrink: 0;}
+.record-bond-title { font-size: 16px; color: #fce7f3;}
+.bond-bar-track { height: 12px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(244,114,182,.3);}
+.bond-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#db2777,#f472b6,#fbbf24); transition: width.4s ease;}
+@media (prefers-reduced-motion: reduce) {.bond-bar-fill { transition: none;}}
+.record-unlocks { margin-top: 12px; display: flex; flex-direction: column; gap: 6px;}
+.record-unlock { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #94a3b8; background: rgba(255,255,255,.03); border-radius: 8px; padding: 7px 10px;}
+.record-unlock.got { color: #fce7f3; background: rgba(219,39,119,.12);}
+.record-unlock small { color: #94a3b8; line-height: 1.6;}
+.record-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;}
+@media (max-width: 380px) {.record-grid { grid-template-columns: minmax(0,1fr);}}
+.record-stat { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.08); border-radius: 10px; padding: 10px; min-width: 0;}
+.record-stat-label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;}
+.record-stat b { font-size: 13px; color: #f1f5f9; line-height: 1.6; overflow-wrap: break-word;}
+.record-link-btn { margin-top: 12px; width: 100%;}
+.offer-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 10px;}
+.offer-filter { padding: 7px 13px; border-radius: 999px; border: 1px solid rgba(244,114,182,.4); background: rgba(255,255,255,.05); color: #fbcfe8; cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; min-height: 36px;}
+.offer-filter.active { background: #db2777; color: #fff; border-color: transparent;}
+.offer-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px;}
+@media (max-width: 560px) {.offer-grid { grid-template-columns: minmax(0,1fr);}}
+.offer-item { display: flex; gap: 10px; align-items: flex-start; padding: 11px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.06); min-width: 0;}
+.offer-item.got { background: rgba(219,39,119,.10); border-color: rgba(244,114,182,.4);}
+.offer-item.locked { opacity:.75;}
+.offer-icon { font-size: 26px; line-height: 1.2; flex-shrink: 0;}
+.offer-icon.silhouette { filter: brightness(0) opacity(.4);}
+.offer-text { min-width: 0; display: flex; flex-direction: column; gap: 2px;}
+.offer-text b { font-size: 13.5px; color: #f1f5f9; overflow-wrap: break-word;}
+.offer-item.locked .offer-text b { color: #94a3b8; letter-spacing:.1em;}
+.offer-rarity { font-size: 11px; color: #fbbf24; font-weight: 700;}
+.offer-text small { font-size: 11px; color: #a8b6c9; line-height: 1.6; overflow-wrap: break-word;}
+#supplyMenu .supply-season { border: 1px solid rgba(251,191,36,.5); color: #fde68a;}
+#supplyMenu .supply-record { border: 1px solid rgba(244,114,182,.5); color: #fbcfe8; font-weight: 700;}
+#gameProgressStrip { flex-wrap: wrap;}
 </style>
 </head>
 <body>
@@ -1093,7 +1186,8 @@
         </div>
         <div class="bars">
           <div class="bar-row"><span class="bl">🛡️盾</span><div class="bar-track"><div class="bar-fill" id="shieldFill" style="width:100%;background:#10b981"></div></div><span class="bar-num" id="shieldNum">100%</span></div>
-          <div class="bar-row"><span class="bl">🔮NU</span><div class="bar-track"><div class="bar-fill" id="nuFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f472b6)"></div></div><span class="bar-num" id="nuNum">0%</span></div>
+           <div class="bar-row"><span class="bl">🔮NU</span><div class="bar-track"><div class="bar-fill" id="nuFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f472b6)"></div></div><span class="bar-num" id="nuNum">0%</span></div>
+<div class="bar-row"><span class="bl">💗なつき</span><div class="bar-track"><div class="bar-fill" id="bondFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f9a8d4)"></div></div><span class="bar-num" id="bondNum">Lv1</span></div>
         </div>
         <div class="env-stack">
           <span class="ac on" id="airconToggle" role="button" aria-label="空調切替">空調:ON</span>
@@ -1167,7 +1261,7 @@
     <div id="karmaStatus" role="status"></div>
     <div class="transfer-box">
       <h3>📦 データの書き出し・読み込み（引っ越し用）</h3>
-      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
+      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況・ぬったんの記録（なつき度・お供え図鑑・戦績・ほうきまる乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
       <div class="karma-actions" style="margin-top:0">
         <button class="btn-transfer" id="karmaExportBtn">⬇️ 書き出す（ダウンロード）</button>
         <button class="btn-transfer" id="karmaImportBtn">⬆️ 読み込む（ファイル選択）</button>
@@ -1179,7 +1273,7 @@
       </div>
     </div>
     <div class="confirm-box" id="karmaConfirm">
-      <p>すべての記憶を初期化しますか？（元に戻せません）</p>
+      <p>すべての記憶を初期化しますか？（元に戻せません）<br><small style="color:#94a3b8">記憶・人物メモ・話題履歴だけを消します。ぬったんのなつき度・お供え図鑑・毛図鑑・戦績などのコレクションとゲーム進捗は消えません。</small></p>
       <div class="row"><button class="confirm-yes" id="karmaResetYes">初期化する</button><button class="confirm-no" id="karmaResetNo">やめておく</button></div>
     </div>
     <button class="btn-danger" id="karmaResetBtn">記憶をリセットする</button>
@@ -1219,11 +1313,19 @@
     <button id="evadeBtn">回避!!</button>
   </div>
 
-  <!-- ===== OVERLAY: ZUKAN ===== -->
-  <div class="overlay" id="zukanOv">
-    <div class="ov-head"><h2 style="color:#a5b4fc">🧬 採取済み毛図鑑</h2><button class="ov-close" data-close="zukanOv">✕</button></div>
-    <div id="zukanList"></div>
-  </div>
+   <!-- ===== OVERLAY: ZUKAN ===== -->
+<div class="overlay" id="zukanOv">
+<div class="ov-head"><h2 style="color:#a5b4fc">🧬 採取済み毛図鑑</h2><button class="ov-close" data-close="zukanOv">✕</button></div>
+<div id="zukanList"></div>
+<button class="btn-ghost" id="zukanToRecordBtn" type="button" style="width:100%;margin-top:6px">📖 ぬったんの記録（なつき度・お供え図鑑）を見る</button>
+</div>
+
+<!-- ===== OVERLAY: ぬったんの記録（なつき度・お供え図鑑・戦績） ===== -->
+<div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
+<div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 ぬったんの記録</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
+<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">なつき度・お供え図鑑・毛図鑑・遊びの戦績・ほうきまるの乱入回数をまとめた記録だぬ。会話・お供え・遊び・散歩でなつき度が少しずつ上がり（1日の上限あり）、季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
+<div id="nuttanRecordBody"></div>
+</div>
 
   <!-- ===== OVERLAY: AMIDA ===== -->
   <div class="overlay game-ov" id="amidaOv">
@@ -1280,8 +1382,9 @@
     <div class="guide-item"><span class="gi-icon">🔮</span><div><h3>2つのモードとタロットの占い方</h3><p>「✨ NUMENOSモード（フル）」はペルソナとチャットしながら、タロットの長文リーディング（今日＋7日間）を楽しむモードです。「🔮 カード速引きモード」はチャットなしで、カードと短い意味だけをサッと確認するモードで、トップ画面のメニュー「🔮 カード速引き」やチャット画面上部の「⚡ カード速引き」から開けます。デッキ・テーマの選択と「今日の1枚」は、各モードの画面の中で行います。カードを引けるのはNUMENOSモードとカード速引きモードで、引いたカードは「図鑑・履歴」に残ります。ぬったんモードはカードリーディングに飽きてしまった姿なので、カードを引く機能はなく、チャットとゲーム中心です。「今日の1枚」は日付で決まる今日だけのカード（何回開いても同じ）。「3枚スプレッド」は過去・現在・未来を読み解きます。デッキはボイジャー（78枚）／ルノルマン（36枚・組み合わせ読み）／カモワン版マルセイユ（78枚・向きと視線で読む）の3種から選べ、「今日の1枚」・履歴・図鑑はデッキごとに分かれて記録されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」から反り立つ壁・サーモンラダー・検問・アミダ・毛図鑑で遊べます（1枚引き・3枚スプレッド・猫日記・宮殿・画像・献上も左側ランチャーに並んでいます）。解放の進み具合はチャット上部の進捗バーに常時表示されます：まず「⛰️ 反り立つ壁」をクリアすると「🐟 サーモンラダー」が解放されます（クリア状況は保存されます）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>テーマ・専用スプレッド・振り返り</h3><p>引く前にテーマ（総合／仕事／お金／人間関係／健康）を選ぶと同じカードでも読みが変わります。ルノルマンには中心がテーマの「9枚ボックス（3×3）」、カモワンには視線の先を補う「ルガール展開」があります。カードをタップすると詳細が開き、図鑑では検索と★お気に入りが使えます。履歴には一言メモを残せて、カレンダー表示で日付から見返せます（メモやお気に入りも書き出しJSONに含まれます）。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」から反り立つ壁・サーモンラダー・検問・アミダ・毛図鑑で遊べます（1枚引き・3枚スプレッド・猫日記・宮殿・画像・献上も左側ランチャーに並んでいます）。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」と話しかけたり、「🎮 ゲーム」メニューから選んだりすると、ぬったんとローカルで遊べます（カードリーディングはしません）。解放の進み具合はチャット上部の進捗バーに常時表示されます：まず「⛰️ 反り立つ壁」をクリアすると「🐟 サーモンラダー」が解放されます（クリア状況は保存されます）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
+     <div class="guide-item"><span class="gi-icon">📖</span><div><h3>ぬったんの記録・なつき度・お供え図鑑・季節イベント</h3><p>ぬったんモードの「📖 記録」ボタンや「🎮 ゲーム」メニューから「ぬったんの記録」が開けます。会話・お供え・なぞなぞ／じゃんけん／数当て・散歩イベントで「なつき度」が少しずつ上がり（1日に上がる上限あり）、Lv1「知り合い」からLv7「家族」、Lv8「宇宙一の相棒」まで称号と新しいセリフが解放されます。受け取ったお供えは品目ごとに「お供え図鑑」に記録され（回数・初めて受け取った日・レア度・コンプリート率）、未入手はシルエットと「？？？」で表示されます。クリスマス・正月・節分・バレンタイン・ひな祭り・桜・七夕・夏祭り・ハロウィンなど季節ごとに挨拶が変わり、季節限定のお供えが献上メニューや散歩に登場します。手下の狸ほうきまるの乱入回数と手土産も記録され、たまにレア品目を持ち込みます。記録はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。ぬったんはカードリーディングをしません。</p></div></div>
+<div class="guide-item"><span class="gi-icon">🎯</span><div><h3>テーマ・専用スプレッド・振り返り</h3><p>引く前にテーマ（総合／仕事／お金／人間関係／健康）を選ぶと同じカードでも読みが変わります。ルノルマンには中心がテーマの「9枚ボックス（3×3）」、カモワンには視線の先を補う「ルガール展開」があります。カードをタップすると詳細が開き、図鑑では検索と★お気に入りが使えます。履歴には一言メモを残せて、カレンダー表示で日付から見返せます（メモやお気に入りも書き出しJSONに含まれます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧠</span><div><h3>記憶の編集と引っ越し</h3><p>画面上部の「ステータスを開く」をタップして開くヘッダーの「🧠 記憶」では、AIが覚えた内容をそのまま書き換えて保存できます。ステータス（盾・NUバー）や「記憶・BGM・Voice・テスト・遊び方」は通常は折りたたまれていて、必要な時だけ開けます。また記憶・タロット履歴・図鑑・ゲームの進み具合を1つのJSONファイルに書き出して、別の端末で読み込んで復元もできます（読み込み時は確認画面が出ます）。会話の返しは毎回少しずつ変わり、引いたカードや直近の出来事も会話に反映されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">📚</span><div><h3>読み方の手引き</h3><p>各デッキの歴史と読み方の手順を、統合資料に基づいてまとめています。図鑑・履歴画面やカード速引き画面の「📚 読み方の手引き」からいつでも開けます。ルノルマンのインセット表・組み合わせ表、カモワンの色・数秘表もこちらにあります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">💬</span><div><h3>ヌメノスにカードのことを聞く</h3><p>NUMENOSとのチャットでは、カード名やキーワードをそのまま聞けます。例：「鍵の意味は？」「ハートと指輪の組み合わせは？」「皇帝の視線は？」「数秘の7の意味は？」「黄色の象徴は？」。答えは3デッキの基礎資料（意味・キーワード・正位置／逆位置・組み合わせ・インセット・視線・色・数秘・読み方の手引き）に基づき、資料にないことは推測せず「情報なし」と答えます。なお補完レポート由来の詳しい意味は「レポート記載の内容（未検証）」として扱っています。</p></div></div>
@@ -1320,6 +1423,20 @@
     <div class="gemini-model-box">
       <p class="gm-title">🔊 読み上げ</p>
       <label class="gemini-model-opt"><input type="checkbox" id="autoSpeakToggle" /><span>返信を自動で読み上げる<small>NUMENOS／ぬったんの返信と、Gemini生成リーディングが届いたら自動で読み上げます。カード図鑑の即答（基礎資料の羅列）は読み上げません。</small></span></label>
+      <div class="voice-custom-row">
+        <label for="voiceSelect">🎙️ 読み上げの声（端末の日本語音声）</label>
+        <select id="voiceSelect" aria-label="読み上げの声"></select>
+      </div>
+      <div class="voice-custom-row">
+        <label for="voiceRate">⏩ 読み上げ速度 <span class="voice-custom-val" id="voiceRateVal">100%</span></label>
+        <input type="range" id="voiceRate" min="70" max="140" step="5" value="100" aria-label="読み上げ速度" />
+      </div>
+      <div class="voice-custom-row">
+        <label for="voicePitch">🎵 声の高さ <span class="voice-custom-val" id="voicePitchVal">100%</span></label>
+        <input type="range" id="voicePitch" min="70" max="140" step="5" value="100" aria-label="声の高さ" />
+      </div>
+      <button class="voice-test-btn" id="voiceCustomTestBtn" type="button">🔊 この声で試し聞き</button>
+      <p class="voice-custom-note" id="voiceCustomNote"></p>
     </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
@@ -1327,7 +1444,8 @@
       <p class="gm-title">📱 ホーム画面に追加</p>
       <p class="gemini-usage-text">ホーム画面に置くと、アプリのようにすぐ開けます。<br>
       Android（Chrome）：右上の「⋮」メニュー →「ホーム画面に追加」または「アプリをインストール」→「追加」。<br>
-      iPhone（Safari）：共有ボタン →「ホーム画面に追加」→「追加」。</p>
+      iPhone（Safari）：共有ボタン →「ホーム画面に追加」→「追加」。<br>
+      一度開いたあとは、オフラインでも図鑑・履歴・テンプレートリーディング・ローカル返信が使えます（Gemini会話と天気は通信が必要です）。</p>
     </div>
     <p style="font-size:11px;color:#64748b;line-height:1.7;margin:12px 0 0">会話の内容は、返信を作るためにその都度Googleのサーバーへ送信されます。このアプリのサーバーに会話が保存されることはありません。利用はGoogleのAPI利用規約に従います。</p>
   </div>
@@ -2753,10 +2871,9 @@ class AudioEngine {
       /* utterance がGCされて途中で止まる問題への対策：再生終了まで参照を保持する */
       this.currentUtterance = u;
       u.lang = 'ja-JP';
-      const jaVoice = this.pickJaVoice();
-      if (jaVoice) u.voice = jaVoice;
-      if (item.persona === 'nu') { u.pitch = 1.5; u.rate = 1.12; }
-      else { u.pitch = 1.0; u.rate = 0.92; }
+      /* 声カスタム（AI設定）：選択した日本語音声＋速度・ピッチ倍率を適用する。
+         未選択・取得不可のときは従来どおり既定の日本語音声で読む */
+      applyVoiceCustom(u, item.persona, this);
       const next = () => { if (gen !== this.voiceGen || this.currentUtterance !== u) return; /* 旧世代の遅延イベントは新キューを先送りしない */ this.currentUtterance = null; this.isSpeaking = false; this.playNextVoice(); };
       u.onend = next;
       u.onerror = next;
@@ -2785,9 +2902,7 @@ class AudioEngine {
       const u = new SpeechSynthesisUtterance("音声テストです。聞こえていますか？");
       this.currentUtterance = u;
       u.lang = 'ja-JP';
-      const jaVoice = this.pickJaVoice();
-      if (jaVoice) u.voice = jaVoice;
-      if (persona === 'nu') { u.pitch = 1.5; u.rate = 1.12; } else { u.pitch = 1.0; u.rate = 0.92; }
+      applyVoiceCustom(u, persona, this);
       let settled = false;
       const done = (st) => { if (gen !== this.voiceGen) return; if (!settled) { settled = true; onStatus(st); } };
       u.onend = () => done('ended');
@@ -3113,13 +3228,16 @@ function showKarmaStatus(text, isErr) {
 function buildExportData() {
   return {
     app: EXPORT_APP_ID,
-    version: 2,
+     version: 3,
     exportedAt: new Date().toISOString(),
     karma: { memory: S.karmaMemory || "", lastLogin: S.lastLoginTime || 0, recentTopics: (S.topicHistory || []).slice(-8) },
     /* 人物メモも引っ越し対象に含める（旧版で読み込む場合は無視されるだけ） */
     personMemo: loadPersonMemo(),
     tarot: { history: S.tarotHistory || [], seen: S.tarotSeenByDeck.voyager || {}, seenByDeck: S.tarotSeenByDeck || {}, currentDeck: S.currentDeck || "voyager", currentTheme: S.currentTheme || "総合", favorites: S.favorites || {}, todayDrawn: S.todayDrawnByDeck || {} },
-    progress: { wallCleared: !!S.wallCleared, mohs: S.mohs || {} }
+     progress: { wallCleared:!!S.wallCleared, mohs: S.mohs || {},
+/* ぬったんのコレクション・成長（旧版で読み込む場合は無視されるだけ） */
+offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
+nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}}
   };
 }
 function exportDataDownload(onDone) {
@@ -3135,7 +3253,7 @@ function exportDataDownload(onDone) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種。ダウンロードしたファイルを大切に保管してください。", false);
+    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種／お供え図鑑 " + offeringProgress().got + "/" + offeringProgress().total + " 種／なつき度 " + bondSummaryText() + "／ほうきまる乱入 " + ((data.progress.nuttanStats && data.progress.nuttanStats.houkimaru)? data.progress.nuttanStats.houkimaru.visits: 0) + " 回。ダウンロードしたファイルを大切に保管してください。", false);
     if (typeof onDone === "function") onDone(true, data);
   } catch (e) {
     showKarmaStatus("⚠️ 書き出しに失敗しました。ブラウザのダウンロード設定を確認してもう一度お試しください。", true);
@@ -3162,7 +3280,8 @@ function validateImportData(raw) {
     karmaMemory: null, recentTopics: null, topicsAction: "keep",
     personMemo: null, personMemoAction: "keep",
     history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null,
-    favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
+     favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
+ offerCollection: null, nuttanBond: null, nuttanStats: null, seasonalSeen: null,
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "", report: report
   };
   let recognized = false;
@@ -3305,9 +3424,39 @@ function validateImportData(raw) {
     Object.keys(MOH_DB).forEach(k => { if (mohsRaw[k]) out.mohs[k] = true; });
     report.restored.push("毛図鑑：" + Object.keys(out.mohs).length + " 種");
   } else if (mohsRaw !== undefined) report.skipped.push("毛図鑑：形式が違うため復元できませんでした");
-  else report.kept.push("毛図鑑：ファイルに無いため現在のまま残します");
+   else report.kept.push("毛図鑑：ファイルに無いため現在のまま残します");
 
-  if (!recognized) return null;
+/* --- ぬったんのコレクション・成長（お供え図鑑・なつき度・戦績・季節・ほうきまる） ---
+旧形式ファイルに無い場合は現在の記録を残す（記憶とゲーム進捗は別扱い） */
+const offerRaw = pickField(progressSrc.offerCollection, raw.offerCollection);
+if (isObj(offerRaw)) {
+recognized = true;
+out.offerCollection = sanitizeOfferingCollection(offerRaw);
+report.restored.push("お供え図鑑：" + Object.keys(out.offerCollection).length + " 種");
+} else if (offerRaw!== undefined) report.skipped.push("お供え図鑑：形式が違うため復元できませんでした");
+else report.kept.push("お供え図鑑：ファイルに無いため現在のまま残します");
+const bondRaw = pickField(progressSrc.nuttanBond, raw.nuttanBond);
+if (isObj(bondRaw)) {
+recognized = true;
+out.nuttanBond = sanitizeBond(bondRaw);
+report.restored.push("なつき度：Lv" + bondLevelFor(out.nuttanBond.points).lv + "「" + bondLevelFor(out.nuttanBond.points).title + "」（" + out.nuttanBond.points + "pt）");
+} else if (bondRaw!== undefined) report.skipped.push("なつき度：形式が違うため復元できませんでした");
+else report.kept.push("なつき度：ファイルに無いため現在のまま残します");
+const statsRaw = pickField(progressSrc.nuttanStats, raw.nuttanStats);
+if (isObj(statsRaw)) {
+recognized = true;
+out.nuttanStats = sanitizeNuttanStats(statsRaw);
+report.restored.push("ぬったんの記録：じゃんけん " + out.nuttanStats.janken.win + "勝" + out.nuttanStats.janken.lose + "敗" + out.nuttanStats.janken.draw + "分／ほうきまる乱入 " + out.nuttanStats.houkimaru.visits + " 回");
+} else if (statsRaw!== undefined) report.skipped.push("ぬったんの記録：形式が違うため復元できませんでした");
+else report.kept.push("ぬったんの記録：ファイルに無いため現在のまま残します");
+const seasonalRaw = pickField(progressSrc.seasonalSeen, raw.seasonalSeen);
+if (isObj(seasonalRaw)) {
+recognized = true;
+out.seasonalSeen = sanitizeSeasonalSeen(seasonalRaw);
+report.restored.push("季節イベントの記録：" + Object.keys(out.seasonalSeen).length + " 件");
+} else if (seasonalRaw!== undefined) report.skipped.push("季節イベントの記録：形式が違うため復元できませんでした");
+
+if (!recognized) return null;
   return out;
 }
 function importReportText(v, saveFailures) {
@@ -3336,9 +3485,13 @@ function applyImportData(v) {
   if (v.todayDrawn) S.todayDrawnByDeck = v.todayDrawn;
   const tarotTouched = v.history !== null || v.seen !== null || v.seenByDeck !== null || v.favorites !== null || !!v.currentDeck || !!v.currentTheme || !!v.todayDrawn;
   if (tarotTouched) { if (!saveTarotData()) saveFailures.push("タロット履歴・図鑑"); renderTarotChrome(); renderTarotBook(); }
-  if (v.wallCleared !== null) S.wallCleared = v.wallCleared;
-  if (v.mohs !== null) S.mohs = v.mohs;
-  if (v.wallCleared !== null || v.mohs !== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑"); renderGameProgress(); renderZukan(); }
+   if (v.wallCleared!== null) S.wallCleared = v.wallCleared;
+if (v.mohs!== null) S.mohs = v.mohs;
+if (v.offerCollection!== null && v.offerCollection) S.offerCollection = v.offerCollection;
+if (v.nuttanBond!== null && v.nuttanBond) S.nuttanBond = v.nuttanBond;
+if (v.nuttanStats!== null && v.nuttanStats) { S.nuttanStats = v.nuttanStats; syncJankenScoreFromStats();}
+if (v.seasonalSeen!== null && v.seasonalSeen) S.seasonalSeen = v.seasonalSeen;
+if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
   const ed = $('karmaEdit'); if (ed) ed.value = S.karmaMemory || "";
   renderPersonMemoView();
   renderHeader(); renderToolbar();
@@ -3394,9 +3547,10 @@ function updateStatusSummary() {
   if (!el) return;
   const sh = Math.max(0, Math.min(100, Math.round(S.shield)));
   const nu = Math.max(0, Math.min(100, Math.round(S.nuBar)));
-  const persona = S.persona === 'nu' ? '👑 ぬったん' : '✨ NUMENOS';
-  const extra = S.isZekkoumon ? ' ・ ⛩️絶交門' : '';
-  el.textContent = persona + ' ・ 🛡️盾 ' + sh + '% ・ 🔮NU ' + nu + '%' + extra;
+   const persona = S.persona === 'nu'? '👑 ぬったん': '✨ NUMENOS';
+const extra = S.isZekkoumon? ' ・ ⛩️絶交門': '';
+const bondExtra = (typeof bondSummaryText === "function" && S.nuttanBond)? ' ・ 💗' + bondSummaryText(): '';
+el.textContent = persona + ' ・ 🛡️盾 ' + sh + '% ・ 🔮NU ' + nu + '%' + bondExtra + extra;
 }
 function renderBars() {
   const sh = Math.max(0, Math.min(100, S.shield));
@@ -3404,8 +3558,15 @@ function renderBars() {
   $('shieldFill').style.background = sh > 60 ? '#10b981' : (sh > 25 ? '#f59e0b' : '#ef4444');
   $('shieldNum').textContent = sh + '%';
   const nu = Math.max(0, Math.min(100, S.nuBar));
-  $('nuFill').style.width = nu + '%';
-  $('nuNum').textContent = nu + '%';
+   $('nuFill').style.width = nu + '%';
+$('nuNum').textContent = nu + '%';
+const bondFillEl = $('bondFill'), bondNumEl = $('bondNum');
+if (bondFillEl && bondNumEl && typeof bondLevelFor === "function" && S.nuttanBond) {
+const blv = bondLevelFor(S.nuttanBond.points), bnext = bondNextLevel(S.nuttanBond.points);
+bondFillEl.style.width = (bnext? Math.round((S.nuttanBond.points - blv.need) / (bnext.need - blv.need) * 100): 100) + '%';
+bondNumEl.textContent = 'Lv' + blv.lv;
+bondNumEl.title = 'なつき度 Lv' + blv.lv + '「' + blv.title + '」' + S.nuttanBond.points + 'pt';
+}
   updateStatusSummary();
   renderShieldHint();
   renderGameProgress();
@@ -3446,15 +3607,21 @@ function loadGameProgress() {
       const p = JSON.parse(raw);
       if (p && p.wallCleared) S.wallCleared = true;
       /* 毛図鑑も同じ進捗キーに保存する（既存キーのまま項目を足す） */
-      if (p && p.mohs && typeof p.mohs === "object") {
-        S.mohs = {};
-        Object.keys(MOH_DB).forEach(k => { if (p.mohs[k]) S.mohs[k] = true; });
-      }
+       if (p && p.mohs && typeof p.mohs === "object") {
+S.mohs = {};
+Object.keys(MOH_DB).forEach(k => { if (p.mohs[k]) S.mohs[k] = true;});
+}
+/* ぬったんのコレクション・成長も同じ進捗キーから読む（旧データには無い項目） */
+if (p && p.offerCollection && typeof p.offerCollection === "object") S.offerCollection = sanitizeOfferingCollection(p.offerCollection);
+if (p && p.nuttanBond && typeof p.nuttanBond === "object") S.nuttanBond = sanitizeBond(p.nuttanBond);
+if (p && p.nuttanStats && typeof p.nuttanStats === "object") S.nuttanStats = sanitizeNuttanStats(p.nuttanStats);
+if (p && p.seasonalSeen && typeof p.seasonalSeen === "object") S.seasonalSeen = sanitizeSeasonalSeen(p.seasonalSeen);
+syncJankenScoreFromStats();
     }
   } catch (e) {}
 }
 function saveGameProgress() {
-  try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared: !!S.wallCleared, mohs: S.mohs || {} })); return true; } catch (e) { return false; }
+   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}})); return true;} catch (e) { return false;}
 }
 function renderGameProgress() {
   const el = document.getElementById('gameProgressStrip');
@@ -3466,7 +3633,13 @@ function renderGameProgress() {
   const arrow = document.createElement('span'); arrow.className = 'gps-arrow'; arrow.textContent = '→';
   const step2 = document.createElement('span'); step2.className = 'gps-step';
   step2.textContent = S.wallCleared ? '✅ 🐟ラダー：解放済み' : '🔒 🐟ラダー：未解放（詳細は🎮ゲーム内）';
-  el.appendChild(step1); el.appendChild(arrow); el.appendChild(step2);
+   el.appendChild(step1); el.appendChild(arrow); el.appendChild(step2);
+if (typeof bondSummaryText === "function" && S.nuttanBond) {
+const bondStep = document.createElement('span'); bondStep.className = 'gps-step';
+const op = offeringProgress();
+bondStep.textContent = '💗なつき ' + bondSummaryText() + ' ・ 🎁お供え図鑑 ' + op.got + '/' + op.total;
+el.appendChild(bondStep);
+}
   const wn = document.getElementById('wallUnlockNote');
   if (wn) wn.textContent = S.wallCleared ? '✅ クリア済み：サーモンラダーは解放されています。再挑戦もできます。' : '🔓 この壁をクリアすると、第2関門「🐟 サーモンラダー」が解放されます。';
 }
@@ -3523,6 +3696,16 @@ function renderMsgs() {
         d.appendChild(row);
       }
       const t = document.createElement('div'); t.textContent = msg.text; d.appendChild(t);
+      /* 結果の画像共有（ぬったんモード中はカード関連の導線を出さない） */
+      if (msg.cards && msg.cards.length && S.persona !== 'nu') {
+        const sb = makeShareButton({
+          typeLabel: (msg.share && msg.share.typeLabel) || 'カードリーディング',
+          deckKey: (msg.cards[0] && msg.cards[0].deck) || S.currentDeck,
+          theme: (msg.share && msg.share.theme) || S.currentTheme,
+          items: msg.cards.map(mc => ({ card: mc.card, reversed: !!mc.reversed, pos: mc.pos || '' }))
+        });
+        d.appendChild(sb);
+      }
       box.appendChild(d); return;
     }
     const wrap = document.createElement('div');
@@ -3611,7 +3794,7 @@ function updateMsgBubble(msg) {
 }
 function pushMsg(role, text, opts) {
   opts = opts || {};
-  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, persona: role === 'ai' ? (opts.persona || S.persona) : null };
+  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, share: opts.share || null, persona: role === 'ai' ? (opts.persona || S.persona) : null };
   S.msgs.push(msg);
   renderMsgs();
   /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める。
@@ -3738,10 +3921,10 @@ const CHIP_SETS = {
     follow2: ["もっと具体的に教えて", "逆に、良い面はどこ？", "今日できる小さな一歩は？"]
   },
   nu: {
-    entry: ["最近あった面白いこと聞いて", "一緒にゲームしたい", "今日は疲れた", "猫の話がしたい"],
-    context: ["最近あった面白いこと聞いて", "一緒にゲームしたい", "今日は疲れた", "猫の話がしたい"],
-    follow: ["もっと聞いてほしい", "それでそれで？", "今日は疲れた"],
-    follow2: ["もっと聞いてほしい", "それでそれで？", "猫の話がしたい"]
+    entry: ["なぞなぞ出して", "じゃんけんしよう", "ぬったんの記録見せて", "最近あった面白いこと聞いて", "猫の話がしたい"],
+    context: ["なぞなぞ出して", "じゃんけんしよう", "ぬったんの記録見せて", "最近あった面白いこと聞いて", "猫の話がしたい"],
+    follow: ["もっと聞いてほしい", "それでそれで？", "数当てしよう"],
+    follow2: ["もっと聞いてほしい", "それでそれで？", "なぞなぞ出して"]
   }
 };
 let chipRenderSig = "";
@@ -4049,9 +4232,19 @@ function geminiKarmaContext() {
    会話に自然に活かすが、要約の内容を毎回そのまま読み上げさせない。 */
 function geminiPersonMemoContext() {
   const memo = String(loadPersonMemo().memo || "").trim();
-  if (!memo) return "";
-  return "【相手の最近の様子（人物メモ）】\n" + kbCut(memo, 600)
-    + "\n（これは以前の会話からまとめた、相手の最近の悩み・関心事・状況の要約です。覚えていることが自然に伝わるよう、話題が合うときにそっと織り込んでください。ただし要約の内容をそのまま読み上げたり、毎回持ち出したりはしないでください。今の会話と食い違う場合は、今の会話を優先してください。）";
+  let out = "";
+  if (memo) {
+    out = "【相手の最近の様子（人物メモ）】\n" + kbCut(memo, 600)
+      + "\n（これは以前の会話からまとめた、相手の最近の悩み・関心事・状況の要約です。覚えていることが自然に伝わるよう、話題が合うときにそっと織り込んでください。ただし要約の内容をそのまま読み上げたり、毎回持ち出したりはしないでください。今の会話と食い違う場合は、今の会話を優先してください。）";
+  }
+  /* 前回セッションの話題（人物メモと重複・矛盾しないよう、続き感の材料として添える） */
+  const lt = freshLastTopic(false);
+  if (lt && lt.snippet) {
+    const ltText = "【前回の話題】" + (lt.label ? "「" + lt.label + "」の話：" : "") + "「" + kbCut(lt.snippet, 80) + "」"
+      + "\n（前回セッションの最後の話題です。挨拶で触れた場合は繰り返さず、相手が続きを話したらその流れで受けてください。人物メモと重なる内容は二重に持ち出さないでください。）";
+    out = out ? out + "\n\n" + ltText : ltText;
+  }
+  return out;
 }
 /* 人物メモの自動要約：ユーザー発言が累計10件進むごとに、Geminiに
    「相手の最近の悩み・関心事・状況」の短い要約（500字以内）を作らせて
@@ -4541,8 +4734,9 @@ async function geminiChatReply(userText, onPartial) {
   if (personCtx) sysParts.push(personCtx);
   const readingCtx = geminiReadingContext();
   if (readingCtx) sysParts.push(readingCtx);
-  if (persona !== "nu") {
-    const kbCtx = geminiCardKbContext(userText);
+   if (persona === "nu") sysParts.push(nuttanBondContextForGemini());
+if (persona!== "nu") {
+const kbCtx = geminiCardKbContext(userText);
     if (kbCtx) sysParts.push(kbCtx);
   }
   /* スプレッド提案：悩み相談のときだけ提案マーカーを付けさせる（NUMENOSのみ。
@@ -5953,9 +6147,12 @@ function localBrainReply(text, opts) {
     ctx.game ? "さっきの遊びの調子でいくだぬ、そち。その勢い、嫌いじゃないだぬ！" : "そち、おやつの時間はまだだぬか？話の続きは、もんまりを挟んでからでも良いだぬよ。",
     ctx.supply ? "『" + ctx.supply + "』のおかげで機嫌が良いだぬ。そちの株も急上昇中だぬ、この調子だぬ！" : "わっちは今、絶好調だぬ。そちの話もいつもより輝いて聞こえるだぬよ。",
     "そちの言葉には独特の味があるだぬ。例えるなら……そうだぬ、癖になるおやつみたいだぬ！",
-    "うむ、その話は採用だぬ！わっちの脳内会議で全会一致だぬ。誇るが良いだぬ！"
-  ];
-  return "「" + nuttanize(variedPick(genericNu)) + "」";
+     "うむ、その話は採用だぬ！わっちの脳内会議で全会一致だぬ。誇るが良いだぬ！"
+];
+/* なつき度で解放されたセリフと、季節イベントのセリフを候補に混ぜる */
+bondUnlockLines().forEach(function (l) { genericNu.push(l);});
+{ const sev = getSeasonalEvent(); if (sev) genericNu.push(sev.nuLine);}
+return "「" + nuttanize(variedPick(genericNu)) + "」";
 }
 
 /* 挨拶（起動時・ローカル生成） */
@@ -5975,10 +6172,13 @@ function buildGreeting(initPersona) {
       ? "記憶の回廊には、あなた様との大切な記録「" + first.replace(/^・/, "") + "」が今も灯っています。"
       : "わっちは覚えてるだぬぞ！「" + first.replace(/^・/, "") + "」のこと、忘れたとは言わせないだぬ！";
   }
-  if (initPersona === 'numenos') {
-    return "「あなた様、ようこそお越しくださいました。" + gap + "現在は" + timeStr + "、季節は" + season + "。宇宙の波動は穏やかに満ち、魂を潤すような静けさが流れています。" + memRef + "今日の魂の状態を、どうぞ聞かせてください✨」";
-  }
-  return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。わっちは宇宙一の才能の塊、ぬったんだぬよ！" + memRef + "もんまりしたおやつを持ってきただぬか？👑」";
+  /* 前回セッションの話題を自然に拾う（初回・古い話題・人物メモと重複する場合は出さない） */
+  const lastClause = lastTopicGreetingClause(initPersona);
+   const seasonalClause = seasonalGreetingClause(initPersona, now);
+if (initPersona === 'numenos') {
+return "「あなた様、ようこそお越しくださいました。" + gap + "現在は" + timeStr + "、季節は" + season + "。" + (seasonalClause? seasonalClause: "宇宙の波動は穏やかに満ち、魂を潤すような静けさが流れています。") + memRef + lastClause + "今日の魂の状態を、どうぞ聞かせてください✨」";
+}
+return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + "わっちは宇宙一の才能の塊、ぬったんだぬよ！なつき度は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
 }
 
 /* 第一声（モード入室時の挨拶）：現在地の天気を必ず含めて1つの発話にする。
@@ -6694,6 +6894,15 @@ function renderTarotStats() {
   box.innerHTML = "";
   const wrap = document.createElement("div"); wrap.className = "stats-box";
   const h3 = document.createElement("h3"); h3.textContent = "📊 履歴の統計（" + def.label + "）"; wrap.appendChild(h3);
+  /* 今月の振り返り（全デッキ・直近1か月。キーありはGemini生成、なし・失敗は集計表示） */
+  const mBtn = document.createElement("button"); mBtn.className = "monthly-btn"; mBtn.type = "button";
+  mBtn.textContent = "🌙 今月の振り返り（直近1か月・全デッキ）";
+  const mResult = document.createElement("div"); mResult.className = "monthly-result"; mResult.style.display = "none";
+  if (monthlyReviewCache && monthlyReviewCache.key === monthlyReviewCacheKey()) {
+    mResult.textContent = monthlyReviewCache.text; mResult.style.display = "";
+  }
+  mBtn.addEventListener("click", () => runMonthlyReview(mBtn, mResult));
+  wrap.appendChild(mBtn); wrap.appendChild(mResult);
   if (!hist.length) {
     const p = document.createElement("div"); p.className = "st-line";
     p.textContent = "このデッキの履歴はまだありません。引くと、よく出るカードやテーマ別の回数がここに出ます。";
@@ -6939,6 +7148,12 @@ function renderQuickResult(type, cards) {
     faceRow2.appendChild(createCardFace(ex, S.currentDeck, { size: 'md', flip: true, fast: true, reversed: !!S.quickExtraOrient }));
     host.appendChild(faceRow2);
   }
+  const shareRow = document.createElement('div'); shareRow.className = 'quick-share-row';
+  shareRow.appendChild(makeShareButton({
+    typeLabel: type, deckKey: S.currentDeck, theme: S.currentTheme,
+    items: cards.map((c, i) => ({ card: c, reversed: S.currentDeck === "camoin" ? !!((S.quickOrients || [])[i]) : false, pos: type === "9枚ボックス" ? BOX9_POS[i] : (type === "3枚スプレッド" ? posNames[i] : "") }))
+  }));
+  host.appendChild(shareRow);
   const note = document.createElement('p'); note.className = 'quick-note';
   note.textContent = 'この結果は「' + def.label + '」の図鑑・履歴に記録されました。詳しいリーディングは、下のボタンからNUMENOSモード（フル）のチャットで読めます。';
   host.appendChild(note);
@@ -6999,8 +7214,9 @@ function startGame(initPersona) {
       pushMsg('ai', g.combined, { noSpeak: true });
       /* 読み上げは挨拶→天気の順に分割してキューへ（天気部分が文字数上限で切れないように） */
       if (S.voiceOn) { audio.speak(g.greet, initPersona); audio.speak(g.weatherSegment, initPersona); }
-      detectMohs(g.combined);
-      saveKarmaMemory(S.karmaMemory);
+       detectMohs(g.combined);
+if (initPersona === 'nu') setTimeout(() => maybeSeasonalCelebration(), 700);
+saveKarmaMemory(S.karmaMemory);
       renderHeader(); renderTarotChrome();
       /* 速引きからの引き継ぎカードがあれば、そのカードのまま長文リーディングを行う */
       const pendingPreset = S.pendingPreset; S.pendingPreset = null;
@@ -7044,21 +7260,14 @@ function renderZukan() {
    10. 送信メインロジック（元コードの send() を移植）
    ========================================================= */
 function triggerSupplySystem(itemName) {
-  S.lastSupplyItem = itemName; S.lastTopic = "献上";
-  addShield(30); addNu(-40);
-  S.showSupplyMenu = false; renderSupplyMenu();
-  const reply = S.persona === "numenos"
-    ? variedPick([
-        "「あなた様、素晴らしい『" + itemName + "』をありがとうございます✨ 宇宙の純粋な甘みが魂に染み渡ります。」",
-        "「まあ、『" + itemName + "』とは。あなた様の優しい波動が、そのまま形になったようなお供えですね✨」",
-        "「『" + itemName + "』を受け取りました、あなた様。この甘いエネルギーのお礼に、盾の波動も整えておきました✨」"
-      ])
-    : variedPick([
-        "「もんまり『" + itemName + "』だぬーーー！！！特別に人権を30%くれてやるだぬ！わっちょーい！👑」",
-        "「おおっ、『" + itemName + "』だぬか！そち、分かってるだぬな！ご褒美に盾30%だぬ、ありがたく受け取るだぬ！」",
-        "「『" + itemName + "』……ふはは、最高だぬ！この献上っぷり、宇宙一のわっちも大満足だぬ！盾も回復だぬ！」"
-      ]);
-  pushMsg('ai', reply);
+S.lastSupplyItem = itemName; S.lastTopic = "献上";
+addShield(30); addNu(-40);
+S.showSupplyMenu = false; renderSupplyMenu();
+const rec = recordOffering(itemName, "献上");
+gainBond(rec && rec.isNew? 8: 5, "お供え", { notifyCap: true});
+const reply = supplyReaction(itemName);
+pushMsg('ai', reply);
+flushBondCelebration(900);
 }
 function handleMenuSupply(item) {
   S.msgs.push({ id: 'u-sup-' + Date.now(), role: 'user', text: "[お供え: " + item + "]", isSystem: false, imagePreview: null });
@@ -7068,10 +7277,14 @@ function handleMenuSupply(item) {
     if (item.includes("シュークリーム")) {
       S.shield = 30; S.persona = "nu"; S.nuttanTurnCount = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
       checkZekkoumon(); renderHeader();
-      setTimeout(() => {
-        pushMsg('system', "⛩️ 絶交門の封印が解かれました。色彩と対話権が復活しました。");
-        pushMsg('ai', "「もんまりシュークリームだぬーーー！！！そち、めちゃくちゃ気が利くだぬ！特別に人権を30%くれてやるだぬ！👑」");
-      }, 800);
+       recordOffering(item, "絶交門の鍵");
+gainBond(5, "お供え", { notifyCap: true});
+setTimeout(() => {
+pushMsg('system', "⛩️ 絶交門の封印が解かれました。色彩と対話権が復活しました。");
+pushMsg('ai', "「もんまりシュークリームだぬーーー！！！そち、めちゃくちゃ気が利くだぬ！特別に人権を30%くれてやるだぬ！👑」");
+flushBondCelebration(900);
+maybeSeasonalCelebration();
+}, 800);
     } else {
       setTimeout(() => pushMsg('ai', "「しうは？」"), 500);
     }
@@ -7097,6 +7310,8 @@ async function send(overrideText) {
     if (tp) { const before = (S.topicHistory || []).join("|"); S.topicHistory = (S.topicHistory || []).concat([tp.label]).slice(-10); if (before !== S.topicHistory.join("|")) { try { saveKarmaMemory(S.karmaMemory || ""); } catch (e) {} } } }
   S.msgs.push({ id: 'u-' + Date.now(), role: 'user', text: actualText, isSystem: false, imagePreview: null });
   renderMsgs();
+  /* 次回入室時の挨拶で拾う「前回の話題」を端末内に保存する（新規キー） */
+  noteLastTopic(actualText);
   /* 人物メモ自動要約の累計カウント＋入口チップを次の候補へ更新。
      前の返信候補（aiChips）は送信で消し、返信が返るまでは
      ルールベースの続き候補を表示する */
@@ -7123,11 +7338,23 @@ async function send(overrideText) {
 
   detectMohs(actualText);
 
-  const matchedSupply = SUPPLY_WORDS.find(w => actualText.includes(w));
-  if (matchedSupply) { triggerSupplySystem(matchedSupply); return; }
+   const matchedSupply = findSupplyInText(actualText) || SUPPLY_WORDS.find(w => actualText.includes(w));
+if (matchedSupply) { triggerSupplySystem(matchedSupply); return;}
 
   /* 天気の問い合わせ：実データを取得して両ペルソナの口調で答える（定型文ではなく実測・予報） */
   if (actualText.includes("天気") || actualText.includes("予報")) { tellWeather(); return; }
+
+  /* ぬったんの遊び（なぞなぞ・じゃんけん・数当て）：すべてローカルロジック。
+     カードリーディングはしない。「ありがとう」での浄化やカードの話は従来の流れへ渡す */
+   if (S.persona === "nu" && handleNuttanPlayInput(actualText)) return;
+
+/* なつき度：ぬったんとの会話で少しずつ上がる（同じ文の連打では上がらない） */
+if (S.persona === "nu" && actualText.trim().length >= 2 && S.sameInputCount === 0) {
+ensureNuttanProgressState();
+S.nuttanStats.chats += 1;
+gainBond(2, "会話", {});
+}
+
 
   /* 言霊コンボ判定（直近3連続） */
   const newHist = S.userWordHistory.concat([actualText]).slice(-3);
@@ -7150,15 +7377,19 @@ async function send(overrideText) {
   /* ランダムイベント */
   const randEvent = Math.random();
   if (randEvent < 0.25) {
-    if (S.persona === "nu" && S.houkimaruTurnsLeft === 0) {
-      S.houkimaruTurnsLeft = 5;
-      pushMsg('system', "🍃 【ほうきまる乱入】ぬったん様の手下、狸の『ほうきまる』が参上したポン！");
-    } else {
-      const item = pick(OFFERING_ITEMS);
-      const catName = S.persona === "numenos" ? "くぅちゃん" : "くぺたらう";
-      pushMsg('system', "🐾 【散歩イベント】" + catName + "がお外で『" + item + "』を拾い食いせず、おりこうに持って帰ってきただぬ！自動的にお供えされました。");
-      addShield(30); addNu(-40);
-    }
+     if (S.persona === "nu" && S.houkimaruTurnsLeft === 0) {
+triggerHoukimaruIntrusion();
+} else {
+const ev = walkEvent();
+pushMsg('system', ev.text);
+if (ev.shield) addShield(ev.shield);
+if (ev.nu) addNu(ev.nu);
+ensureNuttanProgressState();
+S.nuttanStats.walks += 1;
+if (ev.item) recordOffering(ev.item, "散歩イベント");
+gainBond(3, "散歩イベント", {});
+saveGameProgress();
+}
   } else if (randEvent < 0.35 && S.persona === "nu" && S.kupeOccupiedBtn === null) {
     const btns = ['cat', 'wall', 'salmon', 'scan', 'amida', 'zukan', 'palace'];
     S.kupeOccupiedBtn = pick(btns);
@@ -7176,8 +7407,9 @@ async function send(overrideText) {
       if (S.bgmOn) audio.setMode('nu');
       renderHeader();
       setTimeout(() => {
-        pushMsg('system', "【システム：NUMENOSのエネルギーが飽和し、ぬったんが強制降臨しただぬ！】");
-        pushMsg('ai', "「ちゃんとするの飽きただぬ！おみまいするだぬ！💭(ぷす)。ありがとうは？」");
+         pushMsg('system', "【システム：NUMENOSのエネルギーが飽和し、ぬったんが強制降臨しただぬ！】");
+pushMsg('ai', "「ちゃんとするの飽きただぬ！おみまいするだぬ！💭(ぷす)。ありがとうは？」");
+setTimeout(() => maybeSeasonalCelebration(), 900);
       }, 800);
       return;
     }
@@ -7241,8 +7473,9 @@ async function send(overrideText) {
     } else {
       pushMsg('ai', reply, { speakKind: speakKind });
     }
-    renderChips(); /* Gemini生成の返信候補があれば直前の問いかけに合うチップに更新 */
-    detectMohs(reply);
+     renderChips(); /* Gemini生成の返信候補があれば直前の問いかけに合うチップに更新 */
+flushBondCelebration(700);
+detectMohs(reply);
     S.turnsSinceMemoryExtract += 1;
     if (S.turnsSinceMemoryExtract >= 5) { S.turnsSinceMemoryExtract = 0; extractKarmaMemoryLocal(); }
     /* 人物メモの自動要約（累計10発言ごと・裏側で実行し会話は止めない） */
@@ -7250,15 +7483,15 @@ async function send(overrideText) {
     /* ほうきまる継続 */
     if (S.persona === 'nu' && S.houkimaruTurnsLeft > 0) {
       const cur = S.houkimaruTurnsLeft;
-      if (cur === 1) {
-        setTimeout(() => {
-          audio.playMotorcycle();
-          pushMsg('system', "🍃 狸のほうきまる: 「ウバらなきゃポン！」（原付バイクに乗ってブロロローっと去っていった…）");
-          S.houkimaruTurnsLeft = 0;
-        }, 1000);
+       if (cur === 1) {
+setTimeout(() => {
+audio.playMotorcycle();
+pushMsg('system', houkimaruExitLine());
+S.houkimaruTurnsLeft = 0;
+}, 1000);
       } else {
         setTimeout(() => {
-          pushMsg('system', "🍃 狸のほうきまる: " + pick(["「ポン！ぬったん様を敬うポン！」", "「わっちはウバのバイトで忙しいポン…」", "「ポンポン！良い事言うポン！」"]));
+           pushMsg('system', houkimaruInterjectionLine(actualText));
           S.houkimaruTurnsLeft = cur - 1;
         }, 1000);
       }
@@ -7335,10 +7568,11 @@ function renderToolbar() {
   host.innerHTML = '';
   /* よく使う機能を大きく前に：1枚引き / 3枚スプレッド / 猫日記 / 宮殿 / 画像 / 献上（上部ストリップと名称を統一）
      ぬったんモードではカードを引くボタン（1枚引き・3枚スプレッド）は出さず、チャットと遊び中心にする */
-  const defs = S.persona === 'nu' ? [
-    { id: 'cat', icon: '🐱', label: '猫日記', onClick: drawCatDiary },
-    { id: 'palace', icon: '🏛️', label: '宮殿', onClick: () => { if (!S.isZekkoumon) { renderPalaceHead(); openOverlay('palaceOv'); } } }
-  ] : [
+   const defs = S.persona === 'nu'? [
+{ id: 'cat', icon: '🐱', label: '猫日記', onClick: drawCatDiary},
+{ id: 'palace', icon: '🏛️', label: '宮殿', onClick: () => { if (!S.isZekkoumon) { renderPalaceHead(); openOverlay('palaceOv');}}},
+{ id: 'record', icon: '📖', label: '記録', onClick: () => openNuttanRecord()}
+]: [
     { id: 'tarot', icon: '📜', label: '1枚引き', onClick: drawTarot },
     { id: 'spread', icon: '🃏', label: '3枚スプレッド', onClick: drawSpread },
     { id: 'cat', icon: '🐱', label: '猫日記', onClick: drawCatDiary },
@@ -7396,7 +7630,12 @@ function renderGameMenu() {
     { id: 'salmon', icon: S.wallCleared ? '🐟' : '🔒', label: 'サーモンラダー', badge: S.wallCleared ? '✅ 解放済み' : '🔒 未解放', badgeCls: S.wallCleared ? 'open' : 'locked', sub: S.wallCleared ? '解放済み：連打で登れ！赤信号は止まれ' : '未解放：あと「反り立つ壁」を1回クリアすれば解放されます', locked: !S.wallCleared, onClick: openSalmon },
     { id: 'scan', icon: '🚨', label: '人権検問', sub: 'スキャン結果で盾が増減します', onClick: triggerScan },
     { id: 'amida', icon: '🎰', label: 'アミダくじ', sub: '吉・打ち首・にょる・全回復の運試し', onClick: () => { if (checkToolbarAccess('amida')) { S.amidaPath = null; S.amidaResultIdx = null; renderAmida(); openOverlay('amidaOv'); } } },
-    { id: 'zukan', icon: '🧬', label: '毛図鑑', sub: '会話で集めた毛のコレクション', onClick: () => { if (!S.isZekkoumon) { renderZukan(); openOverlay('zukanOv'); } } }
+     { id: 'zukan', icon: '🧬', label: '毛図鑑', sub: '会話で集めた毛のコレクション', onClick: () => { if (!S.isZekkoumon) { renderZukan(); openOverlay('zukanOv');}}},
+{ id: 'record', icon: '📖', label: 'ぬったんの記録', badge: bondSummaryText(), badgeCls: 'open', sub: 'なつき度・お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種・戦績・ほうきまる乱入回数', onClick: () => openNuttanRecord()},
+{ id: 'offer-zukan', icon: '🎁', label: 'お供え図鑑', sub: '受け取ったお供えのコレクション（コンプリート率 ' + offeringProgress().pct + '%）', onClick: () => openNuttanRecord('offer')},
+    { id: 'riddle', icon: '❓', label: 'なぞなぞ', sub: 'ぬったんが出題。答えをチャットで言うだぬ', onClick: () => startNuttanPlay('riddle') },
+    { id: 'janken', icon: '✊', label: 'じゃんけん', sub: 'グー・チョキ・パーで勝負だぬ', onClick: () => startNuttanPlay('janken') },
+    { id: 'numguess', icon: '🔢', label: '数当て', sub: '1〜10の数を3回以内に当てるだぬ', onClick: () => startNuttanPlay('numguess') }
   ];
   items.forEach(it => {
     const occupied = S.kupeOccupiedBtn === it.id;
@@ -7418,15 +7657,29 @@ function renderGameMenu() {
   });
 }
 function renderSupplyMenu() {
-  const m = $('supplyMenu');
-  m.classList.toggle('open', S.showSupplyMenu);
-  m.innerHTML = '';
-  OFFERING_ITEMS.forEach(item => {
-    const b = document.createElement('button');
-    b.textContent = item;
-    b.addEventListener('click', () => handleMenuSupply(item));
-    m.appendChild(b);
-  });
+const m = $('supplyMenu');
+m.classList.toggle('open', S.showSupplyMenu);
+m.innerHTML = '';
+OFFERING_ITEMS.forEach(item => {
+const b = document.createElement('button');
+b.textContent = item;
+b.addEventListener('click', () => handleMenuSupply(item));
+m.appendChild(b);
+});
+/* 季節限定のお供え（その季節だけ献上できる） */
+const ev = getSeasonalEvent();
+seasonalOfferingDefs().forEach(def => {
+const b = document.createElement('button');
+b.className = 'supply-season';
+b.textContent = def.icon + ' ' + def.name + '（' + (ev? ev.label: '季節') + '限定）';
+b.addEventListener('click', () => handleMenuSupply(def.name));
+m.appendChild(b);
+});
+const rb = document.createElement('button');
+rb.className = 'supply-record';
+rb.textContent = '📖 お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種（' + offeringProgress().pct + '%）';
+rb.addEventListener('click', () => { S.showSupplyMenu = false; renderSupplyMenu(); openNuttanRecord('offer');});
+m.appendChild(rb);
 }
 
 /* =========================================================
@@ -7488,7 +7741,7 @@ async function drawTarot(preset) {
   const reading = withPresetTheme(preset, () => deckOneReading(card, orient));
   S.busy = false;
   if (!preset) recordTarotDraw("1枚引き", [card]);
-  pushMsg('system', "🔮 【" + def.label + "で引いたカード】『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
+  pushMsg('system', "🔮 【" + def.label + "で引いたカード】『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }], share: { typeLabel: "1枚引き", theme: (preset && preset.theme) || S.currentTheme } });
   publishAiReading({ typeLabel: "1枚引き", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: [{ card: card, pos: "中心", reversed: orient }], focusCard: card, template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
@@ -7504,7 +7757,7 @@ async function drawTodayCard(preset) {
   const reading = withPresetTheme(preset, () => deckOneReading(card, orient));
   S.busy = false;
   if (!hasDrawnToday()) recordTarotDraw("今日の1枚", [card]); else { if (!S.tarotSeenByDeck[S.currentDeck]) S.tarotSeenByDeck[S.currentDeck] = {}; S.tarotSeenByDeck[S.currentDeck][card.id] = true; syncSeenAlias(); saveTarotData(); renderTarotChrome(); }
-  pushMsg('system', "🔮 【" + def.label + "で引いたカード】今日の1枚『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }] });
+  pushMsg('system', "🔮 【" + def.label + "で引いたカード】今日の1枚『" + card.name + "』" + (S.currentDeck === "camoin" ? (orient ? "（逆位置）" : "（正位置）") : ""), { cards: [{ card: card, deck: S.currentDeck, reversed: S.currentDeck === "camoin" ? orient : false }], share: { typeLabel: "今日の1枚", theme: (preset && preset.theme) || S.currentTheme } });
   publishAiReading({ typeLabel: "今日の1枚", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: [{ card: card, pos: "今日の1枚", reversed: orient }], focusCard: card, template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
@@ -7532,13 +7785,13 @@ async function drawSpread(preset) {
       { card: cards[0], deck: S.currentDeck, pos: "左（状況）" },
       { card: cards[1], deck: S.currentDeck, pos: "中央（主題）" },
       { card: cards[2], deck: S.currentDeck, pos: "右（展開）" }
-    ] });
+    ], share: { typeLabel: "3枚スプレッド", theme: (preset && preset.theme) || S.currentTheme } });
   } else {
     pushMsg('system', "🃏 【" + def.label + " 3枚スプレッド】過去：『" + cards[0].name + "』／ 現在：『" + cards[1].name + "』／ 未来：『" + cards[2].name + "』", { cards: [
       { card: cards[0], deck: S.currentDeck, pos: "過去", reversed: S.currentDeck === "camoin" ? orients[0] : false },
       { card: cards[1], deck: S.currentDeck, pos: "現在", reversed: S.currentDeck === "camoin" ? orients[1] : false },
       { card: cards[2], deck: S.currentDeck, pos: "未来", reversed: S.currentDeck === "camoin" ? orients[2] : false }
-    ] });
+    ], share: { typeLabel: "3枚スプレッド", theme: (preset && preset.theme) || S.currentTheme } });
   }
   publishAiReading({ typeLabel: "3枚スプレッド", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: (S.currentDeck === "lenormand" ? ["左（状況・原因）", "中央（主題・核心）", "右（展開・結果）"] : ["左（過去・背景）", "中央（現在・核心）", "右（未来・展開）"])[i], reversed: !!orients[i] })), focusCard: cards[1], template: reading });
   extractKarmaMemoryLocal();
@@ -7561,7 +7814,7 @@ async function drawBox9(preset) {
   const reading = withPresetTheme(preset, () => buildLenormandBoxReading(cards));
   S.busy = false;
   if (!preset) recordTarotDraw("9枚ボックス", cards);
-  pushMsg('system', "🔲 【ルノルマン 9枚ボックス】中心：『" + cards[4].name + "』／テーマ：" + (S.currentTheme || "総合"), { cards: cards.map((c, i) => ({ card: c, deck: S.currentDeck, pos: BOX9_POS[i] })) });
+  pushMsg('system', "🔲 【ルノルマン 9枚ボックス】中心：『" + cards[4].name + "』／テーマ：" + (S.currentTheme || "総合"), { cards: cards.map((c, i) => ({ card: c, deck: S.currentDeck, pos: BOX9_POS[i] })), share: { typeLabel: "9枚ボックス", theme: (preset && preset.theme) || S.currentTheme } });
   publishAiReading({ typeLabel: "9枚ボックス", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: BOX9_POS[i], reversed: false })), focusCard: cards[4], template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
@@ -7592,7 +7845,7 @@ async function drawRegard(preset) {
     { card: cards[1], deck: S.currentDeck, pos: "中央", reversed: orients[1] },
     { card: cards[2], deck: S.currentDeck, pos: "右", reversed: orients[2] },
     { card: extra, deck: S.currentDeck, pos: "補い（視線の受け手）", reversed: extraOrient }
-  ] });
+  ], share: { typeLabel: "ルガール展開", theme: (preset && preset.theme) || S.currentTheme } });
   publishAiReading({ typeLabel: "ルガール展開", deckKey: S.currentDeck, theme: (preset && preset.theme) || S.currentTheme, cards: cards.map((c, i) => ({ card: c, pos: ["左（過去・背景）", "中央（現在・核心）", "右（未来・展開）"][i], reversed: !!orients[i] })).concat([{ card: extra, pos: "補い（視線の受け手）", reversed: extraOrient }]), focusCard: cards[1], template: reading });
   extractKarmaMemoryLocal();
   renderHeader();
@@ -7637,8 +7890,8 @@ function stopWall() { if (timers.wallIv) { clearInterval(timers.wallIv); timers.
 function handleWallJump() {
   const pos = S.wallPos;
   stopWall();
-  if (pos >= 44 && pos <= 56) {
-    const item = pick(OFFERING_ITEMS);
+   if (pos >= 44 && pos <= 56) {
+const item = pickOfferingItemName();
     S.lastGameEvent = "反り立つ壁クリア";
     const firstClear = !S.wallCleared;
     S.wallCleared = true;
@@ -7646,7 +7899,9 @@ function handleWallJump() {
     addShield(50); addShield(30); addNu(-40);
     renderGameProgress();
     pushMsg('system', "⛰️ 【反り立つ壁制覇】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear ? (wallSaved ? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）" : "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）") : "（ラダーは解放済みのままです）"));
-    setTimeout(() => pushMsg('ai', "「お見事だぬーーー！宇宙一の才能の壁を登り切るとは褒めて遣わすだぬ！賞品の『" + item + "』も最高だぬ！👑」"), 800);
+     recordOffering(item, "反り立つ壁の賞品");
+gainBond(4, "ゲーム", { notifyCap: true});
+setTimeout(() => { pushMsg('ai', "「お見事だぬーーー！宇宙一の才能の壁を登り切るとは褒めて遣わすだぬ！賞品の『" + item + "』も最高だぬ！👑」"); flushBondCelebration(900);}, 800);
   } else {
     pushMsg('system', "❌ 【落下】JUMP位置: " + Math.round(pos) + "%（黄色ゾーン外）");
     setTimeout(() => pushMsg('ai', "「ぶははは！無様だぬ！そんなへなちょこジャンプじゃ、わっちのそびえ立つ才能の壁は一生超えられないだぬ！」"), 800);
@@ -7694,12 +7949,14 @@ function handleSalmonTap() {
   }
   const next = S.salmonProgress + 11;
   if (next >= 100) {
-    stopSalmon();
-    const item = pick(OFFERING_ITEMS);
+     stopSalmon();
+const item = pickOfferingItemName();
     addShield(60); addShield(30); addNu(-40);
     S.lastGameEvent = "サーモンラダー制覇";
     pushMsg('system', "🐟 【サーモンラダー完全制覇】賞品として『" + item + "』をゲットし、自動的にお供えされました！");
-    setTimeout(() => pushMsg('ai', "「な, 何奴ーー！？ラダーを完全に制覇しただぬか！賞品の『" + item + "』も気高いだぬ！🎉」"), 800);
+     recordOffering(item, "サーモンラダーの賞品");
+gainBond(4, "ゲーム", { notifyCap: true});
+setTimeout(() => { pushMsg('ai', "「な, 何奴ーー！？ラダーを完全に制覇しただぬか！賞品の『" + item + "』も気高いだぬ！🎉」"); flushBondCelebration(900);}, 800);
     closeOverlay('salmonOv');
   } else {
     S.salmonProgress = next; renderSalmon();
@@ -7975,6 +8232,7 @@ function renderGeminiSettings() {
   renderGeminiUsage();
   const ast = $('autoSpeakToggle');
   if (ast) ast.checked = autoSpeakEnabled();
+  renderVoiceCustomSettings();
 }
 function openGeminiSettings() { renderGeminiSettings(); openOverlay('geminiOv'); }
 function saveGeminiKey() {
@@ -8229,6 +8487,1440 @@ function copyChatHistory() {
   }
 }
 
+/* =========================================================
+   第3弾改善（オフライン／画像共有／会話の続き感／ぬったんの遊び／
+   月の振り返り／読み上げの声カスタム）
+   既存の保存キーには触れず、新規キーだけを追加する。
+   ぬったんはカードリーディングをしない（従来ルール維持）。
+   ========================================================= */
+
+/* ---------- 6. 読み上げの声カスタム ---------- */
+const VOICE_CUSTOM_KEY = "numenos_voice_custom_v1";
+function loadVoiceCustom() {
+  const def = { voiceURI: "", rate: 100, pitch: 100 };
+  try {
+    const o = JSON.parse(localStorage.getItem(VOICE_CUSTOM_KEY) || "{}");
+    if (o && typeof o === "object") {
+      def.voiceURI = String(o.voiceURI || "");
+      def.rate = Math.min(140, Math.max(70, Number(o.rate) || 100));
+      def.pitch = Math.min(140, Math.max(70, Number(o.pitch) || 100));
+    }
+  } catch (e) {}
+  return def;
+}
+function saveVoiceCustom(o) {
+  try { localStorage.setItem(VOICE_CUSTOM_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
+}
+function jaVoicesList() {
+  try {
+    if (!('speechSynthesis' in window)) return [];
+    return (window.speechSynthesis.getVoices() || []).filter(v => v.lang && v.lang.toLowerCase().replace('_', '-').indexOf('ja') === 0);
+  } catch (e) { return []; }
+}
+/* utterance に声カスタムを適用する（AudioEngine の再生・テスト共通）。
+   ペルソナ既定（ぬったん=高め速め／NUMENOS=穏やか）に倍率を掛ける。
+   選択した声が一覧に無い・一覧が空のときは既定の日本語音声に落とす。 */
+function applyVoiceCustom(u, persona, engine) {
+  const custom = loadVoiceCustom();
+  const ja = jaVoicesList();
+  let voice = null;
+  if (custom.voiceURI) voice = ja.find(v => v.voiceURI === custom.voiceURI || v.name === custom.voiceURI) || null;
+  if (!voice && engine && engine.pickJaVoice) voice = engine.pickJaVoice();
+  if (voice) u.voice = voice;
+  const basePitch = persona === 'nu' ? 1.5 : 1.0;
+  const baseRate = persona === 'nu' ? 1.12 : 0.92;
+  u.pitch = Math.min(2, Math.max(0.5, basePitch * custom.pitch / 100));
+  u.rate = Math.min(2, Math.max(0.5, baseRate * custom.rate / 100));
+}
+function renderVoiceCustomSettings() {
+  const sel = $('voiceSelect'); if (!sel) return;
+  const rateEl = $('voiceRate'), pitchEl = $('voicePitch'), note = $('voiceCustomNote'), testBtn = $('voiceCustomTestBtn');
+  const custom = loadVoiceCustom();
+  const ja = jaVoicesList();
+  const supported = ('speechSynthesis' in window) && !!window.SpeechSynthesisUtterance;
+  sel.innerHTML = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = ""; defOpt.textContent = "既定の声（自動選択）";
+  sel.appendChild(defOpt);
+  ja.forEach(v => {
+    const o = document.createElement("option");
+    o.value = v.voiceURI || v.name;
+    o.textContent = v.name + "（" + v.lang + "）" + (v.default ? "・端末の既定" : "");
+    sel.appendChild(o);
+  });
+  sel.value = ja.some(v => (v.voiceURI || v.name) === custom.voiceURI) ? custom.voiceURI : "";
+  const usable = supported && ja.length > 0;
+  sel.disabled = !usable;
+  if (rateEl) { rateEl.value = custom.rate; rateEl.disabled = !supported; }
+  if (pitchEl) { pitchEl.value = custom.pitch; pitchEl.disabled = !supported; }
+  const rv = $('voiceRateVal'); if (rv) rv.textContent = custom.rate + "%";
+  const pv = $('voicePitchVal'); if (pv) pv.textContent = custom.pitch + "%";
+  if (testBtn) testBtn.disabled = !supported;
+  if (note) {
+    note.textContent = !supported
+      ? "⚠️ このブラウザでは読み上げ（Web Speech API）が使えないため、声の設定は無効です。"
+      : !ja.length
+        ? "端末の日本語音声一覧を取得できませんでした。声の選択は無効化し、既定の声で読み上げます（速度・高さは調整できます）。少し待ってから開き直すと一覧が出る場合があります。"
+        : "声・速度・高さはこの端末に保存され、自動読み上げと音声テストに反映されます。ぬったんは元々高め・速めの声に、この倍率が掛かります。";
+  }
+}
+
+/* ---------- 3. 会話の「続き」感（前回セッションの話題） ---------- */
+const LAST_TOPIC_KEY = "numenos_last_topic_v1";
+function loadLastTopic() {
+  try {
+    const o = JSON.parse(localStorage.getItem(LAST_TOPIC_KEY) || "null");
+    if (o && typeof o === "object" && o.snippet) {
+      return { label: String(o.label || ""), snippet: String(o.snippet || ""), persona: String(o.persona || ""), ts: Number(o.ts || 0), greetedTs: Number(o.greetedTs || 0) };
+    }
+  } catch (e) {}
+  return null;
+}
+function saveLastTopic(o) {
+  try { localStorage.setItem(LAST_TOPIC_KEY, JSON.stringify(o)); return true; } catch (e) { return false; }
+}
+function clearLastTopic() {
+  try { localStorage.removeItem(LAST_TOPIC_KEY); } catch (e) {}
+}
+/* ユーザー発言から「次回拾う話題」を保存する。挨拶・相づち・遊びの合図・
+   カードを引く依頼など、続きを聞く意味が薄い発言では上書きしない。 */
+function noteLastTopic(text) {
+  const t = String(text || "").trim();
+  if (!t) return;
+  if (/^(ありがとう|おはよう|こんにちは|こんばんは|はい|うん|そうだね|なるほど|へえ|へぇ)/.test(t)) return;
+  if (/(なぞなぞ|じゃんけん|数当て|かずあて|運勢を聞きたい|カードを引|占って|天気|予報)/.test(t)) return;
+  const tp = (typeof detectChatTopic === "function") ? detectChatTopic(t) : null;
+  if (!tp && t.length < 8) return;
+  const snippet = t.replace(/[。！!？?〜～…\s]+$/g, "").slice(0, 60);
+  if (!snippet) return;
+  saveLastTopic({ label: tp ? tp.label : "", snippet: snippet, persona: S.persona, ts: Date.now(), greetedTs: 0 });
+}
+/* 拾ってよい鮮度の話題だけ返す：1時間未満（同じセッションの続き）は拾わず、
+   数日以上（4日）前は古いので拾わない。挨拶用は直近12時間に拾済みなら出さない。 */
+function freshLastTopic(forGreeting) {
+  const lt = loadLastTopic();
+  if (!lt || !lt.ts) return null;
+  const age = Date.now() - lt.ts;
+  if (age < 3600000 || age > 4 * 86400000) return null;
+  if (forGreeting && lt.greetedTs && Date.now() - lt.greetedTs < 12 * 3600000) return null;
+  return lt;
+}
+function lastTopicGreetingClause(persona) {
+  const lt = freshLastTopic(true);
+  if (!lt) return "";
+  /* 人物メモ・カルマメモリーに同じ内容が既にある場合は重複させない */
+  const memoText = String(loadPersonMemo().memo || "") + "\n" + String(S.karmaMemory || "");
+  const core = lt.snippet.slice(0, 10);
+  if (core.length >= 6 && memoText.includes(core)) return "";
+  const dayDiff = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(lt.ts).setHours(0, 0, 0, 0)) / 86400000);
+  const when = dayDiff <= 0 ? "さっき" : dayDiff === 1 ? "昨日" : "先日";
+  lt.greetedTs = Date.now();
+  saveLastTopic(lt);
+  if (persona === 'nu') {
+    return lt.label
+      ? when + "の「" + lt.label + "」の話、その後どうなっただぬ？そち、続きを聞かせるだぬ！"
+      : when + "そちが言ってた「" + kbCut(lt.snippet, 24) + "」のこと、その後どうなっただぬ？続きが気になるだぬ！";
+  }
+  return lt.label
+    ? when + "の「" + lt.label + "」のお話、その後いかがですか？"
+    : when + "お話しくださった「" + kbCut(lt.snippet, 24) + "」のこと、その後いかがですか？";
+}
+
+/* ---------- 2. 結果の画像共有 ---------- */
+function makeShareButton(data) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "share-img-btn";
+  b.textContent = "📤 結果を画像で共有";
+  b.addEventListener("click", () => shareCardImage(data, b));
+  return b;
+}
+function loadShareImage(src) {
+  return new Promise(resolve => {
+    if (!src) { resolve(null); return; }
+    const img = new Image();
+    let done = false;
+    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const timer = setTimeout(() => finish(null), 4000);
+    img.onload = () => { clearTimeout(timer); finish(img); };
+    img.onerror = () => { clearTimeout(timer); finish(null); };
+    img.src = src;
+  });
+}
+function wrapCanvasLines(ctx, text, maxW) {
+  const lines = [];
+  String(text || "").split("\n").forEach(par => {
+    let line = "";
+    for (const ch of par) {
+      if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; }
+      else line += ch;
+    }
+    if (line) lines.push(line);
+  });
+  return lines;
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+/* カード1枚を描く。実画像が読めればそれを、失敗時はプロシージャル表示
+   （色相グラデーション＋アイコン＋カード名）で代替する。逆位置は180度回転。 */
+function drawShareCard(ctx, x, y, w, h, item, deckKey, img, highlight) {
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, Math.min(26, w * 0.07));
+  ctx.clip();
+  if (item.reversed) {
+    ctx.translate(x + w / 2, y + h / 2);
+    ctx.rotate(Math.PI);
+    ctx.translate(-(x + w / 2), -(y + h / 2));
+  }
+  if (img) {
+    const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+    const dw = img.naturalWidth * scale, dh = img.naturalHeight * scale;
+    ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+  } else {
+    const hue = 205 + (hashString(deckKey + "-" + item.card.id) % 115);
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, "hsl(" + hue + ",55%,26%)");
+    g.addColorStop(1, "hsl(" + ((hue + 60) % 360) + ",60%,14%)");
+    ctx.fillStyle = g; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "rgba(251,191,36,.9)";
+    ctx.textAlign = "center";
+    ctx.font = "700 " + Math.round(w * 0.075) + "px sans-serif";
+    ctx.fillText(cardTopLabel(item.card, deckKey), x + w / 2, y + h * 0.12);
+    ctx.font = Math.round(w * 0.34) + "px sans-serif";
+    ctx.fillText(item.card.icon || "✦", x + w / 2, y + h * 0.52);
+    ctx.fillStyle = "#f8fafc";
+    ctx.font = "800 " + Math.round(w * 0.085) + "px sans-serif";
+    wrapCanvasLines(ctx, cardFaceName(item.card, deckKey), w * 0.86).slice(0, 2)
+      .forEach((ln, i) => ctx.fillText(ln, x + w / 2, y + h * 0.72 + i * w * 0.11));
+    ctx.fillStyle = "rgba(253,230,138,.95)";
+    ctx.font = "700 " + Math.round(w * 0.065) + "px sans-serif";
+    ctx.fillText((item.card.kw && item.card.kw[0]) || "", x + w / 2, y + h * 0.92);
+  }
+  ctx.restore();
+  ctx.save();
+  roundRectPath(ctx, x, y, w, h, Math.min(26, w * 0.07));
+  ctx.strokeStyle = highlight ? "#fbbf24" : "rgba(251,191,36,.65)";
+  ctx.lineWidth = highlight ? 6 : 3;
+  ctx.stroke();
+  ctx.restore();
+}
+async function buildShareCanvas(data) {
+  const items = (data.items || []).filter(it => it && it.card);
+  if (!items.length) return null;
+  const deckKey = data.deckKey || S.currentDeck;
+  const def = DECKS[deckKey] || DECKS.voyager;
+  const focus = items[Math.floor(items.length / 2)] || items[0];
+  const imgs = await Promise.all(items.map(it => loadShareImage(cardAssetSrcFor(it.card, deckKey))));
+  const W = 1080, H = 1350;
+  const canvas = document.createElement("canvas");
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  /* 背景：深い藍→紫のグラデーション＋星屑（決定的な疑似乱数） */
+  const bg = ctx.createLinearGradient(0, 0, W, H);
+  bg.addColorStop(0, "#141033"); bg.addColorStop(0.55, "#241245"); bg.addColorStop(1, "#3b1032");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  let seed = hashString(data.typeLabel + items.map(it => it.card.name).join("|") + getTodayKey());
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  for (let i = 0; i < 130; i++) {
+    ctx.fillStyle = "rgba(255,255,255," + (0.25 + rnd() * 0.65).toFixed(2) + ")";
+    ctx.beginPath(); ctx.arc(rnd() * W, rnd() * H, rnd() * 2.2 + 0.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "rgba(251,191,36,.8)"; ctx.lineWidth = 3;
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+  ctx.strokeStyle = "rgba(251,191,36,.35)"; ctx.lineWidth = 1.5;
+  ctx.strokeRect(48, 48, W - 96, H - 96);
+  ctx.textAlign = "center";
+  const now = new Date();
+  const dateStr = now.getFullYear() + "年" + (now.getMonth() + 1) + "月" + now.getDate() + "日（" + DAY_JP[now.getDay()] + "）";
+  try { ctx.letterSpacing = "14px"; } catch (e) {}
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "900 66px sans-serif";
+  ctx.fillText("NUMENOS", W / 2 + 7, 132);
+  try { ctx.letterSpacing = "6px"; } catch (e) {}
+  ctx.fillStyle = "#c4b5fd";
+  ctx.font = "700 27px sans-serif";
+  ctx.fillText("カードリーディング", W / 2 + 3, 176);
+  try { ctx.letterSpacing = "0px"; } catch (e) {}
+  ctx.fillStyle = "#e2e8f0";
+  ctx.font = "600 27px sans-serif";
+  ctx.fillText(dateStr, W / 2, 222);
+  /* 種別ピル */
+  const pillText = (data.typeLabel || "カードリーディング") + "｜" + def.label + "｜テーマ：" + (data.theme || "総合");
+  ctx.font = "800 28px sans-serif";
+  const pillW = Math.min(W - 180, ctx.measureText(pillText).width + 56);
+  roundRectPath(ctx, (W - pillW) / 2, 246, pillW, 52, 26);
+  ctx.fillStyle = "rgba(251,191,36,.16)"; ctx.fill();
+  ctx.strokeStyle = "rgba(251,191,36,.7)"; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = "#fde68a";
+  ctx.fillText(pillText, W / 2, 282);
+  /* カード配置 */
+  const n = items.length;
+  let textTop = 1010;
+  if (n === 1) {
+    drawShareCard(ctx, (W - 430) / 2, 330, 430, 645, items[0], deckKey, imgs[0], false);
+    textTop = 1018;
+  } else if (n <= 4) {
+    const gap = 26;
+    const w = Math.min(300, Math.floor((W - 170 - gap * (n - 1)) / n));
+    const h = Math.round(w * 1.5);
+    const totalW = w * n + gap * (n - 1);
+    const x0 = (W - totalW) / 2;
+    items.forEach((it, i) => {
+      const x = x0 + i * (w + gap);
+      if (it.pos) {
+        ctx.fillStyle = "#fbbf24"; ctx.font = "800 24px sans-serif";
+        ctx.fillText(it.pos, x + w / 2, 342);
+      }
+      drawShareCard(ctx, x, 360, w, h, it, deckKey, imgs[i], it === focus && n === 3);
+      ctx.fillStyle = "#f8fafc"; ctx.font = "800 25px sans-serif";
+      wrapCanvasLines(ctx, it.card.name + (it.reversed ? "（逆）" : ""), w + 14).slice(0, 2)
+        .forEach((ln, li) => ctx.fillText(ln, x + w / 2, 360 + h + 40 + li * 32));
+    });
+    textTop = 360 + h + 118;
+  } else {
+    const cols = 3, gap = 22, w = 196, h = 294;
+    const totalW = w * cols + gap * (cols - 1);
+    const x0 = (W - totalW) / 2;
+    items.slice(0, 9).forEach((it, i) => {
+      const x = x0 + (i % cols) * (w + gap);
+      const y = 330 + Math.floor(i / cols) * (h + gap);
+      drawShareCard(ctx, x, y, w, h, it, deckKey, imgs[i], i === 4);
+    });
+    textTop = 330 + 3 * h + 2 * gap + 52;
+  }
+  /* カード名・キーワード・一言 */
+  let y = textTop;
+  ctx.fillStyle = "#ffffff";
+  if (n === 1) {
+    ctx.font = "900 46px sans-serif";
+    wrapCanvasLines(ctx, focus.card.icon + " " + focus.card.name + (focus.reversed ? "（逆位置）" : deckKey === "camoin" ? "（正位置）" : ""), W - 200)
+      .slice(0, 2).forEach(ln => { ctx.fillText(ln, W / 2, y); y += 56; });
+  } else {
+    ctx.font = "900 38px sans-serif";
+    const names = items.map(it => it.card.name).join(" ／ ");
+    wrapCanvasLines(ctx, names, W - 200).slice(0, 2).forEach(ln => { ctx.fillText(ln, W / 2, y); y += 48; });
+  }
+  ctx.fillStyle = "#fde68a";
+  ctx.font = "800 30px sans-serif";
+  const kwText = n === 1
+    ? "キーワード： " + (focus.card.kw || []).join(" ／ ")
+    : "中心のキーワード： " + items.map(it => (it.card.kw && it.card.kw[0]) || "").filter(Boolean).join("・");
+  wrapCanvasLines(ctx, kwText, W - 200).slice(0, 2).forEach(ln => { ctx.fillText(ln, W / 2, y + 6); y += 42; });
+  const oneLinerSrc = String(focus.card.today || focus.card.sym || "");
+  const oneLiner = (oneLinerSrc.split("。")[0] || "").trim();
+  if (oneLiner && y < H - 150) {
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "500 29px sans-serif";
+    wrapCanvasLines(ctx, "「" + kbCut(oneLiner, 72) + "」", W - 230).slice(0, 3)
+      .forEach(ln => { if (y < H - 120) { ctx.fillText(ln, W / 2, y + 16); y += 42; } });
+  }
+  ctx.fillStyle = "rgba(196,181,253,.85)";
+  ctx.font = "700 24px sans-serif";
+  ctx.fillText("✨ NUMENOS カードリーディング ・ " + dateStr + " ✨", W / 2, H - 66);
+  return canvas;
+}
+async function shareCardImage(data, btn) {
+  if (btn && btn.disabled) return;
+  const origText = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "🎨 画像を作成中…"; }
+  try {
+    const canvas = await buildShareCanvas(data);
+    if (!canvas) throw new Error("no-cards");
+    const blob = await new Promise(resolve => {
+      if (canvas.toBlob) canvas.toBlob(resolve, "image/png");
+      else resolve(null);
+    });
+    if (!blob) throw new Error("no-blob");
+    const fileName = "numenos-" + getTodayKey() + ".png";
+    const focusName = data.items && data.items.length ? data.items[Math.floor(data.items.length / 2)].card.name : "";
+    const shareText = "NUMENOS カードリーディング｜" + (data.typeLabel || "") + (focusName ? "『" + focusName + "』" : "");
+    let shared = false;
+    try {
+      const file = new File([blob], fileName, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        await navigator.share({ files: [file], title: "NUMENOS カードリーディング", text: shareText });
+        shared = true;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") { shared = true; /* ユーザーが共有をやめた */ }
+    }
+    if (!shared) {
+      /* 共有非対応環境では画像ダウンロードにフォールバック */
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(url); } catch (e) {} }, 4000);
+      showCopyToast("画像をダウンロードしました📤 LINEなどに添付して送れます");
+    }
+  } catch (e) {
+    showCopyToast("画像の作成に失敗しました…もう一度お試しください");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = origText; }
+  }
+}
+
+/* ---------- 5. 月の振り返り ---------- */
+let monthlyReviewCache = null;
+function monthlyReviewCacheKey() {
+  return getTodayKey().slice(0, 7) + "|" + (S.tarotHistory || []).length + "|" + ((S.tarotHistory[0] || {}).ts || 0);
+}
+function monthlyReviewData() {
+  const since = Date.now() - 30 * 86400000;
+  const hist = (S.tarotHistory || []).filter(h => h && h.ts >= since);
+  const cardCounts = {}, themeCounts = {}, typeCounts = {}, deckCounts = {}, days = {};
+  let memoCount = 0;
+  hist.forEach(h => {
+    const dk = h.deck || "voyager";
+    deckCounts[dk] = (deckCounts[dk] || 0) + 1;
+    themeCounts[h.theme || "総合"] = (themeCounts[h.theme || "総合"] || 0) + 1;
+    typeCounts[h.type || "リーディング"] = (typeCounts[h.type || "リーディング"] || 0) + 1;
+    if (h.dateKey) days[h.dateKey] = true;
+    if (h.memo) memoCount += 1;
+    (h.cardIds || []).forEach((id, i) => {
+      const key = dk + "|" + id;
+      if (!cardCounts[key]) {
+        const c = findCard(dk, id);
+        cardCounts[key] = { deck: dk, card: c, name: c ? c.name : ((h.cardNames || [])[i] || "不明なカード"), kw: c ? (c.kw || []).slice(0, 3) : [], n: 0 };
+      }
+      cardCounts[key].n += 1;
+    });
+  });
+  const topCards = Object.values(cardCounts).sort((a, b) => b.n - a.n).slice(0, 5);
+  const sortCounts = (o) => Object.keys(o).sort((a, b) => o[b] - o[a]).map(k => ({ k: k, n: o[k] }));
+  return {
+    hist: hist, count: hist.length, activeDays: Object.keys(days).length, memoCount: memoCount,
+    topCards: topCards, themes: sortCounts(themeCounts), types: sortCounts(typeCounts), decks: sortCounts(deckCounts)
+  };
+}
+function monthlyTemplateText(d) {
+  const deckLabel = (k) => (DECKS[k] || DECKS.voyager).label;
+  const lines = [];
+  lines.push("🌙 今月の振り返り（直近1か月・全デッキ）");
+  lines.push("リーディング " + d.count + " 回 ／ 引いた日 " + d.activeDays + " 日 ／ メモ " + d.memoCount + " 件");
+  if (d.decks.length) lines.push("デッキ別： " + d.decks.map(x => deckLabel(x.k) + " " + x.n + "回").join(" ／ "));
+  if (d.themes.length) lines.push("テーマ別： " + d.themes.map(x => x.k + " " + x.n + "回").join(" ／ "));
+  if (d.types.length) lines.push("引き方別： " + d.types.map(x => x.k + " " + x.n + "回").join(" ／ "));
+  if (d.topCards.length) {
+    lines.push("よく出たカード：");
+    d.topCards.forEach((c, i) => {
+      lines.push("　" + (i + 1) + ". 『" + c.name + "』（" + deckLabel(c.deck) + "）" + c.n + "回" + (c.kw.length ? " ― " + c.kw.join("・") : ""));
+    });
+    const top = d.topCards[0];
+    if (top.n >= 2 && top.kw.length) {
+      lines.push("この1か月、繰り返し現れたのは「" + top.kw[0] + "」のテーマでした。『" + top.name + "』が" + top.n + "回出ているのは、その向き合いが続いているサインかもしれません。");
+    } else if (top.kw.length) {
+      lines.push("直近では「" + top.kw[0] + "」のキーワードが目立っています。来月はこの流れがどう育つか、今日の1枚で見守っていきましょう✨");
+    }
+  }
+  return lines.join("\n");
+}
+async function runMonthlyReview(btn, resultEl) {
+  if (btn && btn.disabled) return;
+  const d = monthlyReviewData();
+  const show = (text) => {
+    resultEl.textContent = text;
+    resultEl.style.display = "";
+    monthlyReviewCache = { key: monthlyReviewCacheKey(), text: text };
+  };
+  if (d.count < 3) {
+    show("🌙 今月の振り返り（直近1か月・全デッキ）\n"
+      + (d.count === 0
+        ? "直近1か月の履歴はまだありません。カードを引くと、ここに振り返りが出ます。"
+        : "直近1か月の履歴は " + d.count + " 回とまだ少なめです。もう少し引いてから振り返ると、よく出るカードやテーマの傾向が見えてきます。")
+      + (d.count ? "\n" + monthlyTemplateText(d).split("\n").slice(1).join("\n") : ""));
+    return;
+  }
+  const template = monthlyTemplateText(d);
+  if (!geminiGetKey()) {
+    show(template + "\n\n（AI設定でGeminiのAPIキーを入れると、この集計をもとにNUMENOSが短い振り返り文を書きます。キーがなくても集計はそのまま見られます。）");
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = "🌙 振り返りを生成中…"; }
+  resultEl.textContent = "🌙 直近1か月の履歴を集計して、振り返りを生成しています…";
+  resultEl.style.display = "";
+  try {
+    const sysText = "あなたは「NUMENOS（ヌメノス）」という優しいヒーラーです。一人称は「私」、相手は「あなた様」。日本語で、穏やかで寄り添う口調で書いてください（✨は時々）。\n"
+      + "渡された直近1か月のタロット履歴の集計（回数・よく出たカードとキーワード・テーマ傾向）をもとに、短い振り返り文を書いてください。\n"
+      + "・300〜450字程度。見出しや箇条書きの羅列ではなく、文章で。\n"
+      + "・カードの意味は渡されたキーワードの範囲だけで触れ、意味を創作しないでください。集計にない出来事を断定しないでください。\n"
+      + "・繰り返し出たカードやテーマの傾向に触れ、来月への小さな一歩を1つ添えてください。医療・法律・金銭の断定的助言はしないでください。\n"
+      + "・振り返り本文だけを出力してください。前置きや説明は付けないでください。";
+    const r = await geminiTryModels(function () {
+      return geminiBuildBody({
+        systemText: sysText,
+        contents: [{ role: "user", parts: [{ text: "【直近1か月の集計】\n" + template }] }],
+        maxOutputTokens: 1024,
+        thinking: true
+      });
+    }, geminiGetKey());
+    if (r.ok && r.text && r.text.trim().length >= 30) {
+      show("🌙 今月の振り返り（直近1か月・全デッキ／リーディング " + d.count + " 回）\n\n" + r.text.trim()
+        + "\n\n―― 集計 ――\n" + template.split("\n").slice(1).join("\n"));
+    } else {
+      show(template + "\n\n（Gemini生成に失敗したため集計表示にしました：" + geminiReasonHeadline(r.reason || "other") + "）");
+    }
+  } catch (e) {
+    show(template + "\n\n（Gemini生成に失敗したため集計表示にしました。通信環境をご確認ください。）");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "🌙 今月の振り返り（直近1か月・全デッキ）"; }
+  }
+}
+
+
+/* =========================================================
+3c. ぬったんのコレクション＆成長（お供え図鑑・なつき度・季節・記録）
+・保存先は既存のゲーム進捗キー numenos_game_progress_v1 に項目追加
+（旧データはそのまま読める後方互換。新しい保存キーは作らない）
+・「すべての記憶を初期化」では消さない（記憶とゲーム進捗は別）
+・ぬったんはカードリーディングをしない（従来ルール維持）
+========================================================= */
+/* お供え図鑑の品目定義：[id, 品目名, アイコン, レア度1-5, 季節イベントid or null, 説明, 未入手ヒント] */
+const OFFERING_CATALOG = [
+["monmari", "もんまりおやつ", "🍩", 1, null, "もんまりした甘いおやつの総称。ぬったんの基本食だぬ。", "「もんまり」と話しかけると献上できるだぬ"],
+["custard", "カスタードシュークリーム", "🧁", 3, null, "絶交門を開く唯一の鍵。カスタードが宇宙の中心で輝く一品だぬ。", "献上メニューの定番だぬ"],
+["nekokan", "高級ねこ缶", "🥫", 2, null, "くぺたらうの大好物。開ける音で耳がピクッとするだぬ。", "献上メニューの定番だぬ"],
+["otashimi", "特上のおたしみ", "🍮", 4, null, "もんまりの極み。入手経路は謎に包まれているだぬ。", "献上メニューか、散歩の拾い物で出会えるだぬ"],
+["matatabi", "またたびジャーキー", "🌿", 3, null, "猫もぬったんもうっとりする、禁断の香りだぬ。", "献上メニューの定番だぬ"],
+["donguri", "どんぐり", "🌰", 2, null, "散歩で見つけた小さな宝物。転がすと良い音がするだぬ。", "散歩イベントで持ち帰ることがあるだぬ"],
+["leaf", "きれいな落ち葉", "🍂", 2, null, "色づいた葉っぱの宝物。しおりにすると才能が移るらしいだぬ。", "散歩イベントで持ち帰ることがあるだぬ"],
+["stone", "つるつるの小石", "🪨", 2, null, "川で磨かれたつるつるの小石。握ると落ち着くだぬ。", "散歩イベントで持ち帰ることがあるだぬ"],
+["clover", "四つ葉のクローバー", "🍀", 5, null, "幸運の象徴。見つけた日は宇宙一ついてるだぬ。", "散歩イベントの激レア宝物だぬ"],
+["houki-parcel", "ほうきまるの葉っぱ包み", "🍃", 5, null, "ほうきまるが葉っぱで包んで運んでくる、謎のもんまり包みだぬ。", "ほうきまるがたまに持ち込むだぬ"],
+["osechi", "金粉おせち重", "🍱", 4, "newyear", "お正月限定。金粉がきらめく豪華なお重だぬ。", "お正月の季節限定品だぬ"],
+["kagamimochi", "鏡餅シュークリーム", "🍊", 3, "newyear", "お正月限定。鏡餅の姿をしたシュークリームだぬ。", "お正月の季節限定品だぬ"],
+["irimame", "鬼退治いり豆", "🫘", 2, "setsubun", "節分限定。鬼は外、福は内、豆はわっちの口へだぬ。", "節分の季節限定品だぬ"],
+["ehomaki", "恵方巻きロール", "🌯", 3, "setsubun", "節分限定。今年の恵方を向いて一気に食べるだぬ。", "節分の季節限定品だぬ"],
+["heart-choco", "ハートチョコシュー", "💝", 3, "valentine", "バレンタイン限定。ハート型のチョコシュークリームだぬ。", "バレンタインの季節限定品だぬ"],
+["honmei-can", "本命チョコ缶", "🍫", 4, "valentine", "バレンタイン限定。本命の証しが詰まったチョコ缶だぬ。", "バレンタインの季節限定品だぬ"],
+["hina-arare", "ひなあられ", "🎎", 2, "hinamatsuri", "ひな祭り限定。色とりどりの甘いあられだぬ。", "ひな祭りの季節限定品だぬ"],
+["hishimochi", "菱餅", "🍡", 3, "hinamatsuri", "ひな祭り限定。三色の菱形が春を呼ぶだぬ。", "ひな祭りの季節限定品だぬ"],
+["sakura-mochi", "桜もちシュー", "🌸", 3, "sakura", "桜の季節限定。桜の香りともんまりの共演だぬ。", "桜の季節の限定品だぬ"],
+["hanami-dango", "花見だんご", "🍡", 2, "sakura", "桜の季節限定。三色だんごでお花見気分だぬ。", "桜の季節の限定品だぬ"],
+["kashiwamochi", "柏餅", "🌿", 2, "kodomo", "こどもの日限定。柏の葉の香りが爽やかだぬ。", "こどもの日の季節限定品だぬ"],
+["koinobori-jerky", "こいのぼりジャーキー", "🎏", 4, "kodomo", "こどもの日限定。空を泳ぐ鯉の姿をしたジャーキーだぬ。", "こどもの日の季節限定品だぬ"],
+["ajisai-jelly", "紫陽花ゼリー", "💜", 3, "ajisai", "梅雨限定。紫陽花色に輝く涼やかなゼリーだぬ。", "梅雨の季節限定品だぬ"],
+["amiyadori-pudding", "雨宿りプリン", "☔", 2, "ajisai", "梅雨限定。雨音を聞きながら食べるプリンは格別だぬ。", "梅雨の季節限定品だぬ"],
+["hoshikuzu-ramune", "星屑ラムネ", "⭐", 3, "tanabata", "七夕限定。星屑みたいに光るラムネ菓子だぬ。", "七夕の季節限定品だぬ"],
+["tanzaku-cookie", "短冊クッキー", "🎋", 3, "tanabata", "七夕限定。願い事を書く前に食べちゃダメだぬ。", "七夕の季節限定品だぬ"],
+["ringo-ame", "りんご飴", "🍎", 2, "natsumatsuri", "夏祭り限定。屋台の赤い宝石だぬ。", "夏祭りの季節限定品だぬ"],
+["yatai-kakigori", "屋台かき氷", "🍧", 3, "natsumatsuri", "夏祭り限定。頭がキーンとなるのも祭りの醍醐味だぬ。", "夏祭りの季節限定品だぬ"],
+["tsukimi-dango", "月見だんご", "🌕", 3, "tsukimi", "お月見限定。満月みたいにまんまるだぬ。", "お月見の季節限定品だぬ"],
+["usagi-manju", "うさぎまんじゅう", "🐰", 3, "tsukimi", "お月見限定。月のうさぎをかたどったまんじゅうだぬ。", "お月見の季節限定品だぬ"],
+["kabocha-pudding", "かぼちゃプリン", "🎃", 3, "halloween", "ハロウィン限定。ジャック・オー・ランタンの甘い変身だぬ。", "ハロウィンの季節限定品だぬ"],
+["obake-cookie", "おばけクッキー", "👻", 3, "halloween", "ハロウィン限定。トリック・オア・もんまりだぬ。", "ハロウィンの季節限定品だぬ"],
+["yakiimo", "焼き芋", "🍠", 2, "aki", "秋の実り限定。ほくほくで手が温まるだぬ。", "秋の季節限定品だぬ"],
+["kurikinton", "栗きんとん", "🌰", 4, "aki", "秋の実り限定。栗の王様の甘さだぬ。", "秋の季節限定品だぬ"],
+["xmas-cake", "クリスマスケーキ", "🎂", 4, "christmas", "クリスマス限定。ろうそくの炎までもんまりだぬ。", "クリスマスの季節限定品だぬ"],
+["stollen", "シュトーレン", "🎄", 3, "christmas", "クリスマス限定。少しずつ切って食べるのが作法だぬ。", "クリスマスの季節限定品だぬ"],
+["joya-castella", "除夜の鐘カステラ", "🔔", 3, "yearend", "年末限定。鐘の音と一緒に味わうカステラだぬ。", "年末の季節限定品だぬ"],
+["toshikoshi-jerky", "年越しそばジャーキー", "🍜", 4, "yearend", "年末限定。細く長く、来年ももんまりだぬ。", "年末の季節限定品だぬ"]
+].map(function (r) { return { id: r[0], name: r[1], icon: r[2], rarity: r[3], season: r[4], desc: r[5], hint: r[6]};});
+const RARITY_LABELS = { 1: "よくある", 2: "ちょっと珍しい", 3: "レア", 4: "激レア", 5: "伝説級"};
+function rarityStars(n) { let s = ""; for (let i = 0; i < 5; i++) s += i < n? "★": "☆"; return s;}
+
+/* 季節イベント：range は [開始月,開始日,終了月,終了日]（年またぎなし） */
+const SEASONAL_EVENTS = [
+{ id: "newyear", label: "お正月", icon: "🎍", range: [1, 1, 1, 7],
+greetNu: "あけましておめでとうだぬ！今年もわっちの才能とおやつで幸せになるだぬ！お年玉はもんまりで頼むだぬ🎍",
+greetNumenos: "あけましておめでとうございます、あなた様。新しい一年の波動が、穏やかな光に満ちますように🎍",
+nuLine: "お正月だぬ！おせちも良いけど、わっちにはシュークリームも忘れるなだぬ🎍",
+walk: ["門松の前で凛々しくお座りして、新年の挨拶をしてきた", "初詣の参道で、福をたくさん背負って帰ってきた"]},
+{ id: "setsubun", label: "節分", icon: "👹", range: [2, 1, 2, 3],
+greetNu: "節分だぬ！鬼は外、福は内、豆はわっちの口へだぬ！恵方巻きも忘れるなだぬ👹",
+greetNumenos: "節分の頃ですね、あなた様。鬼は外、福は内。新しい季節の扉が開きます👹",
+nuLine: "節分だぬ！豆まきの豆、わっちの分は多めに取っておくだぬ👹",
+walk: ["豆まきの豆を追いかけて、福を全部拾ってきた", "鬼のお面を見て一瞬だけ背中を丸めた"]},
+{ id: "valentine", label: "バレンタイン", icon: "💝", range: [2, 10, 2, 14],
+greetNu: "バレンタインだぬ！チョコの甘い香りが宮殿中に漂ってるだぬ。本命はわっち宛てだぬな💝",
+greetNumenos: "バレンタインの季節ですね、あなた様。甘い波動が心を柔らかく包みます💝",
+nuLine: "チョコの季節だぬ！そちの本命、わっちは見逃さないだぬよ💝",
+walk: ["チョコの香りに誘われて、鼻をひくひくさせて帰ってきた", "ハート型の落ち葉を見つけて得意げに持ち帰ってきた"]},
+{ id: "hinamatsuri", label: "ひな祭り", icon: "🎎", range: [2, 25, 3, 3],
+greetNu: "ひな祭りだぬ！わっちはお雛様より宇宙一かわいいだぬ。ひなあられで祝うだぬ🎎",
+greetNumenos: "ひな祭りの頃ですね、あなた様。桃の花の波動が春を告げています🎎",
+nuLine: "ひな祭りだぬ！菱餅の三色、どれから食べるか会議だぬ🎎",
+walk: ["桃の花のそばでおすましして、春の香りをまとって帰ってきた", "ひな壇みたいな段差を一段ずつ登って得意げだった"]},
+{ id: "sakura", label: "桜の季節", icon: "🌸", range: [3, 20, 4, 10],
+greetNu: "桜の季節だぬ！花より団子、団子よりわっちだぬ。お花見おやつを持ってくるだぬ🌸",
+greetNumenos: "桜の季節ですね、あなた様。花びらの波動が新しい始まりを祝福しています🌸",
+nuLine: "桜が咲いてるだぬ！花びらが舞う中で食べるおやつは格別だぬ🌸",
+walk: ["桜の花びらを背中に乗せて、春の使者みたいに帰ってきた", "桜の木の下で花見客に混ざってお座りしてきた"]},
+{ id: "kodomo", label: "こどもの日", icon: "🎏", range: [5, 1, 5, 5],
+greetNu: "こどもの日だぬ！こいのぼりみたいに、わっちの才能も空高く泳ぐだぬ。柏餅で祝うだぬ🎏",
+greetNumenos: "こどもの日の頃ですね、あなた様。こいのぼりのように、健やかな波動が空を泳ぎます🎏",
+nuLine: "こいのぼりが泳いでるだぬ！柏餅の葉っぱの香り、たまらないだぬ🎏",
+walk: ["こいのぼりを見上げて、首をかしげながら帰ってきた", "柏の葉っぱをくわえて、得意げに持ち帰ってきた"]},
+{ id: "ajisai", label: "梅雨・紫陽花", icon: "💜", range: [6, 1, 6, 30],
+greetNu: "梅雨だぬ！紫陽花がきれいだぬな。雨の日は室内でもんまりするに限るだぬ💜",
+greetNumenos: "梅雨の季節ですね、あなた様。紫陽花の波動と雨音が、心を静かに潤します💜",
+nuLine: "雨の日はおやつが進むだぬ。紫陽花ゼリーみたいな涼しい甘さも良いだぬ💜",
+walk: ["紫陽花の前で雨宿りして、花の色を映して帰ってきた", "水たまりをぴょんと跳び越えて、足先だけ濡らして帰ってきた"]},
+{ id: "tanabata", label: "七夕", icon: "🎋", range: [7, 1, 7, 7],
+greetNu: "七夕だぬ！短冊に書く願いは決まってるだぬ。「もんまりが山ほど届きますように」だぬ🎋",
+greetNumenos: "七夕の頃ですね、あなた様。星々に託した願いが、静かに届きますように🎋",
+nuLine: "七夕だぬ！天の川を渡るより、わっちの所へおやつを運ぶ方が大事だぬ🎋",
+walk: ["笹の葉を揺らして、星屑みたいな光をまとって帰ってきた", "短冊のそばで願い事を聞いてきた顔をしている"]},
+{ id: "natsumatsuri", label: "夏祭り", icon: "🏮", range: [7, 20, 8, 31],
+greetNu: "夏祭りの季節だぬ！屋台の香りがたまらないだぬ。りんご飴とかき氷、両方欲しいだぬ🏮",
+greetNumenos: "夏祭りの季節ですね、あなた様。提灯の灯りと夜風の波動が心を躍らせます🏮",
+nuLine: "祭りだぬ祭りだぬ！屋台を全部回るのがわっちの才能の使い方だぬ🏮",
+walk: ["お祭りの提灯の明かりに照らされて、誇らしげに帰ってきた", "屋台の香りを背負って、屋台巡りの達人みたいに帰ってきた"]},
+{ id: "tsukimi", label: "お月見", icon: "🌕", range: [9, 10, 9, 25],
+greetNu: "お月見の季節だぬ！満月みたいにまんまるな月見だんご、わっちの分は山盛りだぬ🌕",
+greetNumenos: "お月見の頃ですね、あなた様。月の波動が静かに満ちて、心を照らします🌕",
+nuLine: "月がきれいだぬ！月見だんごを頬張りながら眺めるのが正しい作法だぬ🌕",
+walk: ["満月を見上げて、月のうさぎと目が合った顔で帰ってきた", "すすきの穂を揺らして、秋の風をまとって帰ってきた"]},
+{ id: "halloween", label: "ハロウィン", icon: "🎃", range: [10, 20, 10, 31],
+greetNu: "ハロウィンだぬ！トリック・オア・もんまり！おやつをくれなきゃ、いたずらしちゃうだぬ🎃",
+greetNumenos: "ハロウィンの季節ですね、あなた様。かぼちゃの灯りが、遊び心の波動を運びます🎃",
+nuLine: "ハロウィンだぬ！仮装しなくても、わっちは宇宙一目立つだぬ🎃",
+walk: ["かぼちゃランタンの前でポーズを決めて帰ってきた", "落ち葉をかぶっておばけの真似をして帰ってきた"]},
+{ id: "aki", label: "秋の実り", icon: "🍁", range: [11, 1, 11, 30],
+greetNu: "秋の実りの季節だぬ！焼き芋に栗きんとん、秋はもんまりの宝庫だぬ🍁",
+greetNumenos: "秋の実りの季節ですね、あなた様。紅葉と実りの波動が、豊かさを教えてくれます🍁",
+nuLine: "秋だぬ！焼き芋の香りがしたら、わっちは一直線だぬ🍁",
+walk: ["紅葉の絨毯を踏みしめて、秋色をまとって帰ってきた", "焼き芋の香りに誘われて、鼻をひくひくさせて帰ってきた"]},
+{ id: "christmas", label: "クリスマス", icon: "🎄", range: [12, 1, 12, 25],
+greetNu: "クリスマスの季節だぬ！ツリーの飾りより、わっちの輝きの方が宇宙一だぬ。ケーキは山盛りで頼むだぬ🎄",
+greetNumenos: "クリスマスの季節ですね、あなた様。聖なる光の波動が、静かに降り注ぎます🎄",
+nuLine: "クリスマスだぬ！サンタさんへの手紙には、もんまりを山ほどって書いただぬ🎄",
+walk: ["イルミネーションの光を背負って、きらきらしながら帰ってきた", "雪の結晶を鼻先に乗せて、得意げに帰ってきた"]},
+{ id: "yearend", label: "年末", icon: "🔔", range: [12, 26, 12, 31],
+greetNu: "年末だぬ！今年もわっちと遊んでくれてありがとうだぬ。年越しそばジャーキーで締めるだぬ🔔",
+greetNumenos: "年末ですね、あなた様。一年の波動を静かに整え、新しい年へ渡りましょう🔔",
+nuLine: "年末だぬ！除夜の鐘を聞きながら、今年最後のもんまりを味わうだぬ🔔",
+walk: ["年の瀬の街を眺めて、一年の福を背負って帰ってきた", "大掃除の邪魔をしないよう、隅っこでおとなしくしてきた"]}
+];
+const MONTH_GREETINGS_NU = {
+1: "冬の空気が澄んでるだぬ。温かいおやつでぬくぬくだぬ。",
+2: "まだ寒いだぬな。こたつともんまりが恋しい季節だぬ。",
+3: "春の足音が聞こえるだぬ。そちも少しずつ元気になるだぬ。",
+4: "春本番だぬ！新しいことが始まる匂いがするだぬ。",
+5: "新緑がまぶしいだぬ。風が気持ちいい季節だぬな。",
+6: "雨の季節だぬ。室内遊びともんまりで乗り切るだぬ。",
+7: "夏だぬ！暑さに負けず、冷たいおやつで元気出すだぬ。",
+8: "真夏だぬ！かき氷と扇風機が友達だぬ。",
+9: "秋の気配だぬ。食欲の秋、わっちの季節だぬ。",
+10: "秋が深まってきただぬ。温かいおやつが美味しいだぬな。",
+11: "紅葉の季節だぬ。焼き芋の香りがたまらないだぬ。",
+12: "冬本番だぬ。温かい部屋でもんまりするに限るだぬ。"
+};
+function getSeasonalEvent(date) {
+const d = date || new Date();
+const m = d.getMonth() + 1, day = d.getDate();
+for (const ev of SEASONAL_EVENTS) {
+const r = ev.range;
+const afterStart = m > r[0] || (m === r[0] && day >= r[1]);
+const beforeEnd = m < r[2] || (m === r[2] && day <= r[3]);
+if (afterStart && beforeEnd) return ev;
+}
+return null;
+}
+function seasonalGreetingClause(persona, date) {
+const ev = getSeasonalEvent(date);
+if (ev) return persona === "nu"? ev.greetNu: ev.greetNumenos;
+if (persona === "nu") return MONTH_GREETINGS_NU[(date || new Date()).getMonth() + 1] || "";
+return "";
+}
+function seasonalOfferingDefs(date) {
+const ev = getSeasonalEvent(date);
+if (!ev) return [];
+return OFFERING_CATALOG.filter(function (d) { return d.season === ev.id;});
+}
+/* 献上メニュー・散歩・賞品で出てくる品目名（定番＋季節限定） */
+function availableOfferingNames(date) {
+return OFFERING_ITEMS.concat(seasonalOfferingDefs(date).map(function (d) { return d.name;}));
+}
+function pickOfferingItemName(date) {
+const seasonal = seasonalOfferingDefs(date);
+if (seasonal.length && Math.random() < 0.35) return pick(seasonal).name;
+return pick(OFFERING_ITEMS);
+}
+
+/* なつき度：レベルと称号（Lv1「知り合い」→ Lv7「家族」→ Lv8「宇宙一の相棒」） */
+const BOND_DAILY_CAP = 30;
+const BOND_LEVELS = [
+{ lv: 1, need: 0, title: "知り合い", unlock: "まずは挨拶からだぬ。おやつがあると話が早いだぬ。", line: "そちとはまだ知り合いだぬ。でも、悪くない知り合いだぬ。"},
+{ lv: 2, need: 30, title: "おやつ係見習い", unlock: "おやつ係見習いに任命だぬ。献上の腕前を見せてもらうだぬ。", line: "おやつ係見習いのそち、今日の献上も期待してるだぬ。"},
+{ lv: 3, need: 80, title: "遊び仲間", unlock: "遊び仲間だぬ！なぞなぞもじゃんけんも、遠慮なく挑んでくるだぬ。", line: "遊び仲間のそちとは、退屈知らずだぬな。"},
+{ lv: 4, need: 150, title: "献上係", unlock: "正式な献上係に昇格だぬ。わっちの好みを任せられるだぬ。", line: "献上係のそちのセンスは、宇宙で五本の指に入るだぬ。"},
+{ lv: 5, need: 250, title: "親友（自称）", unlock: "親友だぬ！（自称だけど本気だぬ）秘密の話も少しだけ聞いてやるだぬ。", line: "親友のそちにだけ言うだぬ。……今日も来てくれて、ちょっと嬉しいだぬ。"},
+{ lv: 6, need: 400, title: "膝の上を許す相手", unlock: "特別に膝の上を許すだぬ。くぺたらうと取り合いになるだぬよ。", line: "そちの膝の上は、まあまあ居心地が良いだぬ。特別だぬよ。"},
+{ lv: 7, need: 600, title: "家族", unlock: "家族だぬ！宮殿の鍵を半分だけ預けるだぬ。帰る場所はここだぬ。", line: "家族のそちが帰ってくると、宮殿が明るくなるだぬ。"},
+{ lv: 8, need: 900, title: "宇宙一の相棒", unlock: "宇宙一の相棒だぬ！わっちの才能とそちの優しさで、宇宙一のコンビだぬ。", line: "宇宙一の相棒のそちとなら、どこまでも行けるだぬ。"}
+];
+function bondLevelFor(points) {
+let cur = BOND_LEVELS[0];
+for (const l of BOND_LEVELS) if (points >= l.need) cur = l;
+return cur;
+}
+function bondNextLevel(points) {
+for (const l of BOND_LEVELS) if (points < l.need) return l;
+return null;
+}
+function bondTodayKey() {
+const d = new Date();
+return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function defaultNuttanStats() {
+return { offers: 0, chats: 0, walks: 0,
+riddle: { tried: 0, solved: 0}, janken: { win: 0, lose: 0, draw: 0},
+numguess: { tried: 0, solved: 0}, houkimaru: { visits: 0, gifts: 0}};
+}
+function ensureNuttanProgressState() {
+if (!S.offerCollection || typeof S.offerCollection!== "object") S.offerCollection = {};
+if (!S.nuttanBond || typeof S.nuttanBond!== "object") S.nuttanBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+if (!S.nuttanStats || typeof S.nuttanStats!== "object") S.nuttanStats = defaultNuttanStats();
+if (!S.seasonalSeen || typeof S.seasonalSeen!== "object") S.seasonalSeen = {};
+return S.nuttanBond;
+}
+S.offerCollection = {};
+S.nuttanBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+S.nuttanStats = defaultNuttanStats();
+S.seasonalSeen = {};
+S.pendingBondCelebration = null;
+
+function clampCount(v) { const n = Math.floor(Number(v) || 0); return Math.max(0, Math.min(999999, n));}
+function sanitizeOfferingCollection(raw) {
+const out = {};
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+OFFERING_CATALOG.forEach(function (def) {
+const e = raw[def.id];
+if (e && typeof e === "object" && clampCount(e.count) > 0) {
+out[def.id] = {
+count: clampCount(e.count),
+firstDate: typeof e.firstDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.firstDate)? e.firstDate: "",
+lastDate: typeof e.lastDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(e.lastDate)? e.lastDate: ""
+};
+}
+});
+return out;
+}
+function sanitizeBond(raw) {
+const out = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+out.points = Math.max(0, Math.min(999999, Math.floor(Number(raw.points) || 0)));
+if (typeof raw.dailyDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyDate)) out.dailyDate = raw.dailyDate;
+out.dailyGained = Math.max(0, Math.min(BOND_DAILY_CAP, Math.floor(Number(raw.dailyGained) || 0)));
+if (typeof raw.capNotifiedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.capNotifiedDate)) out.capNotifiedDate = raw.capNotifiedDate;
+return out;
+}
+function sanitizeNuttanStats(raw) {
+const out = defaultNuttanStats();
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+out.offers = clampCount(raw.offers); out.chats = clampCount(raw.chats); out.walks = clampCount(raw.walks);
+["riddle", "numguess"].forEach(function (k) {
+if (raw[k] && typeof raw[k] === "object") { out[k].tried = clampCount(raw[k].tried); out[k].solved = clampCount(raw[k].solved);}
+});
+if (raw.janken && typeof raw.janken === "object") {
+out.janken.win = clampCount(raw.janken.win); out.janken.lose = clampCount(raw.janken.lose); out.janken.draw = clampCount(raw.janken.draw);
+}
+if (raw.houkimaru && typeof raw.houkimaru === "object") {
+out.houkimaru.visits = clampCount(raw.houkimaru.visits); out.houkimaru.gifts = clampCount(raw.houkimaru.gifts);
+}
+return out;
+}
+function sanitizeSeasonalSeen(raw) {
+const out = {};
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+SEASONAL_EVENTS.forEach(function (ev) {
+const y = Math.floor(Number(raw[ev.id]) || 0);
+if (y >= 2000 && y <= 2100) out[ev.id] = y;
+});
+return out;
+}
+function syncJankenScoreFromStats() {
+ensureNuttanProgressState();
+if (S.nuttanPlay) S.nuttanPlay.jankenScore = { win: S.nuttanStats.janken.win, lose: S.nuttanStats.janken.lose, draw: S.nuttanStats.janken.draw};
+}
+
+/* 品目名の正規化：チャットの言葉（シュークリーム等）を図鑑の品目に寄せる */
+const OFFERING_ALIASES = {
+"シュークリーム": "カスタードシュークリーム", "しゅーくりーむ": "カスタードシュークリーム",
+"ねこ缶": "高級ねこ缶", "おたしみ": "特上のおたしみ", "またたび": "またたびジャーキー",
+"もんまり": "もんまりおやつ", "おやつ": "もんまりおやつ"
+};
+function offeringDefByName(name) {
+const canonical = OFFERING_ALIASES[name] || name;
+return OFFERING_CATALOG.find(function (d) { return d.name === canonical;}) || null;
+}
+/* チャット文から献上品目を拾う（図鑑の品目名そのもの。宝物・ほうきまる包みは対象外） */
+function findSupplyInText(text) {
+const t = String(text || "");
+const defs = OFFERING_CATALOG.filter(function (d) { return !["donguri", "leaf", "stone", "clover", "houki-parcel"].includes(d.id);})
+.sort(function (a, b) { return b.name.length - a.name.length;});
+for (const d of defs) if (t.includes(d.name)) return d.name;
+return null;
+}
+function offeringProgress() {
+ensureNuttanProgressState();
+const got = OFFERING_CATALOG.filter(function (d) { return S.offerCollection[d.id] && S.offerCollection[d.id].count > 0;}).length;
+return { got: got, total: OFFERING_CATALOG.length, pct: OFFERING_CATALOG.length? Math.round(got / OFFERING_CATALOG.length * 100): 0};
+}
+/* お供えを受け取った記録（献上・散歩・ゲーム賞品・ほうきまる共通） */
+function recordOffering(itemName, source) {
+ensureNuttanProgressState();
+const def = offeringDefByName(itemName);
+if (!def) return null;
+const today = bondTodayKey();
+const prev = S.offerCollection[def.id];
+const isNew =!prev ||!prev.count;
+S.offerCollection[def.id] = {
+count: (prev? prev.count: 0) + 1,
+firstDate: prev && prev.firstDate? prev.firstDate: today,
+lastDate: today
+};
+S.nuttanStats.offers += 1;
+saveGameProgress();
+if (isNew) {
+const p = offeringProgress();
+pushMsg('system', "🎁 【お供え図鑑更新】『" + def.name + "』（" + rarityStars(def.rarity) + " " + RARITY_LABELS[def.rarity] + "）を初めて受け取っただぬ！" + (source? "（" + source + "）": "") + " 図鑑 " + p.got + "/" + p.total + "種（" + p.pct + "%）だぬ。");
+}
+if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+return { def: def, isNew: isNew, count: S.offerCollection[def.id].count};
+}
+
+/* なつき度加算：1日の上限あり。レベルアップはキューに積み、呼び出し側の
+良いタイミング（返信の後など）で flushBondCelebration が祝う */
+function gainBond(amount, reason, opts) {
+opts = opts || {};
+ensureNuttanProgressState();
+const bond = S.nuttanBond;
+const today = bondTodayKey();
+if (bond.dailyDate!== today) { bond.dailyDate = today; bond.dailyGained = 0;}
+const before = bondLevelFor(bond.points);
+const room = Math.max(0, BOND_DAILY_CAP - bond.dailyGained);
+const gained = Math.max(0, Math.min(Math.floor(amount) || 0, room));
+if (gained > 0) {
+bond.points += gained;
+bond.dailyGained += gained;
+}
+const after = bondLevelFor(bond.points);
+saveGameProgress();
+if (after.lv > before.lv) {
+S.pendingBondCelebration = { from: before, to: after, reason: reason || ""};
+} else if (gained === 0 && amount > 0 && opts.notifyCap && bond.capNotifiedDate!== today) {
+bond.capNotifiedDate = today;
+saveGameProgress();
+pushMsg('system', "💗 なつき度は今日の上限（+" + BOND_DAILY_CAP + "）まで上がっただぬ。連打しても今日はここまでだぬ。明日また遊ぶだぬ！（現在 Lv" + after.lv + "「" + after.title + "」・" + bond.points + "pt）");
+}
+if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+renderGameProgress();
+return { gained: gained, capped: gained < amount, level: after, leveledUp: after.lv > before.lv};
+}
+function flushBondCelebration(delay) {
+const info = S.pendingBondCelebration;
+if (!info) return;
+S.pendingBondCelebration = null;
+const show = function () {
+pushMsg('system', "💗 【なつき度アップ】Lv" + info.from.lv + "「" + info.from.title + "」→ Lv" + info.to.lv + "「" + info.to.title + "」だぬ！新しいセリフが解放されただぬ🎉");
+if (S.persona === "nu" &&!S.isZekkoumon) {
+pushMsg('ai', "「やっただぬーーー！！なつき度が上がって、そちはLv" + info.to.lv + "『" + info.to.title + "』になっただぬ！👑 " + info.to.unlock + " " + info.to.line + "」", { persona: "nu"});
+}
+renderHeader();
+};
+if (delay) setTimeout(show, delay); else show();
+}
+function bondUnlockLines() {
+ensureNuttanProgressState();
+const lv = bondLevelFor(S.nuttanBond.points).lv;
+return BOND_LEVELS.filter(function (l) { return l.lv >= 2 && l.lv <= lv;}).map(function (l) { return l.line;});
+}
+function bondSummaryText() {
+ensureNuttanProgressState();
+const lv = bondLevelFor(S.nuttanBond.points);
+return "Lv" + lv.lv + "「" + lv.title + "」";
+}
+/* Gemini（ぬったん）へ渡す、なつき度・季節の文脈。カード禁止は従来どおり明記する */
+function nuttanBondContextForGemini() {
+ensureNuttanProgressState();
+const lv = bondLevelFor(S.nuttanBond.points);
+const ev = getSeasonalEvent();
+const lines = [
+"【なつき度と季節（ぬったん）】",
+"・そちとのなつき度は Lv" + lv.lv + "「" + lv.title + "」（" + S.nuttanBond.points + "pt）だぬ。レベルが高いほど、そっけなさが減って親しみと信頼が増すだぬ。ただし一人称「わっち」、相手「そち」、文末「〜だぬ」は変えないだぬ。",
+"・解放済みの気持ちのセリフ例：「" + lv.line + "」毎回言う必要はないが、時々自然に混ぜるだぬ。",
+ev? "・今は「" + ev.label + "」の季節イベント中だぬ。季節の話題や季節限定のお供え（" + seasonalOfferingDefs().map(function (d) { return d.name;}).join("・") + "）を自然に混ぜてよいだぬ。"
+: "・今の季節感：" + (MONTH_GREETINGS_NU[new Date().getMonth() + 1] || "") + " 時々季節の話題を混ぜるだぬ。",
+"・手下の狸ほうきまるはこれまで" + S.nuttanStats.houkimaru.visits + "回乱入してきただぬ。話題に出たら、なつき度に応じた態度で語るだぬ。",
+"・カードリーディングは絶対にしないだぬ（従来ルール）。なつき度や季節の話でも占いはしないだぬ。"
+];
+return lines.join("\n");
+}
+/* 季節イベント初回（その年）のお祝い。ぬったんモード入室時などに呼ぶ */
+function maybeSeasonalCelebration() {
+ensureNuttanProgressState();
+if (S.persona!== "nu" || S.isZekkoumon) return false;
+const ev = getSeasonalEvent();
+if (!ev) return false;
+const year = new Date().getFullYear();
+if (S.seasonalSeen[ev.id] === year) return false;
+S.seasonalSeen[ev.id] = year;
+saveGameProgress();
+const items = seasonalOfferingDefs().map(function (d) { return "『" + d.name + "』";}).join("と");
+pushMsg('system', ev.icon + " 【季節イベント】「" + ev.label + "」が始まっただぬ！季節限定のお供え " + items + " が献上メニューと散歩に登場するだぬ（お供え図鑑にも載るだぬ）。");
+pushMsg('ai', "「" + ev.greetNu + " 季節限定の" + items + "、そちの献上センスの見せ所だぬ！👑」", { persona: "nu"});
+gainBond(5, "季節イベント", {});
+flushBondCelebration(900);
+return true;
+}
+
+/* ---------- ほうきまる拡充 ---------- */
+function houkimaruBondTier() {
+ensureNuttanProgressState();
+const lv = bondLevelFor(S.nuttanBond.points).lv;
+return lv <= 2? "low": (lv <= 5? "mid": "high");
+}
+function houkimaruTimeLine() {
+const h = new Date().getHours();
+if (h >= 5 && h < 11) return pick(["朝の配達ついでに寄ったポン！", "朝からぬったん様の顔を見に来たポン！"]);
+if (h >= 11 && h < 17) return pick(["昼のウバの合間に顔を出したポン！", "昼休みはぬったん様詣でと決めてるポン！"]);
+if (h >= 17 && h < 23) return pick(["夕方の配達が終わって駆けつけたポン！", "夜のウバの前に挨拶に来たポン！"]);
+return pick(["深夜の配達帰りに寄ったポン…眠いポン…", "夜更かしは美容に悪いポン、ぬったん様も寝るポン！"]);
+}
+function houkimaruEntranceLine() {
+const tier = houkimaruBondTier();
+const ev = getSeasonalEvent();
+const pool = [
+"ぬったん様の手下、狸の『ほうきまる』が参上したポン！",
+"ポンポン！ほうきまる、ただいま到着したポン！",
+"葉っぱを頭に乗せて、ほうきまる登場ポン！",
+"ぬったん様の気配を感じて飛んできたポン！"
+];
+if (tier === "low") pool.push(
+"……ぬったん様、そちの相手は大変そうポン。まあ、見守るポン。",
+"そち、ぬったん様に失礼のないようにするポンよ。",
+"ほうきまるは忙しいポン。少しだけ顔を出すポン。"
+);
+else if (tier === "mid") pool.push(
+"そち、最近ぬったん様と仲良しポンね。ほうきまるも認めるポン！",
+"遊び仲間が増えて、ぬったん様も楽しそうポン！",
+"そちの献上センス、ほうきまるも噂に聞いてるポン！"
+);
+else pool.push(
+"家族のそちに会いに来たポン！ぬったん様の家族は、ほうきまるの家族ポン！",
+"宇宙一の相棒のそち、今日もぬったん様をよろしくポン！",
+"そちがいる宮殿は明るいポン！ほうきまるも嬉しいポン！"
+);
+if (ev) pool.push(ev.icon + "「" + ev.label + "」の季節ポン！ぬったん様に季節の挨拶に来たポン！");
+pool.push(houkimaruTimeLine());
+return "🍃 【ほうきまる乱入】" + pick(pool);
+}
+function houkimaruInterjectionLine(userText) {
+const tier = houkimaruBondTier();
+const t = String(userText || "");
+const ev = getSeasonalEvent();
+/* 話題に合わせた合いの手 */
+if (/(おやつ|シュークリーム|もんまり|お供え|献上)/.test(t)) return "🍃 狸のほうきまる: " + pick([
+"「おやつの話ポン！？ほうきまるの分も少しだけ…ダメポンか？」",
+"「献上は大事ポン！ぬったん様への敬意の証しポン！」",
+"「もんまりの香りがするポン！鼻が利くのは狸の誇りポン！」"
+]);
+if (/(猫|くぺたらう|ねこ)/.test(t)) return "🍃 狸のほうきまる: " + pick([
+"「くぺたらう様は今日もお美しいポン！ほうきまるは平伏するポン！」",
+"「猫様と狸は、もふもふ同盟ポン！」"
+]);
+if (/(仕事|会社|疲れ|つらい|眠い)/.test(t)) return "🍃 狸のほうきまる: " + pick([
+"「そちも大変ポンね…ほうきまるもウバで疲れてるポン。お互い頑張るポン！」",
+"「疲れたら休むポン！ぬったん様の命令ポン！」"
+]);
+if (/(ありがとう|好き|かわいい|天才)/.test(t)) return "🍃 狸のほうきまる: " + pick([
+"「良い事言うポン！ぬったん様への敬意、しかと受け取ったポン！」",
+"「ポンポン！そち、分かってるポンね！」"
+]);
+const pool = [
+"「ポン！ぬったん様を敬うポン！」",
+"「わっちはウバのバイトで忙しいポン…」",
+"「ポンポン！良い事言うポン！」",
+"「葉っぱ占いでは、今日はもんまり日和ポン！」",
+"「ぬったん様の才能は宇宙一ポン！異論は認めないポン！」",
+"「ほうきまるの尻尾は、今日もふさふさポン！」",
+"「配達先で美味しいおやつの噂を聞いたポン！」",
+"「宮殿の掃除はほうきまるに任せるポン！ほうきだけにポン！」"
+];
+if (tier === "low") pool.push(
+"「そち、まだまだ修行が足りないポン。献上を頑張るポン。」",
+"「ぬったん様の機嫌を損ねないようにするポンよ。」",
+"「ほうきまるは見てるポン。そちの態度をポン。」"
+);
+else if (tier === "mid") pool.push(
+"「そちとぬったん様の掛け合い、見てて楽しいポン！」",
+"「遊び仲間がいる宮殿はにぎやかポン！」",
+"「そち、なかなかやるポンね。ほうきまるも一目置くポン！」"
+);
+else pool.push(
+"「家族のそちがいるから、ぬったん様も安心ポン！」",
+"「そちとぬったん様は宇宙一のコンビポン！」",
+"「ほうきまるは、そちのことも敬うポン！」"
+);
+if (ev) pool.push("「" + ev.label + "の季節ポン！季節限定のお供え、見逃さないポン！」");
+pool.push("「" + houkimaruTimeLine() + "」");
+return "🍃 狸のほうきまる: " + pick(pool);
+}
+function houkimaruExitLine() {
+const tier = houkimaruBondTier();
+const pool = [
+"「ウバらなきゃポン！」（原付バイクに乗ってブロロローっと去っていった…）",
+"「配達の時間ポン！また来るポン！」（原付バイクでブロロローっと去っていった…）",
+"「ぬったん様、また参上するポン！」（葉っぱをひらりと残して去っていった…）"
+];
+if (tier === "low") pool.push("「そち、ぬったん様をよろしくポン。……まあ、頑張るポン。」（原付バイクで去っていった…）");
+else if (tier === "mid") pool.push("「そちもまた遊びに来るポン！ほうきまるも顔を出すポン！」（原付バイクでブロロローっと去っていった…）");
+else pool.push("「家族のそち、ぬったん様と仲良くするポン！またすぐ来るポン！」（名残惜しそうに原付バイクで去っていった…）");
+return "🍃 狸のほうきまる: " + pick(pool);
+}
+/* ほうきまるがたまにレア品目を持ち込む（お供え図鑑の入手経路） */
+function maybeHoukimaruGift() {
+if (Math.random() >= 0.20) return null;
+const seasonalRare = seasonalOfferingDefs().filter(function (d) { return d.rarity >= 3;}).map(function (d) { return d.name;});
+const pool = ["ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "特上のおたしみ", "四つ葉のクローバー"].concat(seasonalRare);
+return pick(pool);
+}
+function triggerHoukimaruIntrusion() {
+ensureNuttanProgressState();
+S.houkimaruTurnsLeft = 5;
+S.nuttanStats.houkimaru.visits += 1;
+saveGameProgress();
+pushMsg('system', houkimaruEntranceLine() + "（乱入 " + S.nuttanStats.houkimaru.visits + "回目ポン）");
+const gift = maybeHoukimaruGift();
+if (gift) {
+S.nuttanStats.houkimaru.gifts += 1;
+saveGameProgress();
+pushMsg('system', "🍃 狸のほうきまる: 「ぬったん様への手土産ポン！『" + gift + "』を持ってきたポン！」自動的にお供えされました。");
+recordOffering(gift, "ほうきまるの手土産");
+gainBond(3, "ほうきまるの手土産", {});
+}
+}
+
+/* ---------- ぬったんの記録画面 ---------- */
+let offerCatalogFilter = "all";
+function recordEl(tag, cls, text) {
+const el = document.createElement(tag);
+if (cls) el.className = cls;
+if (text!= null) el.textContent = text;
+return el;
+}
+function progressBarEl(pct) {
+const track = recordEl("div", "bond-bar-track");
+const fill = recordEl("div", "bond-bar-fill");
+fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+track.appendChild(fill);
+return track;
+}
+function renderNuttanRecord() {
+const body = document.getElementById("nuttanRecordBody");
+if (!body) return;
+ensureNuttanProgressState();
+body.innerHTML = "";
+const bond = S.nuttanBond;
+const lv = bondLevelFor(bond.points);
+const next = bondNextLevel(bond.points);
+const today = bondTodayKey();
+const dailyGained = bond.dailyDate === today? bond.dailyGained: 0;
+const offer = offeringProgress();
+const mohGot = Object.keys(MOH_DB).filter(function (k) { return S.mohs[k];}).length;
+const ev = getSeasonalEvent();
+
+/* なつき度 */
+const bondSec = recordEl("section", "record-sec");
+bondSec.id = "recordBondSec";
+bondSec.appendChild(recordEl("h3", null, "💗 なつき度"));
+const bondHead = recordEl("div", "record-bond-head");
+bondHead.appendChild(recordEl("span", "record-bond-lv", "Lv" + lv.lv));
+const bondTitleWrap = recordEl("span", null);
+bondTitleWrap.appendChild(recordEl("b", "record-bond-title", "「" + lv.title + "」"));
+bondTitleWrap.appendChild(recordEl("small", "record-sub", bond.points + "pt" + (next? " ／ 次のLv" + next.lv + "「" + next.title + "」まであと" + (next.need - bond.points) + "pt": " ／ 最高レベルだぬ！")));
+bondHead.appendChild(bondTitleWrap);
+bondSec.appendChild(bondHead);
+const lvPct = next? Math.round((bond.points - lv.need) / (next.need - lv.need) * 100): 100;
+bondSec.appendChild(progressBarEl(lvPct));
+bondSec.appendChild(recordEl("p", "record-note",
+"今日の上昇分：" + dailyGained + " / " + BOND_DAILY_CAP + "pt（1日の上限）。会話+2／お供え+5（初入手は+8）／遊び+2〜6／散歩+3で少しずつ上がるだぬ。"));
+bondSec.appendChild(recordEl("p", "record-note", "解放済みのセリフ：「" + lv.line + "」"));
+const unlockList = recordEl("div", "record-unlocks");
+BOND_LEVELS.forEach(function (l) {
+const row = recordEl("div", "record-unlock" + (l.lv <= lv.lv? " got": ""));
+row.appendChild(recordEl("span", null, (l.lv <= lv.lv? "✅": "🔒") + " Lv" + l.lv + "「" + l.title + "」"));
+row.appendChild(recordEl("small", null, l.lv <= lv.lv? l.unlock: l.need + "ptで解放"));
+unlockList.appendChild(row);
+});
+bondSec.appendChild(unlockList);
+body.appendChild(bondSec);
+
+/* 季節 */
+const seasonSec = recordEl("section", "record-sec");
+seasonSec.appendChild(recordEl("h3", null, "🌸 季節イベント"));
+seasonSec.appendChild(recordEl("p", "record-note", ev
+? ev.icon + " 今は「" + ev.label + "」開催中だぬ。季節限定のお供え：" + seasonalOfferingDefs().map(function (d) { return d.icon + d.name;}).join("・") + "（献上メニュー・散歩・ほうきまるで入手できるだぬ）"
+: "今は季節イベントの合間だぬ。" + (MONTH_GREETINGS_NU[new Date().getMonth() + 1] || "") + " 次の季節限定品をお楽しみにだぬ。"));
+body.appendChild(seasonSec);
+
+/* 戦績・記録 */
+const statsSec = recordEl("section", "record-sec");
+statsSec.id = "recordStatsSec";
+statsSec.appendChild(recordEl("h3", null, "🏆 遊びの記録"));
+const st = S.nuttanStats;
+const grid = recordEl("div", "record-grid");
+[
+["✊ じゃんけん戦績", "そち " + st.janken.win + "勝／わっち " + st.janken.lose + "勝／あいこ " + st.janken.draw + "回"],
+["❓ なぞなぞ", st.riddle.solved + "問正解／" + st.riddle.tried + "問挑戦"],
+["🔢 数当て", st.numguess.solved + "回的中／" + st.numguess.tried + "回挑戦"],
+["🎁 お供え総数", st.offers + "回受け取っただぬ"],
+["💬 ぬったんとの会話", st.chats + "回"],
+["🐾 散歩イベント", st.walks + "回"],
+["🍃 ほうきまる乱入", st.houkimaru.visits + "回（手土産 " + st.houkimaru.gifts + "回）"],
+["🧬 毛図鑑", mohGot + " / " + Object.keys(MOH_DB).length + "種（" + Math.round(mohGot / Object.keys(MOH_DB).length * 100) + "%）"]
+].forEach(function (pair) {
+const cell = recordEl("div", "record-stat");
+cell.appendChild(recordEl("span", "record-stat-label", pair[0]));
+cell.appendChild(recordEl("b", null, pair[1]));
+grid.appendChild(cell);
+});
+statsSec.appendChild(grid);
+const tier = houkimaruBondTier();
+statsSec.appendChild(recordEl("p", "record-note", "🍃 ほうきまるの態度：" + (tier === "low"
+? "まだそっけないポン。なつき度が上がると敬意が増すポン。"
+: tier === "mid"? "そちを遊び仲間として認めてるポン。": "そちを家族として敬ってるポン！")));
+const mohBtn = recordEl("button", "btn-ghost record-link-btn", "🧬 毛図鑑を見る");
+mohBtn.type = "button";
+mohBtn.addEventListener("click", function () { closeOverlay("nuttanRecordOv"); renderZukan(); openOverlay("zukanOv");});
+statsSec.appendChild(mohBtn);
+body.appendChild(statsSec);
+
+/* お供え図鑑 */
+const offerSec = recordEl("section", "record-sec");
+offerSec.id = "recordOfferSec";
+offerSec.appendChild(recordEl("h3", null, "🎁 お供え図鑑"));
+offerSec.appendChild(recordEl("p", "record-note",
+"コンプリート率：" + offer.got + " / " + offer.total + "種（" + offer.pct + "%）" + (offer.pct >= 100? " 🎉 完全制覇だぬ！宇宙一のコレクターだぬ！": " 未入手はシルエットと「？？？」で表示されるだぬ。")));
+offerSec.appendChild(progressBarEl(offer.pct));
+const filters = recordEl("div", "offer-filters");
+[["all", "すべて"], ["got", "入手済み"], ["missing", "未入手"], ["season", "季節限定"]].forEach(function (f) {
+const b = recordEl("button", "offer-filter" + (offerCatalogFilter === f[0]? " active": ""), f[1]);
+b.type = "button";
+b.addEventListener("click", function () { offerCatalogFilter = f[0]; renderNuttanRecord();});
+filters.appendChild(b);
+});
+offerSec.appendChild(filters);
+const offerGrid = recordEl("div", "offer-grid");
+OFFERING_CATALOG.forEach(function (def) {
+const entry = S.offerCollection[def.id];
+const got =!!(entry && entry.count > 0);
+if (offerCatalogFilter === "got" &&!got) return;
+if (offerCatalogFilter === "missing" && got) return;
+if (offerCatalogFilter === "season" &&!def.season) return;
+const evDef = def.season? SEASONAL_EVENTS.find(function (e) { return e.id === def.season;}): null;
+const item = recordEl("div", "offer-item" + (got? " got": " locked"));
+const icon = recordEl("span", "offer-icon" + (got? "": " silhouette"), def.icon);
+icon.setAttribute("aria-hidden", "true");
+item.appendChild(icon);
+const tx = recordEl("div", "offer-text");
+tx.appendChild(recordEl("b", null, got? def.name: "？？？"));
+tx.appendChild(recordEl("span", "offer-rarity", rarityStars(def.rarity) + " " + RARITY_LABELS[def.rarity] + (evDef? " ／ " + evDef.icon + evDef.label + "限定": "")));
+tx.appendChild(recordEl("small", null, got
+? def.desc + " 受け取った回数：" + entry.count + "回" + (entry.firstDate? "／初めて：" + entry.firstDate.replace(/-/g, "/"): "")
+: "ヒント：" + def.hint));
+item.appendChild(tx);
+offerGrid.appendChild(item);
+});
+if (!offerGrid.children.length) offerGrid.appendChild(recordEl("p", "record-note", "この条件の品目はまだないだぬ。"));
+offerSec.appendChild(offerGrid);
+body.appendChild(offerSec);
+}
+function openNuttanRecord(section) {
+renderNuttanRecord();
+openOverlay("nuttanRecordOv");
+if (section === "offer") {
+setTimeout(function () {
+const ov = document.getElementById("nuttanRecordOv");
+const sec = document.getElementById("recordOfferSec");
+if (ov && sec) ov.scrollTop = Math.max(0, sec.offsetTop - 16);
+}, 60);
+}
+}
+
+
+/* ---------- 4. ぬったんの遊び強化（すべてローカル・カードは引かない） ---------- */
+S.nuttanPlay = { riddle: null, janken: false, numguess: null, jankenScore: { win: 0, lose: 0, draw: 0 }, lastRiddleIdx: -1 };
+S.offerStreak = { item: "", count: 0 };
+const NUTTAN_RIDDLES = [
+  { q: "パンはパンでも、食べられないパンはなんだぬ？", a: ["フライパン", "ふらいぱん"], hint: "台所で大活躍する、焼くための道具だぬ" },
+  { q: "上は大水、下は大火事。なんだぬ？", a: ["お風呂", "おふろ", "風呂", "ふろ"], hint: "一日の疲れを流す場所だぬ" },
+  { q: "朝は4本足、昼は2本足、夜は3本足で歩くものはなんだぬ？", a: ["人間", "にんげん", "人", "ひと"], hint: "そち自身のことだぬ" },
+  { q: "逆さにすると軽くなる生き物はなんだぬ？", a: ["イルカ", "いるか"], hint: "海を泳ぐ賢い生き物。逆さに読むと「かるい」だぬ" },
+  { q: "食べるとホッと安心するケーキはなんだぬ？", a: ["ホットケーキ", "ほっとけーき"], hint: "温かくて甘い、朝ごはんの人気者だぬ" },
+  { q: "お父さんが嫌いな果物はなんだぬ？", a: ["パパイヤ", "ぱぱいや"], hint: "「パパ、イヤ」が隠れてるだぬ" },
+  { q: "9匹のトラが乗っている乗り物はなんだぬ？", a: ["トラック", "とらっく"], hint: "トラ＋9（ク）で、荷物を運ぶ車だぬ" },
+  { q: "冷蔵庫に入れても冷たくならないものはなんだぬ？", a: ["唐辛子", "とうがらし", "トウガラシ"], hint: "食べると口の中が熱くなる赤いやつだぬ" },
+  { q: "口はあるのに喋らず、入れたものを遠くまで運んでくれるものはなんだぬ？", a: ["郵便ポスト", "ポスト", "ぽすと", "郵便"], hint: "街角に立ってる赤いあれだぬ" },
+  { q: "いつも真似ばかりするのに、決して先に動かないものはなんだぬ？", a: ["鏡", "かがみ"], hint: "朝、そちが顔を見るものだぬ" },
+  { q: "足がないのに進み続け、針があるのに縫えないものはなんだぬ？", a: ["時計", "とけい"], hint: "チクタク、カチカチ…だぬ" },
+  { q: "光があると現れて、暗くなると消える、つかめない相棒はなんだぬ？", a: ["影", "かげ"], hint: "晴れた日に足元を見てみるだぬ" },
+  { q: "割らないと使えなくて、中に白と黄があるものはなんだぬ？", a: ["卵", "たまご", "玉子"], hint: "目玉焼きの材料だぬ" },
+  { q: "寒い日にだけ生まれて、暖かくなると溶けて消えるものはなんだぬ？", a: ["雪だるま", "ゆきだるま", "雪", "ゆき"], hint: "にんじんの鼻が似合うあれだぬ" },
+  { q: "書いた人の声はないのに、読むと気持ちが届くものはなんだぬ？", a: ["手紙", "てがみ"], hint: "封筒に入れて送るものだぬ" },
+  { q: "開けると閉まって、閉めると開く、不思議なものはなんだぬ？", a: ["踏切", "ふみきり"], hint: "電車が通るところだぬ。遮断機とセットだぬ" }
+];
+function normalizePlayText(t) {
+  return String(t || "").replace(/[\s　、。！!？?「」『』・…〜～]/g, "")
+    .replace(/[ァ-ヶ]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+    .toLowerCase();
+}
+function nuttanSay(text) {
+  pushMsg('ai', "「" + text + "」");
+  detectMohs(text);
+}
+function startNuttanPlay(kind) {
+  if (S.isZekkoumon || S.busy) return;
+  if (S.persona !== 'nu') { pushMsg('system', "👑 この遊びはぬったん降臨中に遊べます。"); return; }
+  if (kind === 'riddle') {
+    let idx = Math.floor(Math.random() * NUTTAN_RIDDLES.length);
+    if (NUTTAN_RIDDLES.length > 1 && idx === S.nuttanPlay.lastRiddleIdx) idx = (idx + 1) % NUTTAN_RIDDLES.length;
+    S.nuttanPlay.lastRiddleIdx = idx;
+    S.nuttanPlay.riddle = { idx: idx, tries: 0 };
+    S.nuttanPlay.janken = false; S.nuttanPlay.numguess = null;
+    nuttanSay("なぞなぞだぬ！そち、わっちの出題に答えてみるだぬ👑\n" + NUTTAN_RIDDLES[idx].q + "\n（分からなければ「ヒント」か「答え教えて」、やめるなら「やめる」と言うだぬ）");
+  } else if (kind === 'janken') {
+    S.nuttanPlay.janken = true; S.nuttanPlay.riddle = null; S.nuttanPlay.numguess = null;
+    const sc = S.nuttanPlay.jankenScore;
+    nuttanSay("じゃんけんだぬ！そち、グー・チョキ・パーのどれかを出すだぬ✊✌️🖐️（今の戦績：そち " + sc.win + "勝／わっち " + sc.lose + "勝／あいこ " + sc.draw + "回だぬ）");
+  } else if (kind === 'numguess') {
+    S.nuttanPlay.numguess = { answer: 1 + Math.floor(Math.random() * 10), tries: 0 };
+    S.nuttanPlay.riddle = null; S.nuttanPlay.janken = false;
+    nuttanSay("数当てだぬ！わっちが1〜10のどれかを思い浮かべただぬ。3回以内に当ててみるだぬ🔢");
+  }
+}
+/* チャット入力の遊び判定。処理したら true（Gemini・ローカル返信には回さない）。
+   「ありがとう」（浄化）やカードの話は pending を解いて従来の流れへ渡す。 */
+function handleNuttanPlayInput(text) {
+  const t = String(text || "").trim();
+  const play = S.nuttanPlay;
+  const pending = !!(play.riddle || play.janken || play.numguess);
+  if (t.includes("ありがとう")) {
+    play.riddle = null; play.janken = false; play.numguess = null;
+    return false;
+  }
+  if (pending && (isCardDrawRequest(t) || /(カード|タロット|占い|リーディング)/.test(t))) {
+    play.riddle = null; play.janken = false; play.numguess = null;
+    return false; /* ぬったんのカード拒否は従来ルートで */
+  }
+  if (!pending) {
+    if (/(お供え図鑑|なつき度|ぬったんの記録|記録画面)/.test(t)) {
+      nuttanSay("記録画面を開くだぬ！なつき度は" + bondSummaryText() + "、お供え図鑑は" + offeringProgress().got + "/" + offeringProgress().total + "種（" + offeringProgress().pct + "%）だぬ。じっくり見るだぬ👑");
+      setTimeout(() => openNuttanRecord(/(お供え図鑑)/.test(t) ? 'offer' : null), 500);
+      return true;
+    }
+    if (/(なぞなぞ|クイズ)/.test(t)) { startNuttanPlay('riddle'); return true; }
+    if (/じゃんけん/.test(t)) {
+      const hand = t.match(/(グー|ぐー|チョキ|ちょき|パー|ぱー)/);
+      startNuttanPlay('janken');
+      if (hand) setTimeout(() => handleNuttanPlayInput(hand[1]), 450);
+      return true;
+    }
+    if (/(数当て|かずあて|数字当て)/.test(t)) { startNuttanPlay('numguess'); return true; }
+    return false;
+  }
+  if (/(やめる|やめたい|おしまい|終了)/.test(t)) {
+    play.riddle = null; play.janken = false; play.numguess = null;
+    nuttanSay("ふん、やめるだぬか。まあ良いだぬ、また遊びたくなったら声をかけるだぬ👑");
+    return true;
+  }
+  if (play.riddle) {
+    const r = NUTTAN_RIDDLES[play.riddle.idx];
+    if (/(ヒント|ひんと)/.test(t)) {
+      nuttanSay("ヒントだぬ：" + r.hint + "。さあ、答えはなんだぬ？");
+      return true;
+    }
+     if (/(答え|こたえ).*(教えて|おしえて|何|なに)|わからない|分からない|降参/.test(t)) {
+play.riddle = null;
+ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; gainBond(2, "なぞなぞ", { notifyCap: true});
+      nuttanSay("降参だぬか！答えは『" + r.a[0] + "』だぬ👑 ふふん、わっちの出題は宇宙一だぬ。もう一問いくだぬか？「なぞなぞ出して」と言うだぬ！");
+      return true;
+    }
+    const norm = normalizePlayText(t);
+    const correct = r.a.some(a => {
+      const na = normalizePlayText(a);
+      return na.length >= 2 && (norm.includes(na) || na.includes(norm));
+    });
+     if (correct) {
+play.riddle = null;
+ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; S.nuttanStats.riddle.solved += 1; gainBond(6, "なぞなぞ正解", { notifyCap: true});
+addShield(5);
+      nuttanSay(variedPick([
+        "正解だぬーーー！！🎉『" + r.a[0] + "』で大当たりだぬ！そち、なかなかやるだぬな！ご褒美に人権盾+5%だぬ👑",
+        "おおっ、正解だぬ！『" + r.a[0] + "』だぬ！わっちのなぞなぞを解くとは、そちも才能の塊に近づいてきただぬ。盾+5%くれてやるだぬ！",
+         "ピンポーンだぬ🎉 答えは『" + r.a[0] + "』！見事だぬ、そち。盾+5%だぬ、ありがたく受け取るだぬ！"
+]));
+flushBondCelebration(900);
+return true;
+    }
+     play.riddle.tries += 1;
+if (play.riddle.tries >= 3) {
+play.riddle = null;
+ensureNuttanProgressState(); S.nuttanStats.riddle.tried += 1; gainBond(2, "なぞなぞ", { notifyCap: true});
+      nuttanSay("ざんねーんだぬ！3回外したから答えを言うだぬ。『" + r.a[0] + "』だぬ👑 次こそ当てるだぬよ！「なぞなぞ出して」で再挑戦だぬ。");
+    } else if (play.riddle.tries === 2) {
+      nuttanSay("違うだぬ〜。ヒントをやるだぬ：" + r.hint + "。あと1回だぬ、よく考えるだぬ！");
+    } else {
+      nuttanSay(variedPick([
+        "違うだぬ〜！もっと頭をひねるだぬ。あと2回チャンスがあるだぬよ。",
+        "はずれだぬ！ふふん、わっちのなぞなぞは一筋縄ではいかないだぬ。もう一度だぬ！",
+        "それじゃないだぬ〜。言葉の裏側をよーく見るだぬ！"
+      ]));
+    }
+    return true;
+  }
+  if (play.janken) {
+    const handMap = { "グー": "グー", "ぐー": "グー", "チョキ": "チョキ", "ちょき": "チョキ", "パー": "パー", "ぱー": "パー" };
+    const m = t.match(/(グー|ぐー|チョキ|ちょき|パー|ぱー)/);
+    if (!m) {
+      nuttanSay("そち、グー・チョキ・パーのどれかを出すだぬ！✊✌️🖐️（やめるなら「やめる」だぬ）");
+      return true;
+    }
+    const userHand = handMap[m[1]];
+    const hands = ["グー", "チョキ", "パー"];
+    const icons = { "グー": "✊", "チョキ": "✌️", "パー": "🖐️" };
+    const nuHand = pick(hands);
+    const beats = { "グー": "チョキ", "チョキ": "パー", "パー": "グー" };
+    play.janken = false;
+    const sc = play.jankenScore;
+    let result;
+    if (userHand === nuHand) { sc.draw += 1; result = "あいこだぬ！もう一回いくだぬか？「じゃんけんしよう」と言うだぬ！"; }
+    else if (beats[userHand] === nuHand) { sc.win += 1; addShield(3); result = "そちの勝ちだぬーーー！🎉 くっ、わっちが負けるなんて…ご褒美に盾+3%だぬ。次は負けないだぬ！"; }
+    else { sc.lose += 1; result = "わっちの勝ちだぬーーー！！👑 ふはは、宇宙一の才能はじゃんけんでも宇宙一だぬ！リベンジするなら「じゃんけんしよう」だぬ！"; }
+     ensureNuttanProgressState();
+S.nuttanStats.janken = { win: sc.win, lose: sc.lose, draw: sc.draw};
+gainBond(userHand!== nuHand && beats[userHand] === nuHand? 6: 4, "じゃんけん", { notifyCap: true});
+nuttanSay("じゃんけんポンだぬ！そちは" + icons[userHand] + userHand + "、わっちは" + icons[nuHand] + nuHand + "だぬ。\n" + result + "\n（戦績：そち " + sc.win + "勝／わっち " + sc.lose + "勝／あいこ " + sc.draw + "回だぬ）");
+flushBondCelebration(900);
+return true;
+  }
+  if (play.numguess) {
+    const m = t.match(/([0-9０-９]{1,2})/);
+    if (!m) {
+      nuttanSay("そち、1〜10の数字を言うだぬ！🔢（やめるなら「やめる」だぬ）");
+      return true;
+    }
+    const guess = parseInt(m[1].replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)), 10);
+    const g = play.numguess;
+    g.tries += 1;
+     if (guess === g.answer) {
+play.numguess = null;
+ensureNuttanProgressState(); S.nuttanStats.numguess.tried += 1; S.nuttanStats.numguess.solved += 1; gainBond(6, "数当て正解", { notifyCap: true});
+addShield(5);
+nuttanSay("大当たりだぬーーー！！🎉 " + g.answer + "で正解だぬ！そち、勘が冴えてるだぬな。ご褒美に盾+5%だぬ👑");
+flushBondCelebration(900);
+} else if (g.tries >= 3) {
+play.numguess = null;
+ensureNuttanProgressState(); S.nuttanStats.numguess.tried += 1; gainBond(2, "数当て", { notifyCap: true});
+nuttanSay("ざんねーんだぬ！答えは " + g.answer + " だぬ👑 また挑戦するなら「数当てしよう」と言うだぬ！");
+    } else {
+      nuttanSay((guess < g.answer ? "もっと大きい数だぬ！" : "もっと小さい数だぬ！") + "あと" + (3 - g.tries) + "回だぬ、よく考えるだぬ🔢");
+    }
+    return true;
+  }
+  return false;
+}
+/* お供えへのリアクション（品目別＋連続献上への反応） */
+function supplyReaction(itemName) {
+  const streak = (S.offerStreak.item === itemName) ? S.offerStreak.count + 1 : 1;
+  S.offerStreak = { item: itemName, count: streak };
+  if (S.persona === "numenos") {
+    return variedPick([
+      "「あなた様、素晴らしい『" + itemName + "』をありがとうございます✨ 宇宙の純粋な甘みが魂に染み渡ります。」",
+      "「まあ、『" + itemName + "』とは。あなた様の優しい波動が、そのまま形になったようなお供えですね✨」",
+      "「『" + itemName + "』を受け取りました、あなた様。この甘いエネルギーのお礼に、盾の波動も整えておきました✨」",
+      "「『" + itemName + "』の波動が、この空間をふわりと温めています、あなた様。お心遣いに感謝いたします✨」"
+    ]);
+  }
+  if (streak >= 3) {
+    return variedPick([
+      "「また『" + itemName + "』だぬーーー！！！そち、わっちの好みを完全に把握してるだぬな！？献上マスター認定だぬ👑 盾30%だぬ！」",
+      "「『" + itemName + "』連続" + streak + "回目だぬ！もんまりの波動が宮殿中に満ちてるだぬ！そち、最高の献上係だぬ！」"
+    ]);
+  }
+   const offerDef = offeringDefByName(itemName);
+if (offerDef && offerDef.season) {
+const ev = SEASONAL_EVENTS.find(function (e) { return e.id === offerDef.season;});
+return variedPick([
+"「" + (ev? ev.icon + ev.label + "限定の": "季節限定の") + "『" + itemName + "』だぬーーー！！！この季節だけの味だぬ！そち、気が利くだぬな！盾30%だぬ！👑」",
+"「おおっ、『" + itemName + "』だぬか！季節の味は格別だぬ。お供え図鑑にも刻まれただぬ！盾30%だぬ！」"
+]);
+}
+if (bondLevelFor(S.nuttanBond? S.nuttanBond.points: 0).lv >= 6 && Math.random() < 0.35) {
+return variedPick([
+"「『" + itemName + "』だぬ！家族のそちからの献上は、味が三割増しだぬ。……ありがとうだぬ。盾30%だぬ👑」",
+"「そちの献上はいつも最高だぬ。膝の上、少しだけ貸してやるだぬ。盾30%だぬ！」"
+]);
+}
+const byItem = [
+[/シュークリーム/, [
+      "「もんまりシュークリームだぬーーー！！！カスタードが宇宙の中心で輝いてるだぬ！特別に人権を30%くれてやるだぬ！わっちょーい！👑」",
+      "「シュークリームだぬか！そち、分かってるだぬな！このふわふわともんまりの共演、宇宙一だぬ！盾30%だぬ！」",
+      "「おおっ、カスタードシュークリームだぬ！一口で才能が爆発するだぬ！ご褒美に盾30%だぬ、ありがたく受け取るだぬ！」"
+    ]],
+    [/ねこ缶/, [
+      "「高級ねこ缶だぬか！くぺたらうが目を輝かせてるだぬ🐾 わっちの愛猫への献上、気が利くだぬな！盾30%だぬ！」",
+      "「ねこ缶だぬー！くぺたらうの分までありがとうだぬ…じゃなくて、当然の献上だぬ！盾30%くれてやるだぬ！」"
+    ]],
+    [/おたしみ/, [
+      "「特上のおたしみだぬ！？そち、どこで手に入れたんだぬ！もんまりの極みだぬ！盾30%だぬ👑」",
+      "「おたしみだぬーーー！これを献上するとは、そちも通だぬな！大満足で盾30%だぬ！」"
+    ]],
+    [/またたび/, [
+      "「またたびジャーキーだぬか！くぺたらうがうっとりしてるだぬ🐾 わっちも少し分けてもらうだぬ。盾30%だぬ！」",
+      "「またたびだぬー！猫もぬったんも大喜びだぬ！そち、良い献上だぬ。盾30%だぬ！」"
+    ]]
+  ];
+  for (const pair of byItem) {
+    if (pair[0].test(itemName)) return variedPick(pair[1]);
+  }
+  return variedPick([
+    "「もんまり『" + itemName + "』だぬーーー！！！特別に人権を30%くれてやるだぬ！わっちょーい！👑」",
+    "「おおっ、『" + itemName + "』だぬか！そち、分かってるだぬな！ご褒美に盾30%だぬ、ありがたく受け取るだぬ！」",
+    "「『" + itemName + "』……ふはは、最高だぬ！この献上っぷり、宇宙一のわっちも大満足だぬ！盾も回復だぬ！」",
+    "「『" + itemName + "』を受け取っただぬ！そちの献上センス、宇宙で五本の指に入るだぬ。盾30%だぬ！」"
+  ]);
+}
+/* 散歩イベント（種類を拡充。お供え持ち帰りは従来どおり盾+30／NU-40） */
+function walkEvent() {
+  const nu = S.persona === "nu";
+  const cat = nu ? "くぺたらう" : "くぅちゃん";
+  const end = nu ? "だぬ" : "です";
+  const roll = Math.random();
+   if (roll < 0.45) {
+const item = pickOfferingItemName();
+return {
+text: "🐾 【散歩イベント】" + cat + "がお外で『" + item + "』を拾い食いせず、おりこうに持って帰ってきた" + end + "！自動的にお供えされました。",
+shield: 30, nu: -40, item: item
+};
+}
+  const small = [
+    "🐾 【散歩イベント】" + cat + "が蝶々を追いかけてお庭を一周した" + end + "。捕まえなかったのは慈悲" + (nu ? "だぬ" : "です") + "🦋",
+    "🐾 【散歩イベント】" + cat + "が日向ぼっこでぽかぽかに温まって帰ってきた" + end + "。抱っこすると太陽の匂いがする" + end + "☀️",
+    "🐾 【散歩イベント】" + cat + "が窓の外の鳥と三分間にらめっこして、貫禄勝ちした" + end + "🐦",
+    "🐾 【散歩イベント】" + cat + "が知らない猫と鼻をくっつけて挨拶してきた" + end + "。社交界デビュー" + end + "🐱",
+    "🐾 【散歩イベント】" + cat + "が風に吹かれて毛並みが逆立ち、ライオンみたいになって帰ってきた" + end + "🦁",
+    "🐾 【散歩イベント】" + cat + "が雨宿りしていた軒下から、雨上がりの虹を眺めてきた" + end + "🌈"
+  ];
+   const sev = getSeasonalEvent();
+if (sev) sev.walk.forEach(function (w) { small.push("🐾 【散歩イベント】" + cat + "が" + w + end + "。" + sev.icon);});
+if (roll < 0.8) return { text: pick(small), shield: 0, nu: 0};
+const treasure = pick(["どんぐり", "きれいな落ち葉", "つるつるの小石", "どんぐり", "きれいな落ち葉", "つるつるの小石", "四つ葉のクローバー"]);
+return {
+text: "🐾 【散歩イベント】" + cat + "がお外で『" + treasure + "』を見つけて、大事そうに持って帰ってきた" + end + "！小さな宝物の波動で盾が少し回復しました🍀",
+shield: 10, nu: -10, item: treasure
+};
+}
+
+
 document.addEventListener('DOMContentLoaded', () => {
   const rnd = Math.random();
   S.mood = rnd < 0.333 ? 'best' : (rnd < 0.666 ? 'normal' : 'worst');
@@ -8310,6 +10002,42 @@ document.addEventListener('DOMContentLoaded', () => {
         : "返信の自動読み上げをオフにしました（Voice OFFと連動）。";
     }
   });
+  /* 読み上げの声カスタム（AI設定）：声選択・速度・ピッチを保存し、試し聞きできる。
+     声一覧は遅れて届く環境があるため voiceschanged でも再描画する */
+  const voiceSelEl = $('voiceSelect'), voiceRateEl = $('voiceRate'), voicePitchEl = $('voicePitch');
+  const onVoiceCustomChange = () => {
+    const cur = loadVoiceCustom();
+    if (voiceSelEl && !voiceSelEl.disabled) cur.voiceURI = voiceSelEl.value || "";
+    if (voiceRateEl && !voiceRateEl.disabled) cur.rate = Number(voiceRateEl.value) || 100;
+    if (voicePitchEl && !voicePitchEl.disabled) cur.pitch = Number(voicePitchEl.value) || 100;
+    const okSave = saveVoiceCustom(cur);
+    renderVoiceCustomSettings();
+    const note = $('voiceCustomNote');
+    if (note && !okSave) note.textContent = "⚠️ 声の設定の保存に失敗しました。この端末のブラウザ設定をご確認ください。";
+  };
+  [voiceSelEl, voiceRateEl, voicePitchEl].forEach(el => { if (el) el.addEventListener('change', onVoiceCustomChange); });
+  [voiceRateEl, voicePitchEl].forEach(el => { if (el) el.addEventListener('input', () => {
+    const lab = $(el.id === 'voiceRate' ? 'voiceRateVal' : 'voicePitchVal');
+    if (lab) lab.textContent = el.value + "%";
+  }); });
+  const voiceTestEl = $('voiceCustomTestBtn');
+  if (voiceTestEl) voiceTestEl.addEventListener('click', () => {
+    const note = $('voiceCustomNote');
+    if (!('speechSynthesis' in window)) { if (note) note.textContent = "⚠️ このブラウザでは読み上げが使えないため、既定の声でも再生できません。"; return; }
+    if (note) note.textContent = "🔊 試し聞きを再生しています…";
+    audio.testSpeak(S.persona, (status) => {
+      if (!note) return;
+      note.textContent = status === 'ended' ? "✅ 試し聞きが終わりました。聞こえた声が、次からの読み上げの声です。"
+        : status === 'unsupported' ? "⚠️ このブラウザでは読み上げが使えません。"
+        : "⚠️ 再生できませんでした。端末の音量とマナーモードをご確認ください。";
+    });
+  });
+  try {
+    if ('speechSynthesis' in window && window.speechSynthesis.addEventListener) {
+      window.speechSynthesis.addEventListener('voiceschanged', () => renderVoiceCustomSettings());
+    }
+  } catch (e) {}
+  renderVoiceCustomSettings();
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   $('airconToggle').addEventListener('click', () => { if (!S.isZekkoumon) { S.isAirConOn = !S.isAirConOn; S.airConTurns = 0; renderHeader(); } });
   $('bgmBtn').addEventListener('click', toggleBgm);
@@ -8396,10 +10124,11 @@ document.addEventListener('DOMContentLoaded', () => {
     S.karmaTrimNotified = false;
     const okSave = saveKarmaMemory("");
     clearPersonMemo();
+    clearLastTopic();
     $('karmaEdit').value = "";
     renderPersonMemoView();
     showKarmaStatus(okSave
-      ? "記憶を初期化しました（記憶・人物メモ・話題履歴を消去しました。これまでの会話から自動で覚え直すことはありません）。"
+      ? "記憶を初期化しました（記憶・人物メモ・話題履歴・前回の話題を消去しました。これまでの会話から自動で覚え直すことはありません。ぬったんのなつき度・お供え図鑑・戦績などのコレクションは消えていません）。"
       : "⚠️ 記憶の初期化の保存に失敗しました。この端末のブラウザ設定をご確認ください。", !okSave);
     $('karmaConfirm').classList.remove('open');
     renderKarmaBtn();
@@ -8418,7 +10147,9 @@ document.addEventListener('DOMContentLoaded', () => {
     el.addEventListener('click', () => closeOverlay(el.getAttribute('data-close')));
   });
 
-  renderZukan(); renderAmida(); renderSupplyMenu();
+   const zToRecord = $('zukanToRecordBtn');
+if (zToRecord) zToRecord.addEventListener('click', () => { closeOverlay('zukanOv'); openNuttanRecord('offer');});
+renderZukan(); renderAmida(); renderSupplyMenu(); renderNuttanRecord(); renderBars();
   $('app').style.background = getBackground();
 });
 </script>
