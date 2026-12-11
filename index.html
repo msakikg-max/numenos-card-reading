@@ -194,6 +194,8 @@ if ('serviceWorker' in navigator) {
   .hbtn.on-mem { background: rgba(79,70,229,.18); border-color: rgba(99,102,241,.45); color: #a5b4fc; }
   .hbtn.on-bgm { background: rgba(236,72,153,.16); border-color: rgba(236,72,153,.4); color: #f472b6; }
   .hbtn.on-voice { background: rgba(56,189,248,.16); border-color: rgba(56,189,248,.4); color: #38bdf8; }
+  .bgm-vol { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; color: #94a3b8; padding: 3px 6px; border: 1px solid rgba(255,255,255,.14); border-radius: 12px; min-height: 1.8rem; }
+  .bgm-vol input[type="range"] { width: 64px; accent-color: #ec4899; cursor: pointer; margin: 0; }
 
   #msgBox { flex: 1; overflow-y: auto; padding: 16px 14px; display: flex; flex-direction: column; gap: 12px; scroll-behavior: smooth; }
   .msg-sys {
@@ -1155,56 +1157,145 @@ if ('serviceWorker' in navigator) {
 .diff-btn { padding: 8px 13px; border-radius: 999px; border: 1px solid rgba(251,191,36,.45); background: rgba(255,255,255,.05); color: #fde68a; font: inherit; font-size: 12.5px; font-weight: 800; cursor: pointer; min-height: 38px; }
 .diff-btn.active { background: #f59e0b; color: #1e293b; border-color: transparent; }
 .diff-btn:disabled { opacity: .45; }
-/* 反り立つ壁シーン */
-.wall-scene { position: relative; width: min(360px, 92vw); height: 190px; margin: 0 0 14px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#1e3a5f 0%,#274b73 55%,#3b2f2f 55.2%,#57403a 100%); border: 1px solid rgba(255,255,255,.14); }
+/* 反り立つ壁シーン（上部が手前に反り返るオーバーハング曲面） */
+.wall-scene { position: relative; width: min(360px, 92vw); height: 216px; margin: 0 0 14px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#1e3a5f 0%,#274b73 62%,#3b2f2f 62.2%,#57403a 100%); border: 1px solid rgba(255,255,255,.14); }
 .wall-scene .ws-sun { position: absolute; top: 10px; left: 14px; font-size: 22px; }
 .wall-scene .ws-watch { position: absolute; left: 8px; bottom: 34px; font-size: 20px; line-height: 1.25; text-align: left; }
-.wall-block { position: absolute; right: 0; bottom: 26px; width: 34%; height: 148px; background: linear-gradient(100deg,#7c8aa5,#aebbd2 55%,#d7e0ef); border-radius: 90% 0 0 0 / 70% 0 0 0; box-shadow: inset -14px 0 24px rgba(15,23,42,.35), inset 10px 0 18px rgba(255,255,255,.35); }
-.wall-block::after { content: "🏁"; position: absolute; top: 2px; right: 10px; font-size: 18px; }
+.wall-block { position: absolute; inset: 0; }
+.wall-block svg { display: block; width: 100%; height: 100%; }
+.wall-block::after { content: "🏁"; position: absolute; top: 14px; right: 14px; font-size: 18px; }
 .wall-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; background: repeating-linear-gradient(90deg,#6b4a3a 0 26px,#5d3f31 26px 52px); border-top: 3px solid #e7c9a9; }
 .wall-runner { position: absolute; left: 12%; bottom: 24px; font-size: 34px; line-height: 1; transform: scaleX(-1); transition: left .55s ease-in, bottom .55s ease-in, transform .55s ease; z-index: 2; }
 .wall-scene.idle .wall-runner { animation: runnerBob .5s ease-in-out infinite alternate; }
 @keyframes runnerBob { from { margin-bottom: 0; } to { margin-bottom: 5px; } }
-.wall-scene.run .wall-runner { left: 52%; }
-.wall-scene.climb .wall-runner { left: 70%; bottom: 158px; transform: scaleX(-1) rotate(-18deg); transition-duration: .95s; }
-.wall-scene.slide .wall-runner { left: 58%; bottom: 92px; transform: scaleX(-1) rotate(24deg); transition-duration: .45s; }
-.wall-scene.fall .wall-runner { left: 50%; bottom: 24px; transform: scaleX(-1) rotate(70deg); transition-duration: .5s; }
+.wall-scene.run .wall-runner { left: 60%; }
+/* 登る：曲面に沿って進み、上部では反り返りにぶら下がるように体が傾く */
+.wall-scene.climb .wall-runner { left: 64%; bottom: 162px; transform: scaleX(-1) rotate(0deg); animation: wallClimb .92s ease forwards; }
+@keyframes wallClimb {
+  0% { left: 60%; bottom: 24px; transform: scaleX(-1) rotate(0deg); }
+  28% { left: 63%; bottom: 84px; transform: scaleX(-1) rotate(-14deg); }
+  52% { left: 59%; bottom: 124px; transform: scaleX(-1) rotate(16deg); }
+  76% { left: 52%; bottom: 148px; transform: scaleX(-1) rotate(44deg); }
+  100% { left: 64%; bottom: 162px; transform: scaleX(-1) rotate(0deg); }
+}
+/* 失敗：反り返りの手前で届かず、面を滑り落ちる */
+.wall-scene.slide .wall-runner { left: 56%; bottom: 92px; transform: scaleX(-1) rotate(34deg); animation: wallSlide .45s ease forwards; }
+@keyframes wallSlide {
+  0% { left: 60%; bottom: 24px; transform: scaleX(-1) rotate(0deg); }
+  55% { left: 61%; bottom: 108px; transform: scaleX(-1) rotate(20deg); }
+  100% { left: 56%; bottom: 92px; transform: scaleX(-1) rotate(34deg); }
+}
+.wall-scene.fall .wall-runner { left: 48%; bottom: 24px; transform: scaleX(-1) rotate(72deg); animation: wallFall .5s ease-in forwards; }
+@keyframes wallFall {
+  0% { left: 56%; bottom: 92px; transform: scaleX(-1) rotate(34deg); }
+  100% { left: 48%; bottom: 24px; transform: scaleX(-1) rotate(72deg); }
+}
 .wall-track { margin-bottom: 18px; }
 .wall-zone { left: 44%; width: 12%; }
-/* サーモンラダー */
-.salmon-wrap { display: flex; gap: 14px; align-items: stretch; margin-bottom: 16px; }
-.salmon-shaft { margin-bottom: 0; height: 210px; background: linear-gradient(180deg,#0c2d4d,#123f66); }
-.salmon-rungs { position: absolute; inset: 0; background: repeating-linear-gradient(180deg, transparent 0 18px, rgba(253,224,171,.75) 18px 22px); }
-.salmon-climber { position: absolute; left: 50%; bottom: 0%; transform: translate(-50%, 30%); font-size: 28px; line-height: 1; transition: bottom .12s ease; z-index: 2; }
-.salmon-pool { font-size: 13px; color: #7dd3fc; margin: -8px 0 12px; }
+/* 見守り（ぬったん👑・ほうきまる🦝）共通 */
+.gate-watch { position: absolute; z-index: 4; font-size: 19px; line-height: 1.2; text-align: left; filter: drop-shadow(0 2px 3px rgba(0,0,0,.55)); animation: gateCheer 1.1s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes gateCheer { from { margin-bottom: 0; } to { margin-bottom: 4px; } }
+/* サーモンラダー：柱＋段を跳ね上がる／下は沼 */
+#salmonOv .timer-big { margin-bottom: 6px; }
+.salmon-signal { margin-bottom: 10px; padding: 7px 22px; }
+.salmon-scene { position: relative; width: min(360px, 92vw); height: 232px; margin: 0 0 14px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#123a5e 0%,#1b527a 52%,#274b5e 78%,#17352f 100%); border: 1px solid rgba(255,255,255,.14); }
+.salmon-scene .ss-stands { position: absolute; inset: 0; }
+.salmon-scene .ss-stands svg { display: block; width: 100%; height: 100%; }
+.salmon-post { position: absolute; bottom: 10%; height: 80%; width: 13px; border-radius: 6px; z-index: 1;
+  background: repeating-linear-gradient(180deg, rgba(0,0,0,.28) 0 3px, transparent 3px 15px), linear-gradient(90deg,#475569,#cbd5e1 38%,#f1f5f9 52%,#94a3b8 72%,#334155);
+  box-shadow: 0 3px 8px rgba(0,0,0,.5), inset 0 0 0 1px rgba(15,23,42,.35); }
+.salmon-post.left { left: calc(50% - 58px); }
+.salmon-post.right { left: calc(50% + 45px); }
+.salmon-post::after { content: ""; position: absolute; left: -5px; right: -5px; bottom: -4px; height: 9px; border-radius: 4px; background: linear-gradient(180deg,#64748b,#1e293b); }
+.salmon-platform { position: absolute; top: 13px; left: 50%; transform: translateX(-50%); width: 132px; height: 11px; border-radius: 5px; z-index: 1;
+  background: linear-gradient(180deg,#fde68a,#d97706 60%,#92400e); box-shadow: 0 4px 8px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.7); }
+.salmon-platform::after { content: "🏁"; position: absolute; right: -4px; top: -21px; font-size: 17px; }
+.salmon-scene.clear .salmon-platform::after { animation: flagWave .32s ease-in-out infinite alternate; }
+@keyframes flagWave { from { transform: rotate(-9deg); } to { transform: rotate(11deg); } }
+#salmonRungs { position: absolute; inset: 0; z-index: 1; }
+.salmon-rung { position: absolute; left: 50%; transform: translateX(-50%); width: 104px; height: 8px; border-radius: 4px; opacity: .5;
+  background: linear-gradient(180deg,#fef3c7,#f59e0b 55%,#b45309); box-shadow: 0 2px 3px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.75); transition: opacity .15s; }
+.salmon-rung.done { opacity: 1; box-shadow: 0 0 9px rgba(251,191,36,.85), 0 2px 3px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.8); }
+.salmon-rung.next { opacity: .95; animation: rungPulse .55s ease-in-out infinite alternate; }
+@keyframes rungPulse { from { box-shadow: 0 0 3px rgba(251,191,36,.4), 0 2px 3px rgba(0,0,0,.5); } to { box-shadow: 0 0 13px rgba(251,191,36,.95), 0 2px 3px rgba(0,0,0,.5); } }
+.salmon-fill { position: absolute; left: 50%; transform: translateX(-50%); bottom: 15%; width: 58px; max-height: 62%; z-index: 0; border-radius: 29px;
+  background: linear-gradient(to top, rgba(56,189,248,.05), rgba(251,191,36,.34)); transition: height .15s; pointer-events: none; }
+.salmon-climber { position: absolute; left: 50%; bottom: 15%; transform: translateX(-50%); font-size: 32px; line-height: 1; z-index: 3; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transition: bottom .17s ease, transform .3s ease, opacity .3s ease; }
+.salmon-climber.hop { animation: salmonHop .2s ease; }
+@keyframes salmonHop { 0% { margin-bottom: 0; } 45% { margin-bottom: 15px; } 100% { margin-bottom: 0; } }
+.salmon-scene.sunk .salmon-climber { transform: translate(-50%, 42%) rotate(26deg); opacity: .92; transition: bottom .55s ease-in, transform .55s ease-in; }
+.salmon-scene.clear .salmon-climber { animation: gateClearBounce .34s ease-in-out infinite alternate; }
+@keyframes gateClearBounce { from { margin-bottom: 0; } to { margin-bottom: 9px; } }
+.salmon-pct { position: absolute; top: 9px; left: 10px; z-index: 4; width: auto; transform: none; padding: 3px 11px; border-radius: 999px; background: rgba(8,20,38,.72); border: 1px solid rgba(251,191,36,.55); font-size: 13px; }
+.salmon-watch { left: 10px; bottom: 40px; }
+.salmon-swamp { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; z-index: 2; border-top: 3px solid rgba(94,234,212,.55);
+  background: radial-gradient(circle 5px at 18% 62%, rgba(167,243,208,.35) 98%, transparent), radial-gradient(circle 4px at 72% 40%, rgba(167,243,208,.3) 98%, transparent), radial-gradient(circle 6px at 86% 70%, rgba(167,243,208,.25) 98%, transparent), radial-gradient(circle 3px at 38% 78%, rgba(167,243,208,.3) 98%, transparent), linear-gradient(180deg,#2e6b4e 0%,#14532d 34%,#0b2e35 100%); }
+.salmon-swamp .ripple { position: absolute; width: 36px; height: 11px; border: 2px solid rgba(153,246,228,.5); border-radius: 50%; animation: rippleExpand 2.6s ease-out infinite; }
+.salmon-swamp .ripple.r1 { left: 16%; top: 9px; }
+.salmon-swamp .ripple.r2 { left: 66%; top: 16px; animation-delay: 1.3s; }
+@keyframes rippleExpand { 0% { transform: scale(.55); opacity: .85; } 100% { transform: scale(1.5); opacity: 0; } }
+.salmon-splash { position: absolute; left: 50%; bottom: 30px; transform: translateX(-50%); z-index: 5; font-size: 24px; opacity: 0; pointer-events: none; }
+.salmon-scene.sunk .salmon-splash { animation: splashPop .75s ease-out forwards; }
+@keyframes splashPop { 0% { opacity: 0; transform: translate(-50%, 12px) scale(.6); } 30% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -26px) scale(1.35); } }
 .salmon-signal.warn { background: #f59e0b !important; color: #1e293b; }
-/* クリフハンガー */
-.cliff-scene { position: relative; width: min(360px, 92vw); height: 170px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#312e5f 0%,#4c3a6e 58%,#0e4a6e 58.2%,#0a6e8c 100%); border: 1px solid rgba(255,255,255,.14); }
-.cliff-face { position: absolute; left: 4%; right: 4%; top: 34px; height: 62px; background: linear-gradient(180deg,#8a6d4f,#6e563d); border-radius: 10px; box-shadow: inset 0 -10px 16px rgba(0,0,0,.35); }
-.cliff-hold { position: absolute; top: 58px; width: 16px; height: 10px; margin-left: -8px; border-radius: 5px; background: #fbbf24; border: 2px solid #92400e; }
-.cliff-hold.goal { background: #4ade80; border-color: #166534; width: 22px; margin-left: -11px; }
-.cliff-climber { position: absolute; top: 52px; font-size: 30px; line-height: 1; transform: translateX(-50%); transition: left .35s ease, top .45s ease-in, transform .45s ease; z-index: 2; }
-.cliff-scene.fall .cliff-climber { top: 118px; transform: translateX(-50%) rotate(120deg); }
+/* クリフハンガー：岩肌の崖＋指先ホールド＋下は水面 */
+.cliff-scene { position: relative; width: min(360px, 92vw); height: 205px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle 1.6px at 12% 9%, rgba(255,255,255,.8) 98%, transparent), radial-gradient(circle 1.3px at 34% 5%, rgba(255,255,255,.65) 98%, transparent), radial-gradient(circle 1.8px at 58% 11%, rgba(255,255,255,.7) 98%, transparent), radial-gradient(circle 1.2px at 82% 6%, rgba(255,255,255,.6) 98%, transparent), linear-gradient(180deg,#262254 0%,#43356e 55%,#5b4370 100%); border: 1px solid rgba(255,255,255,.14); }
+.cliff-face { position: absolute; inset: 0; }
+.cliff-face svg { display: block; width: 100%; height: 100%; }
+.cliff-hold { position: absolute; top: 74px; width: 28px; height: 13px; margin-left: -14px; border-radius: 7px 7px 10px 10px; z-index: 2;
+  background: linear-gradient(180deg,#fde68a,#f59e0b 58%,#b45309); box-shadow: 0 4px 0 #78350f, 0 8px 9px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.75); }
+.cliff-hold::before { content: ""; position: absolute; left: 4px; right: 4px; top: 2px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.55); }
+.cliff-hold.current { box-shadow: 0 4px 0 #78350f, 0 0 14px rgba(251,191,36,.95), inset 0 2px 0 rgba(255,255,255,.85); }
+.cliff-hold.goal { background: linear-gradient(180deg,#bbf7d0,#22c55e 58%,#15803d); box-shadow: 0 4px 0 #14532d, 0 8px 9px rgba(0,0,0,.45), inset 0 2px 0 rgba(255,255,255,.75); width: 36px; margin-left: -18px; }
+.cliff-hold.goal::after { content: "🏁"; position: absolute; right: -2px; top: -24px; font-size: 16px; }
+.cliff-climber { position: absolute; top: 56px; font-size: 30px; line-height: 1; z-index: 3; transform: translateX(-50%); transform-origin: 50% 0; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transition: left .35s ease, top .5s ease-in, transform .45s ease; animation: cliffSway 1.7s ease-in-out infinite alternate; }
+@keyframes cliffSway { from { transform: translateX(-50%) rotate(-4deg); } to { transform: translateX(-50%) rotate(4deg); } }
+.cliff-climber.swing { animation: cliffSwing .45s ease; }
+@keyframes cliffSwing { 0% { transform: translateX(-50%) rotate(-15deg); margin-top: 0; } 45% { transform: translateX(-50%) rotate(9deg); margin-top: 5px; } 100% { transform: translateX(-50%) rotate(0deg); margin-top: 0; } }
+.cliff-scene.fall .cliff-climber { top: 134px; transform: translateX(-50%) rotate(118deg); animation: none; }
 .cliff-scene.shake .cliff-climber { animation: cliffShake .3s ease; }
 @keyframes cliffShake { 0%,100% { margin-left: 0; } 25% { margin-left: -5px; } 75% { margin-left: 5px; } }
-.cliff-water { position: absolute; left: 0; right: 0; bottom: 4px; font-size: 16px; letter-spacing: 6px; }
+.cliff-watch { left: 8px; top: 5px; font-size: 17px; }
+.cliff-water { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; z-index: 1; overflow: hidden; border-top: 3px solid rgba(125,211,252,.75);
+  background: linear-gradient(180deg,#0e7490 0%,#075985 42%,#082f49 100%); }
+.cliff-water::before { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(100deg, transparent 0 18px, rgba(255,255,255,.15) 18px 25px, transparent 25px 44px); background-size: 52px 100%; animation: waterFlow 1.9s linear infinite; }
+.cliff-water::after { content: ""; position: absolute; left: 0; right: 0; top: 7px; height: 8px; background: radial-gradient(ellipse 16px 5px at 24px 4px, rgba(224,242,254,.5) 98%, transparent), radial-gradient(ellipse 20px 5px at 120px 4px, rgba(224,242,254,.4) 98%, transparent), radial-gradient(ellipse 15px 5px at 225px 4px, rgba(224,242,254,.45) 98%, transparent), radial-gradient(ellipse 19px 5px at 315px 4px, rgba(224,242,254,.4) 98%, transparent); }
+@keyframes waterFlow { from { background-position-x: 0; } to { background-position-x: 52px; } }
+.cliff-splash { position: absolute; bottom: 38px; transform: translateX(-50%); z-index: 5; font-size: 26px; opacity: 0; pointer-events: none; }
+.cliff-scene.fall .cliff-splash { animation: splashPop .8s .32s ease-out forwards; }
 .grip-track { width: min(320px, 86vw); height: 16px; border-radius: 999px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); overflow: hidden; margin: 0 0 6px; }
 .grip-fill { height: 100%; width: 100%; background: linear-gradient(90deg,#ef4444,#f59e0b 45%,#22c55e 70%); transition: width .12s linear; }
 .timing-track { position: relative; width: min(320px, 86vw); height: 26px; border-radius: 13px; background: #1e293b; border: 2px solid rgba(255,255,255,.12); overflow: hidden; margin: 8px 0 16px; }
 .timing-zone { position: absolute; left: 42%; width: 16%; height: 100%; background: #22c55e; opacity: .85; }
 .timing-cursor { position: absolute; width: 5px; height: 100%; background: #ef4444; transform: translateX(-50%); }
-/* 綱登り */
-.rope-scene { position: relative; width: min(300px, 86vw); height: 230px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: linear-gradient(180deg,#3b1d5e 0%,#5b2a6e 60%,#2f2a3a 60.2%,#453b52 100%); border: 1px solid rgba(255,255,255,.14); }
-.rope-line { position: absolute; left: 50%; top: 18px; bottom: 26px; width: 7px; margin-left: -3.5px; border-radius: 4px; background: repeating-linear-gradient(180deg,#d6a860 0 8px,#b8893f 8px 16px); }
-.rope-goal { position: absolute; top: 4px; left: 0; right: 0; font-size: 15px; font-weight: 800; color: #fde68a; }
-.rope-climber { position: absolute; left: 50%; bottom: 22px; font-size: 34px; line-height: 1; transform: translateX(-50%); transition: bottom .09s linear; z-index: 2; }
-.rope-climber.tapping { animation: ropeBob .16s ease; }
-@keyframes ropeBob { 0% { margin-bottom: 0; } 50% { margin-bottom: 4px; } 100% { margin-bottom: 0; } }
-.rope-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 22px; background: #574a66; border-top: 3px solid #a78bfa; }
-.rope-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; }
+/* 綱登り：タワー＋綱＋高さ目盛り */
+.rope-scene { position: relative; width: min(340px, 92vw); height: 252px; margin: 0 0 12px; border-radius: 14px; overflow: hidden; background: radial-gradient(circle 1.6px at 9% 8%, rgba(255,255,255,.8) 98%, transparent), radial-gradient(circle 1.3px at 88% 13%, rgba(255,255,255,.65) 98%, transparent), radial-gradient(circle 1.4px at 70% 5%, rgba(255,255,255,.6) 98%, transparent), linear-gradient(180deg,#2a1450 0%,#4c2568 58%,#33273f 100%); border: 1px solid rgba(255,255,255,.14); }
+.rope-tower { position: absolute; inset: 0; }
+.rope-tower svg { display: block; width: 100%; height: 100%; }
+.rope-line { position: absolute; left: 50%; top: 32px; bottom: 24px; width: 11px; margin-left: -5.5px; border-radius: 6px; z-index: 1; transform-origin: 50% 0; animation: ropeSway 2.6s ease-in-out infinite alternate;
+  background: repeating-linear-gradient(45deg,#eec27c 0 6px,#c08a3e 6px 12px,#8a5a24 12px 14px); box-shadow: 2px 0 5px rgba(0,0,0,.5), inset -2px 0 3px rgba(0,0,0,.35), inset 2px 0 2px rgba(255,255,255,.35); }
+.rope-line::before { content: ""; position: absolute; left: 50%; top: -7px; width: 17px; height: 13px; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(circle at 38% 32%,#f6d492,#b8893f 62%,#7c4f1d); box-shadow: 0 2px 4px rgba(0,0,0,.5); }
+@keyframes ropeSway { from { transform: rotate(-.7deg); } to { transform: rotate(.7deg); } }
+.rope-mark { position: absolute; left: 61%; z-index: 1; transform: translateY(50%); font-size: 11.5px; font-weight: 800; color: #fde68a; text-shadow: 0 1px 4px rgba(0,0,0,.8); pointer-events: none; }
+.rope-mark::before { content: ""; position: absolute; right: calc(100% + 5px); top: 50%; width: 13px; border-top: 2px dashed rgba(253,230,138,.75); }
+.rope-goal { position: absolute; top: 5px; left: 50%; transform: translateX(-50%); z-index: 3; width: max-content; max-width: 94%; padding: 3px 15px; border-radius: 999px; font-size: 14px; font-weight: 900; color: #451a03; background: linear-gradient(180deg,#fde68a,#f59e0b); box-shadow: 0 3px 9px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.8); }
+.rope-scene.celebrate .rope-goal { animation: goalGlow .4s ease-in-out infinite alternate; }
+@keyframes goalGlow { from { box-shadow: 0 0 6px rgba(251,191,36,.55); } to { box-shadow: 0 0 22px rgba(251,191,36,1); } }
+.rope-climber { position: absolute; left: 50%; bottom: 30px; font-size: 34px; line-height: 1; z-index: 2; transform: translateX(-50%); filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); transition: bottom .09s linear, transform .3s ease; }
+.rope-climber.tapping { animation: ropeBob .17s ease; }
+@keyframes ropeBob { 0% { margin-bottom: 0; transform: translateX(-50%) rotate(-6deg); } 50% { margin-bottom: 6px; transform: translateX(-50%) rotate(6deg); } 100% { margin-bottom: 0; transform: translateX(-50%) rotate(0deg); } }
+.rope-scene.celebrate .rope-climber { animation: gateClearBounce .34s ease-in-out infinite alternate; }
+.rope-scene.tired .rope-climber { transform: translateX(-50%) translateY(7px) rotate(-9deg); filter: grayscale(.35) drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.rope-watch-l { left: 10px; bottom: 28px; }
+.rope-watch-r { right: 10px; bottom: 28px; text-align: right; }
+.rope-scene.celebrate .gate-watch { animation-duration: .3s; }
+.rope-ground { position: absolute; left: 0; right: 0; bottom: 0; height: 26px; z-index: 0; background: repeating-linear-gradient(90deg,#574a66 0 28px,#4a3f59 28px 56px); border-top: 3px solid #a78bfa; }
+.rope-confetti { position: absolute; inset: 0; pointer-events: none; overflow: hidden; display: none; z-index: 6; }
 .rope-scene.celebrate .rope-confetti { display: block; }
-.rope-confetti span { position: absolute; top: -24px; font-size: 20px; animation: confettiFall 1.6s ease-in forwards; }
-@keyframes confettiFall { to { transform: translateY(260px) rotate(300deg); opacity: .2; } }
+.rope-confetti span { position: absolute; top: -26px; font-size: 20px; animation: confettiFall 1.7s ease-in forwards; }
+.rope-confetti span:nth-child(3n) { font-size: 27px; animation-duration: 2s; }
+.rope-confetti span:nth-child(4n) { font-size: 15px; animation-duration: 1.45s; }
+@keyframes confettiFall { 0% { transform: translateY(0) rotate(0deg); opacity: 1; } 70% { opacity: 1; } 100% { transform: translateY(292px) rotate(330deg); opacity: .15; } }
 .tap-big { font-size: 20px !important; padding: 18px 44px !important; border-radius: 999px; }
 .tap-big:active { transform: scale(.96); }
 /* 記録画面：ミッション・実績 */
@@ -1225,8 +1316,8 @@ if ('serviceWorker' in navigator) {
 .achieve-text small { font-size: 11px; color: #a8b6c9; line-height: 1.6; overflow-wrap: break-word; }
 .achieve-title-line { font-size: 14px; color: #fde68a; font-weight: 800; margin: 0 0 10px; line-height: 1.7; }
 @media (prefers-reduced-motion: reduce) {
-  .wall-scene.idle .wall-runner, .cliff-scene.shake .cliff-climber, .rope-climber.tapping, .rope-confetti span { animation: none; }
-  .wall-runner, .cliff-climber, .rope-climber, .salmon-climber { transition: none; }
+  .wall-scene.idle .wall-runner, .wall-scene.climb .wall-runner, .wall-scene.slide .wall-runner, .wall-scene.fall .wall-runner, .cliff-scene.shake .cliff-climber, .rope-climber.tapping, .rope-confetti span, .gate-watch, .salmon-climber.hop, .salmon-scene.clear .salmon-climber, .salmon-scene.clear .salmon-platform::after, .salmon-rung.next, .salmon-swamp .ripple, .salmon-scene.sunk .salmon-splash, .cliff-climber, .cliff-climber.swing, .cliff-water::before, .cliff-scene.fall .cliff-splash, .rope-line, .rope-scene.celebrate .rope-goal, .rope-scene.celebrate .rope-climber { animation: none; }
+  .wall-runner, .cliff-climber, .rope-climber, .salmon-climber, .salmon-scene.sunk .salmon-climber, .salmon-fill, .salmon-rung { transition: none; }
 }
 
 </style>
@@ -1296,6 +1387,7 @@ if ('serviceWorker' in navigator) {
       <div class="bar-row2">
         <button class="hbtn" id="karmaBtn">🧠 記憶</button>
         <button class="hbtn on-bgm" id="bgmBtn">🎵 BGM</button>
+        <label class="bgm-vol" title="BGM音量"><span aria-hidden="true">🔊</span><input type="range" id="bgmVol" min="0" max="100" step="1" value="70" aria-label="BGM音量"></label>
         <button class="hbtn on-voice" id="voiceBtn">🗣️ Voice ON</button>
         <button class="hbtn" id="voiceTestBtn" aria-label="音声テスト">🔊 テスト</button>
         <button class="hbtn" id="guideBtn">❓ 遊び方</button>
@@ -1387,7 +1479,25 @@ if ('serviceWorker' in navigator) {
     <div class="wall-scene idle" id="wallScene">
       <span class="ws-sun" aria-hidden="true">☀️</span>
       <span class="ws-watch" aria-hidden="true">👑<br>🦝</span>
-      <div class="wall-block" aria-hidden="true"></div>
+      <div class="wall-block" aria-hidden="true"><svg viewBox="0 0 360 216" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="wallGrad" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#7c8aa5"/><stop offset=".55" stop-color="#aebbd2"/><stop offset="1" stop-color="#d7e0ef"/>
+          </linearGradient>
+          <clipPath id="wallClip"><path d="M268,190 C266,152 262,128 252,102 C243,80 234,66 222,56 Q242,46 270,50 L360,54 L360,190 Z"/></clipPath>
+        </defs>
+        <path d="M268,190 C266,152 262,128 252,102 C243,80 234,66 222,56 Q242,46 270,50 L360,54 L360,190 Z" fill="url(#wallGrad)"/>
+        <g clip-path="url(#wallClip)" fill="none">
+          <path d="M252,102 C243,80 234,66 222,56" stroke="rgba(15,23,42,.30)" stroke-width="13"/>
+          <path d="M296,190 C294,150 292,124 284,100 C276,78 268,62 258,50" stroke="rgba(15,23,42,.16)" stroke-width="2"/>
+          <path d="M324,190 C322,150 320,122 314,98 C307,76 300,60 292,50" stroke="rgba(15,23,42,.16)" stroke-width="2"/>
+          <path d="M220,68 L360,68 M232,105 L360,105 M240,150 L360,150" stroke="rgba(15,23,42,.14)" stroke-width="2"/>
+          <rect x="332" y="40" width="28" height="150" fill="rgba(15,23,42,.16)" stroke="none"/>
+        </g>
+        <path d="M268,190 C266,152 262,128 252,102 C243,80 234,66 222,56" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="3"/>
+        <path d="M222,56 Q242,46 270,50" fill="none" stroke="#92400e" stroke-width="9" stroke-linecap="round"/>
+        <path d="M222,56 Q242,46 270,50" fill="none" stroke="#fbbf24" stroke-width="5" stroke-linecap="round"/>
+      </svg></div>
       <div class="wall-runner" id="wallRunner" aria-hidden="true">🏃</div>
       <div class="wall-ground" aria-hidden="true"></div>
     </div>
@@ -1409,10 +1519,26 @@ if ('serviceWorker' in navigator) {
     <div class="diff-row" id="salmonStageRow" role="group" aria-label="ステージ"></div>
     <div class="timer-big">⏳ <span id="salmonTimer">5.0</span> 秒</div>
     <div class="salmon-signal" id="salmonSignal" style="background:#10b981">🟢 TAP 叩け！</div>
-    <div class="salmon-wrap">
-      <div class="salmon-shaft"><div class="salmon-rungs" aria-hidden="true"></div><div class="salmon-fill" id="salmonFill" style="height:0%"></div><div class="salmon-climber" id="salmonClimber" aria-hidden="true">🏃</div><div class="salmon-pct" id="salmonPct">0%</div></div>
+    <div class="salmon-scene" id="salmonScene">
+      <div class="ss-stands" aria-hidden="true"><svg viewBox="0 0 360 232" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="salmonStandGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(10,26,48,.55)"/><stop offset="1" stop-color="rgba(10,26,48,.08)"/></linearGradient></defs>
+        <path d="M0,64 L92,64 L112,196 L0,196 Z" fill="url(#salmonStandGrad)"/>
+        <path d="M360,64 L268,64 L248,196 L360,196 Z" fill="url(#salmonStandGrad)"/>
+        <g stroke="rgba(186,230,253,.22)" stroke-width="2"><path d="M4,92 L98,92 M8,122 L102,122 M12,152 L106,152 M262,92 L356,92 M258,122 L352,122 M254,152 L348,152"/></g>
+        <g fill="rgba(253,224,171,.5)"><circle cx="34" cy="80" r="3"/><circle cx="62" cy="80" r="3"/><circle cx="298" cy="80" r="3"/><circle cx="326" cy="80" r="3"/><circle cx="44" cy="138" r="3"/><circle cx="316" cy="138" r="3"/></g>
+        <circle cx="326" cy="30" r="13" fill="rgba(254,249,195,.9)"/><circle cx="321" cy="26" r="11" fill="rgba(18,58,94,.35)"/>
+      </svg></div>
+      <div class="salmon-fill" id="salmonFill" style="height:0%" aria-hidden="true"></div>
+      <div class="salmon-post left" aria-hidden="true"></div>
+      <div class="salmon-post right" aria-hidden="true"></div>
+      <div id="salmonRungs" aria-hidden="true"></div>
+      <div class="salmon-platform" aria-hidden="true"></div>
+      <span class="gate-watch salmon-watch" aria-hidden="true">👑<br>🦝</span>
+      <div class="salmon-swamp" aria-hidden="true"><span class="ripple r1"></span><span class="ripple r2"></span></div>
+      <div class="salmon-splash" aria-hidden="true">💦💧💦</div>
+      <div class="salmon-climber" id="salmonClimber" aria-hidden="true">🧗</div>
+      <div class="salmon-pct" id="salmonPct">0 / 10段</div>
     </div>
-    <p class="salmon-pool">🌊 下は沼だぬ 🌊</p>
     <div class="game-speech" id="salmonSpeech" role="status"></div>
     <p class="game-record-line" id="salmonRecordLine"></p>
     <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
@@ -1427,10 +1553,30 @@ if ('serviceWorker' in navigator) {
     <p class="desc" style="color:#a7f3d0">✅ 解放済み（サーモンラダークリア済み）／クリアで第4関門「🪢 綱登り」解放</p>
     <p class="desc">指の力ゲージが切れる前に、カーソルが<span style="color:#4ade80;font-weight:700">緑ゾーン</span>に入った瞬間にタップして横移動だぬ！外すと滑ってゲージが減るだぬ！</p>
     <div class="cliff-scene" id="cliffScene">
-      <div class="cliff-face" aria-hidden="true"></div>
+      <div class="cliff-face" aria-hidden="true"><svg viewBox="0 0 360 205" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="cliffGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a07c55"/><stop offset=".45" stop-color="#7d5f40"/><stop offset="1" stop-color="#4e3a28"/></linearGradient>
+          <clipPath id="cliffClip"><path d="M0,22 L38,10 L86,19 L138,8 L192,17 L248,9 L304,18 L360,11 L360,116 L322,106 L276,121 L231,109 L186,123 L141,110 L96,122 L51,109 L0,119 Z"/></clipPath>
+        </defs>
+        <path d="M0,22 L38,10 L86,19 L138,8 L192,17 L248,9 L304,18 L360,11 L360,116 L322,106 L276,121 L231,109 L186,123 L141,110 L96,122 L51,109 L0,119 Z" fill="url(#cliffGrad)"/>
+        <g clip-path="url(#cliffClip)" fill="none">
+          <path d="M0,44 L70,38 L150,46 L230,39 L360,45" stroke="rgba(46,32,20,.4)" stroke-width="5"/>
+          <path d="M0,72 L90,66 L180,74 L270,67 L360,73" stroke="rgba(255,235,200,.16)" stroke-width="4"/>
+          <path d="M0,98 L80,92 L170,100 L260,93 L360,99" stroke="rgba(46,32,20,.45)" stroke-width="6"/>
+          <path d="M64,14 L56,44 L70,66 L60,96" stroke="rgba(38,26,16,.55)" stroke-width="2.4"/>
+          <path d="M168,12 L176,40 L164,64 L178,94" stroke="rgba(38,26,16,.5)" stroke-width="2.2"/>
+          <path d="M282,13 L274,42 L288,68 L278,98" stroke="rgba(38,26,16,.55)" stroke-width="2.4"/>
+          <path d="M112,30 L104,56 M226,32 L234,58 M330,30 L322,54" stroke="rgba(255,235,200,.2)" stroke-width="3"/>
+          <rect x="0" y="96" width="360" height="30" fill="rgba(20,12,6,.28)" stroke="none"/>
+        </g>
+        <path d="M0,22 L38,10 L86,19 L138,8 L192,17 L248,9 L304,18 L360,11" fill="none" stroke="rgba(255,240,210,.65)" stroke-width="3"/>
+        <path d="M0,119 L51,109 L96,122 L141,110 L186,123 L231,109 L276,121 L322,106 L360,116" fill="none" stroke="rgba(20,12,6,.6)" stroke-width="3"/>
+      </svg></div>
+      <span class="gate-watch cliff-watch" aria-hidden="true">👑🦝</span>
       <div id="cliffHolds" aria-hidden="true"></div>
+      <div class="cliff-water" aria-hidden="true"></div>
+      <div class="cliff-splash" id="cliffSplash" aria-hidden="true">💦💧💦</div>
       <div class="cliff-climber" id="cliffClimber" aria-hidden="true">🧗</div>
-      <div class="cliff-water" aria-hidden="true">🌊🌊🌊🌊🌊</div>
     </div>
     <p class="game-record-line" id="cliffStatusLine" style="margin-bottom:4px"></p>
     <div class="grip-track" aria-label="指の力ゲージ"><div class="grip-fill" id="cliffGripFill"></div></div>
@@ -1448,8 +1594,30 @@ if ('serviceWorker' in navigator) {
     <h2>🪢 SASUKE 第4関門: 綱登り（ファイナル）</h2>
     <p class="desc" style="color:#fde68a">👑 完全制覇まであと一歩だぬ！ひたすらタップのみ！制限時間内に20m登り切るだぬ！</p>
     <div class="rope-scene" id="ropeScene">
+      <div class="rope-tower" aria-hidden="true"><svg viewBox="0 0 340 252" preserveAspectRatio="none" focusable="false">
+        <defs><linearGradient id="towerGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#5b6b82"/><stop offset=".5" stop-color="#aebbd2"/><stop offset="1" stop-color="#46536a"/></linearGradient></defs>
+        <g fill="url(#towerGrad)">
+          <rect x="44" y="26" width="11" height="202"/><rect x="68" y="26" width="11" height="202"/>
+          <rect x="261" y="26" width="11" height="202"/><rect x="285" y="26" width="11" height="202"/>
+          <rect x="38" y="20" width="264" height="13" rx="4"/>
+          <rect x="140" y="20" width="60" height="9" rx="3"/>
+        </g>
+        <g stroke="rgba(203,213,225,.75)" stroke-width="4">
+          <path d="M49,52 L74,88 M74,52 L49,88 M49,92 L74,128 M74,92 L49,128 M49,132 L74,168 M74,132 L49,168 M49,172 L74,208 M74,172 L49,208"/>
+          <path d="M266,52 L291,88 M291,52 L266,88 M266,92 L291,128 M291,92 L266,128 M266,132 L291,168 M291,132 L266,168 M266,172 L291,208 M291,172 L266,208"/>
+        </g>
+        <g stroke="rgba(15,23,42,.4)" stroke-width="2"><path d="M44,72 L79,72 M44,112 L79,112 M44,152 L79,152 M44,192 L79,192 M261,72 L296,72 M261,112 L296,112 M261,152 L296,152 M261,192 L296,192"/></g>
+        <path d="M79,40 L140,26 M261,40 L200,26" stroke="rgba(203,213,225,.55)" stroke-width="4"/>
+        <circle cx="170" cy="30" r="7" fill="#fbbf24" stroke="#92400e" stroke-width="2.5"/>
+      </svg></div>
       <div class="rope-goal">🏁 20m ゴール 🏁</div>
       <div class="rope-line" aria-hidden="true"></div>
+      <span class="rope-mark" style="bottom:206px" aria-hidden="true">20m</span>
+      <span class="rope-mark" style="bottom:162px" aria-hidden="true">15m</span>
+      <span class="rope-mark" style="bottom:118px" aria-hidden="true">10m</span>
+      <span class="rope-mark" style="bottom:74px" aria-hidden="true">5m</span>
+      <span class="gate-watch rope-watch-l" aria-hidden="true">👑</span>
+      <span class="gate-watch rope-watch-r" aria-hidden="true">🦝</span>
       <div class="rope-climber" id="ropeClimber" aria-hidden="true">🧗</div>
       <div class="rope-ground" aria-hidden="true"></div>
       <div class="rope-confetti" id="ropeConfetti" aria-hidden="true"></div>
@@ -2823,6 +2991,10 @@ function createCardBack(deckKey, size) {
    BGM/SE は Web Audio API、読み上げはブラウザ標準の
    Web Speech API (speechSynthesis・日本語音声優先)。
    外部TTSサービスには一切接続しない。
+   BGMは作曲ループ（ヌメノス=アンビエント／ぬったん=マリンバ／
+   絶交門=低音パルス）を先読みスケジューラで再生し、モード切替は
+   クロスフェード、読み上げ中はダッキングする。ON/OFF・音量は
+   localStorage（numenos_bgm_v1）に保存する。
    ========================================================= */
 /* 読み上げ専用置換辞書：フランス語のカード名・スート名などをカタカナ読みに変える。
    日本語音声がラテン文字単語を綴り読み（COUPES→「シーオーユー…」）してしまう問題への対策。
@@ -2854,49 +3026,351 @@ const SPEECH_READINGS = [
      possible" の AS 等）を誤変換しないよう、カード名文脈（AS DE 〜 等）でのみ
      toSpeechText 側で条件付き変換する */
 ];
+/* BGM設定（ON/OFF・音量）の保存キー。既存の保存データとは独立 */
+const BGM_SETTINGS_KEY = "numenos_bgm_v1";
+const bgmMidiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+/* ヌメノスBGM：Cmaj7→Am7→Fmaj7→G6 の4小節アンビエント・ループ。
+   1小節=8ステップ（8分音符）／テンポ56。旋律は五音階中心の作曲フレーズ */
+const BGM_NUMENOS = {
+  stepDur: 60 / 56 / 2,
+  wet: 0.5,
+  chords: [ /* [ルート, パッド構成音] */
+    [48, [55, 59, 64]], /* Cmaj7 */
+    [45, [52, 55, 60]], /* Am7 */
+    [41, [57, 60, 64]], /* Fmaj7 */
+    [43, [59, 62, 64]], /* G6 */
+  ],
+  melody: { /* step(0-31): [midi, velocity] */
+    2: [76, 0.9], 5: [74, 0.7], 7: [72, 0.55],
+    8: [69, 0.8], 12: [72, 0.65], 14: [76, 0.5], 15: [79, 0.3],
+    18: [69, 0.75], 20: [67, 0.6], 22: [69, 0.65],
+    24: [74, 0.8], 27: [71, 0.6], 29: [67, 0.55], 31: [76, 0.35],
+  },
+};
+/* ぬったんBGM：C→Am→F→G の4小節、マリンバ旋律＋ベース＋手拍子／シェイカー。
+   テンポ132、1小節=8ステップ（8分音符）。旋律 0 は休符 */
+const BGM_NU = {
+  stepDur: 60 / 132 / 2,
+  wet: 0.12,
+  melody: [
+    76, 79, 84, 79, 81, 79, 76, 74,
+    76, 0, 72, 76, 81, 79, 76, 0,
+    77, 81, 84, 81, 79, 77, 76, 77,
+    74, 79, 83, 79, 81, 79, 76, 74,
+  ],
+  bass: [ /* 小節ごとの4分音符（ルートと5度） */
+    [48, 55, 48, 55], [45, 52, 45, 52], [41, 48, 41, 48], [43, 50, 43, 50],
+  ],
+};
+
 class AudioEngine {
   constructor() {
-    this.ctx = null; this.mainGain = null; this.bgmTimer = null;
+    this.ctx = null; this.mainGain = null;
+    /* BGM用ノード：bgmGain（音量×ダッキング）／convolver（生成IRのリバーブ） */
+    this.bgmGain = null; this.convolver = null; this.noiseBuf = null;
+    /* 再生中セッション（モード切替のクロスフェード中は複数並ぶ） */
+    this.sessions = []; this.schedTimer = null;
     this.currentMode = 'numenos'; this.isPlaying = false;
+    this.ducked = false; this.tabHidden = false;
     this.voiceQueue = []; this.isSpeaking = false;
     this.currentUtterance = null; this.resumeTimer = null;
     /* 読み上げ世代：clearVoice のたびに進める。cancel 後に遅れて届く旧 utterance の
        onend/onerror が、新しいキューの先送りをしないよう世代で判別する */
     this.voiceGen = 0;
+    /* BGMのON/OFF・音量は前回設定を引き継ぐ */
+    const pref = AudioEngine.loadBgmPref();
+    this.bgmOnPref = pref.on; this.bgmVolume = pref.volume;
+    document.addEventListener('visibilitychange', () => this.onVisibility());
+  }
+  static loadBgmPref() {
+    try {
+      const o = JSON.parse(localStorage.getItem(BGM_SETTINGS_KEY) || 'null');
+      if (o && typeof o === 'object') {
+        const v = Number(o.volume);
+        return { on: o.on !== false, volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.7 };
+      }
+    } catch (e) {}
+    return { on: true, volume: 0.7 };
+  }
+  saveBgmPref() {
+    try { localStorage.setItem(BGM_SETTINGS_KEY, JSON.stringify({ on: this.bgmOnPref, volume: this.bgmVolume })); } catch (e) {}
+  }
+  setOnPref(on) { this.bgmOnPref = !!on; this.saveBgmPref(); }
+  setVolume(v) {
+    const n = Number(v);
+    this.bgmVolume = isFinite(n) ? Math.min(1, Math.max(0, n)) : this.bgmVolume;
+    this.applyBgmGain(0.05);
+    this.saveBgmPref();
+  }
+  /* BGM全体の音量 = ユーザー音量 × ダッキング（読み上げ中 0.22）× タブ非表示（0） */
+  applyBgmGain(tau) {
+    if (!this.ctx || !this.bgmGain) return;
+    const target = this.tabHidden ? 0 : this.bgmVolume * (this.ducked ? 0.22 : 1);
+    try { this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.1); } catch (e) {}
+  }
+  setDuck(on) {
+    const v = !!on;
+    if (this.ducked === v) return;
+    this.ducked = v;
+    this.applyBgmGain(v ? 0.08 : 0.25);
+  }
+  onVisibility() {
+    this.tabHidden = !!document.hidden;
+    if (this.tabHidden) {
+      /* 非表示中は無音にしてスケジューラも止める（既に予約済みの音も bgmGain で消える） */
+      this.applyBgmGain(0.03);
+      this.stopScheduler();
+    } else {
+      this.applyBgmGain(0.3);
+      if (this.isPlaying && this.ctx) {
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        /* 止まっていた間のステップを一気に鳴らさないよう、次回予約時刻を現在へ寄せる */
+        const t = this.ctx.currentTime + 0.08;
+        this.sessions.forEach(s => { if (!s.dying && s.nextTime < t) s.nextTime = t; });
+        this.ensureScheduler();
+      }
+    }
   }
   init() {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
+      /* SE用（従来どおり） */
       this.mainGain = this.ctx.createGain();
       this.mainGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
       this.mainGain.connect(this.ctx.destination);
+      /* BGM用マスター */
+      this.bgmGain = this.ctx.createGain();
+      this.bgmGain.gain.setValueAtTime(0, this.ctx.currentTime);
+      this.bgmGain.connect(this.ctx.destination);
+      /* リバーブ：減衰ノイズから生成したインパルス応答 */
+      this.convolver = this.ctx.createConvolver();
+      this.convolver.buffer = this.makeImpulse(2.6, 2.4);
+      this.convolver.connect(this.bgmGain);
+      /* シェイカー／手拍子用のノイズバッファ */
+      const len = this.ctx.sampleRate;
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      this.applyBgmGain(0.05);
     } catch (e) { console.warn("Web Audio API not supported", e); }
+  }
+  makeImpulse(seconds, decayPow) {
+    const rate = this.ctx.sampleRate;
+    const len = Math.floor(rate * seconds);
+    const buf = this.ctx.createBuffer(2, len, rate);
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decayPow) * 0.6;
+    }
+    return buf;
+  }
+  /* ---- BGMセッション（モードごとの再生単位。切替時はクロスフェード） ---- */
+  bgmStepDur(mode) { return mode === 'numenos' ? BGM_NUMENOS.stepDur : mode === 'nu' ? BGM_NU.stepDur : 2.0; }
+  bgmSteps(mode) { return mode === 'zekkoumon' ? 1 : 32; }
+  bgmWet(mode) { return mode === 'numenos' ? BGM_NUMENOS.wet : mode === 'nu' ? BGM_NU.wet : 0.15; }
+  newSession(mode, fadeIn) {
+    const now = this.ctx.currentTime;
+    const input = this.ctx.createGain();
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(1, now + fadeIn);
+    const wet = this.ctx.createGain();
+    wet.gain.value = this.bgmWet(mode);
+    input.connect(gain);
+    gain.connect(this.bgmGain);
+    gain.connect(wet);
+    wet.connect(this.convolver);
+    const s = { mode: mode, input: input, gain: gain, wet: wet, step: 0, nextTime: now + 0.06, dying: false, fadeEnd: 0 };
+    this.sessions.push(s);
+    return s;
+  }
+  killSession(s, fadeOut) {
+    if (s.dying) return;
+    s.dying = true;
+    const now = this.ctx.currentTime;
+    try {
+      if (s.gain.gain.cancelAndHoldAtTime) s.gain.gain.cancelAndHoldAtTime(now);
+      else { s.gain.gain.cancelScheduledValues(now); s.gain.gain.setValueAtTime(s.gain.gain.value, now); }
+      s.gain.gain.linearRampToValueAtTime(0, now + fadeOut);
+    } catch (e) {}
+    s.fadeEnd = now + fadeOut + 0.15;
   }
   start(mode) {
     if (!this.ctx) this.init();
     if (!this.ctx) return;
-    this.currentMode = mode;
     if (this.ctx.state === 'suspended') this.ctx.resume();
-    if (this.isPlaying) return;
-    this.isPlaying = true; this.playLoop();
+    if (this.isPlaying) { this.setMode(mode); return; }
+    this.currentMode = mode;
+    this.isPlaying = true;
+    this.newSession(mode, 1.6);
+    this.ensureScheduler();
   }
-  setMode(mode) { this.currentMode = mode; }
-  stop() { this.isPlaying = false; if (this.bgmTimer) { clearTimeout(this.bgmTimer); this.bgmTimer = null; } }
-  playLoop() {
+  setMode(mode) {
+    if (this.isPlaying && mode === this.currentMode) return;
+    this.currentMode = mode;
     if (!this.isPlaying || !this.ctx) return;
-    if (this.currentMode === 'zekkoumon') {
-      this.playTone(50, 'sine', 0.2, 2.0);
-      this.bgmTimer = setTimeout(() => this.playLoop(), 2000);
-    } else if (this.currentMode === 'numenos') {
-      const scale = [261.63, 329.63, 392.00, 440.00, 523.25, 528.00];
-      this.playTone(scale[Math.floor(Math.random() * scale.length)], 'sine', 0.15, 2.0);
-      this.bgmTimer = setTimeout(() => this.playLoop(), 1200 + Math.random() * 800);
-    } else {
-      const scale = [293.66, 329.63, 349.23, 392.00, 440.00, 466.16];
-      this.playTone(scale[Math.floor(Math.random() * scale.length)], 'square', 0.05, 0.25);
-      this.bgmTimer = setTimeout(() => this.playLoop(), 150 + Math.random() * 100);
+    /* 旧モードをフェードアウトしながら新モードをフェードイン（継ぎ目なし） */
+    this.sessions.forEach(s => this.killSession(s, 1.4));
+    this.newSession(mode, 1.6);
+    this.ensureScheduler();
+  }
+  stop() {
+    this.isPlaying = false;
+    if (!this.ctx) return;
+    this.sessions.forEach(s => this.killSession(s, 0.7));
+    this.ensureScheduler(); /* フェード終了後の後片付けのため回し続ける */
+  }
+  /* 先読みスケジューラ：90msごとに0.35秒先までのステップを予約する */
+  ensureScheduler() {
+    if (this.schedTimer || this.tabHidden || !this.ctx) return;
+    this.schedTimer = setInterval(() => this.scheduleTick(), 90);
+    this.scheduleTick();
+  }
+  stopScheduler() {
+    if (this.schedTimer) { clearInterval(this.schedTimer); this.schedTimer = null; }
+  }
+  scheduleTick() {
+    if (!this.ctx) { this.stopScheduler(); return; }
+    const now = this.ctx.currentTime;
+    this.sessions = this.sessions.filter(s => {
+      if (s.dying && now > s.fadeEnd) {
+        try { s.input.disconnect(); s.gain.disconnect(); s.wet.disconnect(); } catch (e) {}
+        return false;
+      }
+      return true;
+    });
+    this.sessions.forEach(s => {
+      if (s.dying) return;
+      const stepDur = this.bgmStepDur(s.mode);
+      const steps = this.bgmSteps(s.mode);
+      if (s.nextTime < now - 0.25) s.nextTime = now + 0.05; /* 大きく遅れたら追いつき再生を防ぐ */
+      let guard = 0;
+      while (s.nextTime < now + 0.35 && guard++ < 64) {
+        try { this.scheduleStep(s, s.step, s.nextTime); } catch (e) {}
+        s.step = (s.step + 1) % steps;
+        s.nextTime += stepDur;
+      }
+    });
+    if (this.sessions.length === 0) this.stopScheduler();
+  }
+  scheduleStep(s, step, t) {
+    if (s.mode === 'zekkoumon') { this.lowPulse(s.input, t); return; }
+    const bar = Math.floor(step / 8);
+    const inBar = step % 8;
+    if (s.mode === 'numenos') {
+      if (inBar === 0) {
+        const chord = BGM_NUMENOS.chords[bar];
+        const dur = BGM_NUMENOS.stepDur * 8 + 2.0; /* 次の小節へ重ねて和音を継ぐ */
+        this.padVoice(s.input, chord[0], t, dur, 0.055);
+        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.042));
+      }
+      const mel = BGM_NUMENOS.melody[step];
+      if (mel) this.pianoVoice(s.input, mel[0], t, mel[1]);
+    } else { /* nu */
+      const mel = BGM_NU.melody[step];
+      if (mel) this.marimbaVoice(s.input, mel, t, inBar % 4 === 0 ? 1 : 0.85);
+      if (inBar % 2 === 0) this.bassVoice(s.input, BGM_NU.bass[bar][inBar / 2], t);
+      this.shakerHit(s.input, t, inBar % 2 === 1);
+      if (inBar === 2 || inBar === 6) this.clapHit(s.input, t); /* 2・4拍目の手拍子 */
     }
+  }
+  /* ---- BGM用ボイス ---- */
+  padVoice(dest, midi, t, dur, vol) {
+    const f = bgmMidiHz(midi);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 1.8);
+    g.gain.setValueAtTime(vol, t + dur - 1.6);
+    g.gain.linearRampToValueAtTime(0, t + dur);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 850; lp.Q.value = 0.4;
+    [-5, 5].forEach(cents => {
+      const o = this.ctx.createOscillator();
+      o.type = 'triangle'; o.frequency.value = f; o.detune.value = cents;
+      o.connect(lp); o.start(t); o.stop(t + dur + 0.1);
+    });
+    lp.connect(g); g.connect(dest);
+  }
+  pianoVoice(dest, midi, t, vel) {
+    const f = bgmMidiHz(midi);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.3;
+    lp.connect(dest);
+    /* 基音＋倍音の減衰でピアノ風に（高次倍音ほど速く消える） */
+    [[1, 0.11, 'triangle', 2.6], [2, 0.035, 'sine', 1.4], [3, 0.014, 'sine', 0.8]].forEach(p => {
+      const o = this.ctx.createOscillator();
+      o.type = p[2]; o.frequency.value = f * p[0];
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + p[3]);
+      o.connect(g); g.connect(lp);
+      o.start(t); o.stop(t + p[3] + 0.05);
+    });
+  }
+  marimbaVoice(dest, midi, t, vel) {
+    const f = bgmMidiHz(midi);
+    /* 基音＋4倍音（マリンバ特有の短い倍音）で木琴風に */
+    [[1, 0.105, 0.4], [4, 0.03, 0.07], [2, 0.018, 0.16]].forEach(p => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = f * p[0];
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + p[2] + 0.05);
+    });
+  }
+  bassVoice(dest, midi, t) {
+    const f = bgmMidiHz(midi);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 0.4;
+    lp.connect(dest);
+    [['triangle', 0.075], ['sine', 0.05]].forEach(p => {
+      const o = this.ctx.createOscillator();
+      o.type = p[0]; o.frequency.value = f;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(p[1], t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      o.connect(g); g.connect(lp);
+      o.start(t); o.stop(t + 0.4);
+    });
+  }
+  noiseHit(dest, t, filterType, freq, q, dur, vol) {
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf; src.loop = true;
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = filterType; flt.frequency.value = freq; flt.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(dest);
+    src.start(t); src.stop(t + dur + 0.05);
+  }
+  shakerHit(dest, t, accent) {
+    this.noiseHit(dest, t, 'highpass', 6500, 0.7, 0.06, accent ? 0.02 : 0.011);
+  }
+  clapHit(dest, t) {
+    [0, 0.012, 0.024].forEach(off => this.noiseHit(dest, t + off, 'bandpass', 1600, 1.2, 0.05, 0.032));
+    this.noiseHit(dest, t + 0.036, 'bandpass', 1600, 1.2, 0.16, 0.024);
+  }
+  /* 絶交門：50Hzの低音パルス（わずかなうなりと倍音で重さを足す） */
+  lowPulse(dest, t) {
+    [[50, 0.16, 1.9], [50.7, 0.045, 1.9], [100, 0.03, 1.2]].forEach(p => {
+      const o = this.ctx.createOscillator();
+      o.type = 'sine'; o.frequency.value = p[0];
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(p[1], t + 0.35);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
+      o.connect(g); g.connect(dest);
+      o.start(t); o.stop(t + p[2] + 0.05);
+    });
   }
   playTone(freq, type, volume, duration) {
     if (!this.ctx || this.ctx.state === 'suspended') return;
@@ -3019,8 +3493,8 @@ class AudioEngine {
     if (this.resumeTimer) { clearInterval(this.resumeTimer); this.resumeTimer = null; }
   }
   playNextVoice() {
-    if (this.voiceQueue.length === 0) { this.isSpeaking = false; this.currentUtterance = null; this.stopResumeWatchdog(); return; }
-    if (!('speechSynthesis' in window)) { this.voiceQueue = []; this.isSpeaking = false; this.stopResumeWatchdog(); return; }
+    if (this.voiceQueue.length === 0) { this.isSpeaking = false; this.currentUtterance = null; this.stopResumeWatchdog(); this.setDuck(false); return; }
+    if (!('speechSynthesis' in window)) { this.voiceQueue = []; this.isSpeaking = false; this.stopResumeWatchdog(); this.setDuck(false); return; }
     this.isSpeaking = true;
     const item = this.voiceQueue.shift();
     const gen = (item && typeof item.gen === 'number') ? item.gen : this.voiceGen;
@@ -3037,6 +3511,7 @@ class AudioEngine {
       u.onend = next;
       u.onerror = next;
       window.speechSynthesis.speak(u);
+      this.setDuck(true); /* 読み上げ中はBGMを下げる（キューが空になったら戻す） */
       this.startResumeWatchdog();
     } catch (e) {
       this.currentUtterance = null;
@@ -3050,6 +3525,7 @@ class AudioEngine {
     this.stopResumeWatchdog();
     try { if ('speechSynthesis' in window) window.speechSynthesis.cancel(); } catch (e) {}
     this.isSpeaking = false;
+    this.setDuck(false);
   }
   /* 音声テスト：短いテスト音声を即時再生し、結果をコールバックで返す。
      status: 'started' | 'ended' | 'error' | 'unsupported' | 'silent-timeout' */
@@ -3063,10 +3539,11 @@ class AudioEngine {
       u.lang = 'ja-JP';
       applyVoiceCustom(u, persona, this);
       let settled = false;
-      const done = (st) => { if (gen !== this.voiceGen) return; if (!settled) { settled = true; onStatus(st); } };
+      const done = (st) => { if (gen !== this.voiceGen) return; if (!settled) { settled = true; this.setDuck(false); onStatus(st); } };
       u.onend = () => done('ended');
       u.onerror = (e) => done(e && e.error === 'not-allowed' ? 'error' : 'error');
       window.speechSynthesis.speak(u);
+      this.setDuck(true);
       onStatus('started');
       /* 再生が始まらない/終わらない場合の検知（無音のまま固まらないように） */
       setTimeout(() => {
@@ -8318,6 +8795,7 @@ S.salmonPhase = "tap";
 S.salmonTimeLeft = def.time;
 S.salmonAnimating = false;
 S.salmonSignalPending = false;
+$('salmonScene').className = 'salmon-scene';
 stopSalmon();
 renderSalmonStageButtons();
 renderSalmon();
@@ -8339,7 +8817,23 @@ const def = salmonStageDef(S.salmonStageChoice || 1);
 const steps = S.salmonSteps || 0;
 S.salmonProgress = Math.round(steps / def.steps * 100);
 $('salmonFill').style.height = S.salmonProgress + '%';
-$('salmonClimber').style.bottom = Math.min(92, S.salmonProgress * 0.92) + '%';
+$('salmonClimber').style.bottom = (15 + (steps / def.steps) * 62) + '%';
+/* 見た目のみ：段（ラング）を段数ぶん描き、到達段を光らせる */
+const rungHost = $('salmonRungs');
+if (rungHost) {
+if (rungHost.children.length !== def.steps) {
+rungHost.innerHTML = '';
+for (let i = 1; i <= def.steps; i++) {
+const r = document.createElement('div');
+r.className = 'salmon-rung';
+r.style.bottom = (15 + (i / def.steps) * 62) + '%';
+rungHost.appendChild(r);
+}
+}
+for (let i = 0; i < rungHost.children.length; i++) {
+rungHost.children[i].className = 'salmon-rung' + (i < steps? ' done': (i === steps? ' next': ''));
+}
+}
 $('salmonPct').textContent = steps + ' / ' + def.steps + '段';
 const sig = $('salmonSignal');
 sig.classList.remove('warn');
@@ -8381,6 +8875,10 @@ return;
 const def = salmonStageDef(S.salmonStageChoice || 1);
 S.salmonSteps = (S.salmonSteps || 0) + 1;
 renderSalmon();
+const salmonClimberEl = $('salmonClimber');
+salmonClimberEl.classList.remove('hop');
+void salmonClimberEl.offsetWidth;
+salmonClimberEl.classList.add('hop');
 if (S.salmonSteps >= def.steps) {
 resolveSalmon(true, 'clear');
 return;
@@ -8407,8 +8905,11 @@ if (stage >= sk.salmon.stage && sk.salmon.stage < 5) sk.salmon.stage += 1;
 }
 saveGameProgress();
 $('salmonRecordLine').textContent = salmonRecordText();
-if (!success) {
-$('salmonClimber').style.bottom = '0%';
+if (success) {
+$('salmonScene').className = 'salmon-scene clear';
+} else {
+$('salmonScene').className = 'salmon-scene sunk';
+$('salmonClimber').style.bottom = '2%';
 setGameSpeech('salmonSpeech', 'ドボンだぬ！沼の水は冷たいだぬか？', houkimaruCheerLine('fail'));
 }
 setTimeout(function () {
@@ -8487,6 +8988,12 @@ host.appendChild(h);
 }
 function renderCliff() {
 $('cliffClimber').style.left = cliffHoldLeft(S.cliffHold || 0) + '%';
+const holdHost = $('cliffHolds');
+if (holdHost) {
+for (let i = 0; i < holdHost.children.length; i++) {
+holdHost.children[i].classList.toggle('current', i === (S.cliffHold || 0));
+}
+}
 $('cliffGripFill').style.width = Math.max(0, Math.min(100, S.cliffGrip)) + '%';
 const zw = cliffZoneWidth();
 const zone = $('cliffZone');
@@ -8530,6 +9037,10 @@ if (pos >= 50 - zw / 2 && pos <= 50 + zw / 2) {
 S.cliffHold += 1;
 S.cliffGrip = Math.min(100, S.cliffGrip + 10);
 renderCliff();
+const cliffClimberEl = $('cliffClimber');
+cliffClimberEl.classList.remove('swing');
+void cliffClimberEl.offsetWidth;
+cliffClimberEl.classList.add('swing');
 if (S.cliffHold >= CLIFF_MOVES) {
 resolveCliff(true, 'clear');
 return;
@@ -8567,6 +9078,7 @@ saveGameProgress();
 $('cliffRecordLine').textContent = cliffRecordText();
 if (!success) {
 $('cliffScene').className = 'cliff-scene fall';
+$('cliffSplash').style.left = cliffHoldLeft(S.cliffHold || 0) + '%';
 setGameSpeech('cliffSpeech', '落ちただぬーーー！水しぶきが派手だぬ！', houkimaruCheerLine('fail'));
 } else {
 setGameSpeech('cliffSpeech', '渡り切っただぬ！？そちの指、宇宙一だぬ！', houkimaruCheerLine('clear'));
@@ -8630,7 +9142,7 @@ startRopeRound();
 }
 function renderRope() {
 const h = ropeHeight();
-$('ropeClimber').style.bottom = (22 + (h / ROPE_GOAL_HEIGHT) * 148) + 'px';
+$('ropeClimber').style.bottom = (30 + (h / ROPE_GOAL_HEIGHT) * 176) + 'px';
 $('ropeStatusLine').textContent = '🪢 ' + (S.ropeTaps || 0) + ' タップ ・ 高さ ' + h.toFixed(1) + ' / ' + ROPE_GOAL_HEIGHT + 'm' +
 (S.ropeStarted? '': '（最初のタップでスタートだぬ）');
 $('ropeTimer').textContent = Math.max(0, S.ropeTimeLeft).toFixed(1);
@@ -8699,15 +9211,17 @@ scene.className = 'rope-scene celebrate';
 const confetti = $('ropeConfetti');
 confetti.innerHTML = '';
 ['🎉', '✨', '👑', '🍃', '🎊', '⭐'].forEach(function (icon, i) {
-for (let j = 0; j < 4; j++) {
+for (let j = 0; j < 6; j++) {
 const sp = document.createElement('span');
 sp.textContent = icon;
-sp.style.left = (4 + ((i * 4 + j) * 4.1) % 92) + '%';
+sp.style.left = (3 + ((i * 6 + j) * 2.7) % 93) + '%';
 sp.style.animationDelay = ((i + j) * 0.09) + 's';
 confetti.appendChild(sp);
 }
 });
 setGameSpeech('ropeSpeech', '登り切っただぬーーー！！完全制覇だぬ！！そちは宇宙一の挑戦者だぬ！！', 'ポンポンポーン！！完全制覇ポン！！うちは泣きそうポン！！');
+} else {
+$('ropeScene').className = 'rope-scene tired';
 }
 setTimeout(function () {
 S.ropeAnimating = false;
@@ -8933,11 +9447,16 @@ async function sendPalaceToChat() {
 function openOverlay(id) { S.overlay = id; $(id).classList.add('open'); }
 function closeOverlay(id) { if (S.overlay === id) S.overlay = null; $(id).classList.remove('open'); }
 
+function renderBgmBtn() {
+  const b = $('bgmBtn'); if (!b) return;
+  b.textContent = S.bgmOn ? '🎵 BGM' : '🔇 BGM';
+  b.classList.toggle('on-bgm', S.bgmOn);
+}
 function toggleBgm() {
   if (S.bgmOn) { audio.stop(); audio.clearVoice(); S.bgmOn = false; }
   else { audio.start(S.shield <= 0 ? 'zekkoumon' : (S.persona === "numenos" ? "numenos" : "nu")); S.bgmOn = true; }
-  $('bgmBtn').textContent = S.bgmOn ? '🎵 BGM' : '🔇 BGM';
-  $('bgmBtn').classList.toggle('on-bgm', S.bgmOn);
+  audio.setOnPref(S.bgmOn); /* ON/OFFを保存して次回も維持する */
+  renderBgmBtn();
 }
 /* 自動読み上げトグルと Voice ON は同じ設定として同期する。
    OFFで読み上げず、ONで対象返信を読む（保存キーは従来の自動読み上げキー） */
@@ -11584,6 +12103,13 @@ document.addEventListener('DOMContentLoaded', () => {
   $('inputField').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) send(); });
   $('airconToggle').addEventListener('click', () => { if (!S.isZekkoumon) { S.isAirConOn = !S.isAirConOn; S.airConTurns = 0; renderHeader(); } });
   $('bgmBtn').addEventListener('click', toggleBgm);
+  /* BGMのON/OFF・音量は前回設定を復元する（保存は toggleBgm／スライダー操作時） */
+  S.bgmOn = audio.bgmOnPref; renderBgmBtn();
+  const bgmVolEl = $('bgmVol');
+  if (bgmVolEl) {
+    bgmVolEl.value = String(Math.round(audio.bgmVolume * 100));
+    bgmVolEl.addEventListener('input', () => audio.setVolume(Number(bgmVolEl.value) / 100));
+  }
   $('voiceBtn').addEventListener('click', toggleVoice);
   const vtBtn = $('voiceTestBtn'); if (vtBtn) vtBtn.addEventListener('click', runVoiceTest);
   const gBtn = $('guideBtn'); if (gBtn) gBtn.addEventListener('click', openGuide);
