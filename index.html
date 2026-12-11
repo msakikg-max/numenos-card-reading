@@ -1091,7 +1091,7 @@ if ('serviceWorker' in navigator) {
   .toolbar-btn, .toolbar-btn.primary { border-radius: 12px; }
   .deck-btn,.theme-btn,.spread-btn { border-radius: 999px;}
 
-/* ぬったんの記録・お供え図鑑・なつき度 */
+/* ぬったんの記録・絆の記録・お供え図鑑・ほうきまるのなつき度 */
 .record-sec { background: rgba(255,255,255,.04); border: 1px solid rgba(244,114,182,.25); border-radius: 14px; padding: 14px; margin-bottom: 14px;}
 .record-sec h3 { margin: 0 0 10px; font-size: 15px; color: #f9a8d4;}
 .record-note { font-size: 12px; color: #cbd5e1; line-height: 1.7; margin: 8px 0 0;}
@@ -1101,6 +1101,11 @@ if ('serviceWorker' in navigator) {
 .record-bond-title { font-size: 16px; color: #fce7f3;}
 .bond-bar-track { height: 12px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; border: 1px solid rgba(244,114,182,.3);}
 .bond-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#db2777,#f472b6,#fbbf24); transition: width.4s ease;}
+.record-sec.houki { border-color: rgba(74,222,128,.35);}
+.record-sec.houki h3 { color: #86efac;}
+.record-bond-lv.houki { color: #4ade80;}
+.bond-bar-fill.houki { background: linear-gradient(90deg,#15803d,#4ade80,#fbbf24);}
+.record-unlock.got.houki { background: rgba(22,163,74,.14);}
 @media (prefers-reduced-motion: reduce) {.bond-bar-fill { transition: none;}}
 .record-unlocks { margin-top: 12px; display: flex; flex-direction: column; gap: 6px;}
 .record-unlock { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; font-size: 12px; color: #94a3b8; background: rgba(255,255,255,.03); border-radius: 8px; padding: 7px 10px;}
@@ -1129,6 +1134,7 @@ if ('serviceWorker' in navigator) {
 .offer-text small { font-size: 11px; color: #a8b6c9; line-height: 1.6; overflow-wrap: break-word;}
 #supplyMenu .supply-season { border: 1px solid rgba(251,191,36,.5); color: #fde68a;}
 #supplyMenu .supply-record { border: 1px solid rgba(244,114,182,.5); color: #fbcfe8; font-weight: 700;}
+#supplyMenu .supply-houki { border: 1px solid rgba(74,222,128,.55); color: #bbf7d0; font-weight: 700;}
 #gameProgressStrip { flex-wrap: wrap;}
 </style>
 </head>
@@ -1187,7 +1193,7 @@ if ('serviceWorker' in navigator) {
         <div class="bars">
           <div class="bar-row"><span class="bl">🛡️盾</span><div class="bar-track"><div class="bar-fill" id="shieldFill" style="width:100%;background:#10b981"></div></div><span class="bar-num" id="shieldNum">100%</span></div>
            <div class="bar-row"><span class="bl">🔮NU</span><div class="bar-track"><div class="bar-fill" id="nuFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f472b6)"></div></div><span class="bar-num" id="nuNum">0%</span></div>
-<div class="bar-row"><span class="bl">💗なつき</span><div class="bar-track"><div class="bar-fill" id="bondFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f9a8d4)"></div></div><span class="bar-num" id="bondNum">Lv1</span></div>
+<div class="bar-row"><span class="bl">💗絆</span><div class="bar-track"><div class="bar-fill" id="bondFill" style="width:0%;background:linear-gradient(90deg,#db2777,#f9a8d4)"></div></div><span class="bar-num" id="bondNum">Lv1</span></div>
         </div>
         <div class="env-stack">
           <span class="ac on" id="airconToggle" role="button" aria-label="空調切替">空調:ON</span>
@@ -1261,7 +1267,7 @@ if ('serviceWorker' in navigator) {
     <div id="karmaStatus" role="status"></div>
     <div class="transfer-box">
       <h3>📦 データの書き出し・読み込み（引っ越し用）</h3>
-      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況・ぬったんの記録（なつき度・お供え図鑑・戦績・ほうきまる乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
+      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況・ぬったんの記録（絆の記録・お供え図鑑・戦績・ほうきまるのなつき度と乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
       <div class="karma-actions" style="margin-top:0">
         <button class="btn-transfer" id="karmaExportBtn">⬇️ 書き出す（ダウンロード）</button>
         <button class="btn-transfer" id="karmaImportBtn">⬆️ 読み込む（ファイル選択）</button>
@@ -1273,7 +1279,7 @@ if ('serviceWorker' in navigator) {
       </div>
     </div>
     <div class="confirm-box" id="karmaConfirm">
-      <p>すべての記憶を初期化しますか？（元に戻せません）<br><small style="color:#94a3b8">記憶・人物メモ・話題履歴だけを消します。ぬったんのなつき度・お供え図鑑・毛図鑑・戦績などのコレクションとゲーム進捗は消えません。</small></p>
+      <p>すべての記憶を初期化しますか？（元に戻せません）<br><small style="color:#94a3b8">記憶・人物メモ・話題履歴だけを消します。ぬったんの絆の記録・ほうきまるのなつき度・お供え図鑑・毛図鑑・戦績などのコレクションとゲーム進捗は消えません。</small></p>
       <div class="row"><button class="confirm-yes" id="karmaResetYes">初期化する</button><button class="confirm-no" id="karmaResetNo">やめておく</button></div>
     </div>
     <button class="btn-danger" id="karmaResetBtn">記憶をリセットする</button>
@@ -1317,13 +1323,13 @@ if ('serviceWorker' in navigator) {
 <div class="overlay" id="zukanOv">
 <div class="ov-head"><h2 style="color:#a5b4fc">🧬 採取済み毛図鑑</h2><button class="ov-close" data-close="zukanOv">✕</button></div>
 <div id="zukanList"></div>
-<button class="btn-ghost" id="zukanToRecordBtn" type="button" style="width:100%;margin-top:6px">📖 ぬったんの記録（なつき度・お供え図鑑）を見る</button>
+<button class="btn-ghost" id="zukanToRecordBtn" type="button" style="width:100%;margin-top:6px">📖 ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑）を見る</button>
 </div>
 
-<!-- ===== OVERLAY: ぬったんの記録（なつき度・お供え図鑑・戦績） ===== -->
+<!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
 <div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 ぬったんの記録</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
-<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">なつき度・お供え図鑑・毛図鑑・遊びの戦績・ほうきまるの乱入回数をまとめた記録だぬ。会話・お供え・遊び・散歩でなつき度が少しずつ上がり（1日の上限あり）、季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
+<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">絆の記録・ほうきまるのなつき度・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
 
@@ -1383,7 +1389,7 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」から反り立つ壁・サーモンラダー・検問・アミダ・毛図鑑で遊べます（1枚引き・3枚スプレッド・猫日記・宮殿・画像・献上も左側ランチャーに並んでいます）。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」と話しかけたり、「🎮 ゲーム」メニューから選んだりすると、ぬったんとローカルで遊べます（カードリーディングはしません）。解放の進み具合はチャット上部の進捗バーに常時表示されます：まず「⛰️ 反り立つ壁」をクリアすると「🐟 サーモンラダー」が解放されます（クリア状況は保存されます）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
-     <div class="guide-item"><span class="gi-icon">📖</span><div><h3>ぬったんの記録・なつき度・お供え図鑑・季節イベント</h3><p>ぬったんモードの「📖 記録」ボタンや「🎮 ゲーム」メニューから「ぬったんの記録」が開けます。会話・お供え・なぞなぞ／じゃんけん／数当て・散歩イベントで「なつき度」が少しずつ上がり（1日に上がる上限あり）、Lv1「知り合い」からLv7「家族」、Lv8「宇宙一の相棒」まで称号と新しいセリフが解放されます。受け取ったお供えは品目ごとに「お供え図鑑」に記録され（回数・初めて受け取った日・レア度・コンプリート率）、未入手はシルエットと「？？？」で表示されます。クリスマス・正月・節分・バレンタイン・ひな祭り・桜・七夕・夏祭り・ハロウィンなど季節ごとに挨拶が変わり、季節限定のお供えが献上メニューや散歩に登場します。手下の狸ほうきまるの乱入回数と手土産も記録され、たまにレア品目を持ち込みます。記録はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。ぬったんはカードリーディングをしません。</p></div></div>
+     <div class="guide-item"><span class="gi-icon">📖</span><div><h3>ぬったんの記録・絆の記録・ほうきまるのなつき度・お供え図鑑・季節イベント</h3><p>ぬったんモードの「📖 記録」ボタンや「🎮 ゲーム」メニューから「ぬったんの記録」が開けます。会話・お供え・なぞなぞ／じゃんけん／数当て・散歩イベントで「絆の記録」が少しずつ進み（1日に進む上限あり）、Lv1「出会い」からLv7「家族」、Lv8「宇宙一の相棒」まで称号と新しいセリフが解放されます。ぬったんは唯一無二の存在で、懐いたり迎合したりはしません。これは「こちらの理解と絆が深まった」記録です。受け取ったお供えは品目ごとに「お供え図鑑」に記録され（回数・初めて受け取った日・レア度・コンプリート率）、未入手はシルエットと「？？？」で表示されます。クリスマス・正月・節分・バレンタイン・ひな祭り・桜・七夕・夏祭り・ハロウィンなど季節ごとに挨拶が変わり、季節限定のお供えが献上メニューや散歩に登場します。手下の狸ほうきまるには専用の「なつき度」があります（懐くのは手下のほうです）。Lv1「生意気な手下」からLv7「忠実な右腕」まで、乱入中に会話を続ける、名前を呼んで褒める、乱入中におやつをあげる（献上メニューの「🍃 ほうきまるにもんまりおやつをあげる」や「ほうきまるにシュークリームあげる」）ことで上がり、1日の上限があります。なつき度が低い頃は生意気・そっけなく、しょぼい手土産を持ってきてドヤ顔しますが、上がるほど敬意と親しみが増し、レア品目を持ち込む確率と質が上がります。乱入回数・手土産回数も記録されます。記録はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。ぬったんはカードリーディングをしません。</p></div></div>
 <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>テーマ・専用スプレッド・振り返り</h3><p>引く前にテーマ（総合／仕事／お金／人間関係／健康）を選ぶと同じカードでも読みが変わります。ルノルマンには中心がテーマの「9枚ボックス（3×3）」、カモワンには視線の先を補う「ルガール展開」があります。カードをタップすると詳細が開き、図鑑では検索と★お気に入りが使えます。履歴には一言メモを残せて、カレンダー表示で日付から見返せます（メモやお気に入りも書き出しJSONに含まれます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧠</span><div><h3>記憶の編集と引っ越し</h3><p>画面上部の「ステータスを開く」をタップして開くヘッダーの「🧠 記憶」では、AIが覚えた内容をそのまま書き換えて保存できます。ステータス（盾・NUバー）や「記憶・BGM・Voice・テスト・遊び方」は通常は折りたたまれていて、必要な時だけ開けます。また記憶・タロット履歴・図鑑・ゲームの進み具合を1つのJSONファイルに書き出して、別の端末で読み込んで復元もできます（読み込み時は確認画面が出ます）。会話の返しは毎回少しずつ変わり、引いたカードや直近の出来事も会話に反映されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">📚</span><div><h3>読み方の手引き</h3><p>各デッキの歴史と読み方の手順を、統合資料に基づいてまとめています。図鑑・履歴画面やカード速引き画面の「📚 読み方の手引き」からいつでも開けます。ルノルマンのインセット表・組み合わせ表、カモワンの色・数秘表もこちらにあります。</p></div></div>
@@ -3237,6 +3243,7 @@ function buildExportData() {
      progress: { wallCleared:!!S.wallCleared, mohs: S.mohs || {},
 /* ぬったんのコレクション・成長（旧版で読み込む場合は無視されるだけ） */
 offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
+houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
 nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}}
   };
 }
@@ -3253,7 +3260,7 @@ function exportDataDownload(onDone) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種／お供え図鑑 " + offeringProgress().got + "/" + offeringProgress().total + " 種／なつき度 " + bondSummaryText() + "／ほうきまる乱入 " + ((data.progress.nuttanStats && data.progress.nuttanStats.houkimaru)? data.progress.nuttanStats.houkimaru.visits: 0) + " 回。ダウンロードしたファイルを大切に保管してください。", false);
+    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種／お供え図鑑 " + offeringProgress().got + "/" + offeringProgress().total + " 種／絆の記録 " + bondSummaryText() + "／ほうきまるなつき度 " + houkimaruBondSummaryText() + "／ほうきまる乱入 " + ((data.progress.nuttanStats && data.progress.nuttanStats.houkimaru)? data.progress.nuttanStats.houkimaru.visits: 0) + " 回。ダウンロードしたファイルを大切に保管してください。", false);
     if (typeof onDone === "function") onDone(true, data);
   } catch (e) {
     showKarmaStatus("⚠️ 書き出しに失敗しました。ブラウザのダウンロード設定を確認してもう一度お試しください。", true);
@@ -3281,7 +3288,7 @@ function validateImportData(raw) {
     personMemo: null, personMemoAction: "keep",
     history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null,
      favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
- offerCollection: null, nuttanBond: null, nuttanStats: null, seasonalSeen: null,
+ offerCollection: null, nuttanBond: null, houkimaruBond: null, nuttanStats: null, seasonalSeen: null,
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "", report: report
   };
   let recognized = false;
@@ -3426,7 +3433,7 @@ function validateImportData(raw) {
   } else if (mohsRaw !== undefined) report.skipped.push("毛図鑑：形式が違うため復元できませんでした");
    else report.kept.push("毛図鑑：ファイルに無いため現在のまま残します");
 
-/* --- ぬったんのコレクション・成長（お供え図鑑・なつき度・戦績・季節・ほうきまる） ---
+/* --- ぬったんのコレクション・成長（お供え図鑑・絆の記録・ほうきまるのなつき度・戦績・季節） ---
 旧形式ファイルに無い場合は現在の記録を残す（記憶とゲーム進捗は別扱い） */
 const offerRaw = pickField(progressSrc.offerCollection, raw.offerCollection);
 if (isObj(offerRaw)) {
@@ -3439,9 +3446,16 @@ const bondRaw = pickField(progressSrc.nuttanBond, raw.nuttanBond);
 if (isObj(bondRaw)) {
 recognized = true;
 out.nuttanBond = sanitizeBond(bondRaw);
-report.restored.push("なつき度：Lv" + bondLevelFor(out.nuttanBond.points).lv + "「" + bondLevelFor(out.nuttanBond.points).title + "」（" + out.nuttanBond.points + "pt）");
-} else if (bondRaw!== undefined) report.skipped.push("なつき度：形式が違うため復元できませんでした");
-else report.kept.push("なつき度：ファイルに無いため現在のまま残します");
+report.restored.push("絆の記録：Lv" + bondLevelFor(out.nuttanBond.points).lv + "「" + bondLevelFor(out.nuttanBond.points).title + "」（" + out.nuttanBond.points + "pt）");
+} else if (bondRaw!== undefined) report.skipped.push("絆の記録：形式が違うため復元できませんでした");
+else report.kept.push("絆の記録：ファイルに無いため現在のまま残します");
+const houkiBondRaw = pickField(progressSrc.houkimaruBond, raw.houkimaruBond);
+if (isObj(houkiBondRaw)) {
+recognized = true;
+out.houkimaruBond = sanitizeHoukimaruBond(houkiBondRaw);
+report.restored.push("ほうきまるのなつき度：Lv" + houkimaruBondLevelFor(out.houkimaruBond.points).lv + "「" + houkimaruBondLevelFor(out.houkimaruBond.points).title + "」（" + out.houkimaruBond.points + "pt）");
+} else if (houkiBondRaw!== undefined) report.skipped.push("ほうきまるのなつき度：形式が違うため復元できませんでした");
+else report.kept.push("ほうきまるのなつき度：ファイルに無いため現在のまま残します");
 const statsRaw = pickField(progressSrc.nuttanStats, raw.nuttanStats);
 if (isObj(statsRaw)) {
 recognized = true;
@@ -3489,9 +3503,10 @@ function applyImportData(v) {
 if (v.mohs!== null) S.mohs = v.mohs;
 if (v.offerCollection!== null && v.offerCollection) S.offerCollection = v.offerCollection;
 if (v.nuttanBond!== null && v.nuttanBond) S.nuttanBond = v.nuttanBond;
+if (v.houkimaruBond!== null && v.houkimaruBond) S.houkimaruBond = v.houkimaruBond;
 if (v.nuttanStats!== null && v.nuttanStats) { S.nuttanStats = v.nuttanStats; syncJankenScoreFromStats();}
 if (v.seasonalSeen!== null && v.seasonalSeen) S.seasonalSeen = v.seasonalSeen;
-if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
+if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.houkimaruBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
   const ed = $('karmaEdit'); if (ed) ed.value = S.karmaMemory || "";
   renderPersonMemoView();
   renderHeader(); renderToolbar();
@@ -3565,7 +3580,7 @@ if (bondFillEl && bondNumEl && typeof bondLevelFor === "function" && S.nuttanBon
 const blv = bondLevelFor(S.nuttanBond.points), bnext = bondNextLevel(S.nuttanBond.points);
 bondFillEl.style.width = (bnext? Math.round((S.nuttanBond.points - blv.need) / (bnext.need - blv.need) * 100): 100) + '%';
 bondNumEl.textContent = 'Lv' + blv.lv;
-bondNumEl.title = 'なつき度 Lv' + blv.lv + '「' + blv.title + '」' + S.nuttanBond.points + 'pt';
+bondNumEl.title = '絆の記録 Lv' + blv.lv + '「' + blv.title + '」' + S.nuttanBond.points + 'pt';
 }
   updateStatusSummary();
   renderShieldHint();
@@ -3614,6 +3629,7 @@ Object.keys(MOH_DB).forEach(k => { if (p.mohs[k]) S.mohs[k] = true;});
 /* ぬったんのコレクション・成長も同じ進捗キーから読む（旧データには無い項目） */
 if (p && p.offerCollection && typeof p.offerCollection === "object") S.offerCollection = sanitizeOfferingCollection(p.offerCollection);
 if (p && p.nuttanBond && typeof p.nuttanBond === "object") S.nuttanBond = sanitizeBond(p.nuttanBond);
+if (p && p.houkimaruBond && typeof p.houkimaruBond === "object") S.houkimaruBond = sanitizeHoukimaruBond(p.houkimaruBond);
 if (p && p.nuttanStats && typeof p.nuttanStats === "object") S.nuttanStats = sanitizeNuttanStats(p.nuttanStats);
 if (p && p.seasonalSeen && typeof p.seasonalSeen === "object") S.seasonalSeen = sanitizeSeasonalSeen(p.seasonalSeen);
 syncJankenScoreFromStats();
@@ -3621,7 +3637,7 @@ syncJankenScoreFromStats();
   } catch (e) {}
 }
 function saveGameProgress() {
-   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}})); return true;} catch (e) { return false;}
+   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}})); return true;} catch (e) { return false;}
 }
 function renderGameProgress() {
   const el = document.getElementById('gameProgressStrip');
@@ -3635,10 +3651,18 @@ function renderGameProgress() {
   step2.textContent = S.wallCleared ? '✅ 🐟ラダー：解放済み' : '🔒 🐟ラダー：未解放（詳細は🎮ゲーム内）';
    el.appendChild(step1); el.appendChild(arrow); el.appendChild(step2);
 if (typeof bondSummaryText === "function" && S.nuttanBond) {
-const bondStep = document.createElement('span'); bondStep.className = 'gps-step';
 const op = offeringProgress();
-bondStep.textContent = '💗なつき ' + bondSummaryText() + ' ・ 🎁お供え図鑑 ' + op.got + '/' + op.total;
+const bondStep = document.createElement('span'); bondStep.className = 'gps-step';
+bondStep.textContent = '💗絆の記録 ' + bondSummaryText();
 el.appendChild(bondStep);
+if (typeof houkimaruBondSummaryText === "function" && S.houkimaruBond) {
+const houkiStep = document.createElement('span'); houkiStep.className = 'gps-step';
+houkiStep.textContent = '🍃ほうきまるなつき ' + houkimaruBondSummaryText();
+el.appendChild(houkiStep);
+}
+const offerStep = document.createElement('span'); offerStep.className = 'gps-step';
+offerStep.textContent = '🎁お供え図鑑 ' + op.got + '/' + op.total;
+el.appendChild(offerStep);
 }
   const wn = document.getElementById('wallUnlockNote');
   if (wn) wn.textContent = S.wallCleared ? '✅ クリア済み：サーモンラダーは解放されています。再挑戦もできます。' : '🔓 この壁をクリアすると、第2関門「🐟 サーモンラダー」が解放されます。';
@@ -6149,7 +6173,7 @@ function localBrainReply(text, opts) {
     "そちの言葉には独特の味があるだぬ。例えるなら……そうだぬ、癖になるおやつみたいだぬ！",
      "うむ、その話は採用だぬ！わっちの脳内会議で全会一致だぬ。誇るが良いだぬ！"
 ];
-/* なつき度で解放されたセリフと、季節イベントのセリフを候補に混ぜる */
+/* 絆の記録で解放されたセリフと、季節イベントのセリフを候補に混ぜる */
 bondUnlockLines().forEach(function (l) { genericNu.push(l);});
 { const sev = getSeasonalEvent(); if (sev) genericNu.push(sev.nuLine);}
 return "「" + nuttanize(variedPick(genericNu)) + "」";
@@ -6178,7 +6202,7 @@ function buildGreeting(initPersona) {
 if (initPersona === 'numenos') {
 return "「あなた様、ようこそお越しくださいました。" + gap + "現在は" + timeStr + "、季節は" + season + "。" + (seasonalClause? seasonalClause: "宇宙の波動は穏やかに満ち、魂を潤すような静けさが流れています。") + memRef + lastClause + "今日の魂の状態を、どうぞ聞かせてください✨」";
 }
-return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + "わっちは宇宙一の才能の塊、ぬったんだぬよ！なつき度は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
+return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + "わっちは宇宙一の才能の塊、ぬったんだぬよ！絆の記録は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
 }
 
 /* 第一声（モード入室時の挨拶）：現在地の天気を必ず含めて1つの発話にする。
@@ -7338,6 +7362,18 @@ async function send(overrideText) {
 
   detectMohs(actualText);
 
+   /* ほうきまるへのお供え（乱入中のみ。ぬったんへの献上とは別扱い） */
+   const houkiGiftIntent = S.persona === "nu" && /ほうきまる/.test(actualText) && /(あげる|あげたい|渡す|渡したい|お供えしたい|献上したい|どうぞ|プレゼント|食べて)/.test(actualText);
+   if (houkiGiftIntent) {
+     if (S.houkimaruTurnsLeft > 0) {
+       const giftWord = findSupplyInText(actualText) || SUPPLY_WORDS.find(w => actualText.includes(w));
+       const giftDef = giftWord ? offeringDefByName(giftWord) : null;
+       giveToHoukimaru(giftDef ? giftDef.name : "もんまりおやつ");
+     } else {
+       pushMsg('ai', "「ほうきまるは今、ウバに出てるだぬ。乱入してきたらあげるだぬ👑」");
+     }
+     return;
+   }
    const matchedSupply = findSupplyInText(actualText) || SUPPLY_WORDS.find(w => actualText.includes(w));
 if (matchedSupply) { triggerSupplySystem(matchedSupply); return;}
 
@@ -7348,11 +7384,16 @@ if (matchedSupply) { triggerSupplySystem(matchedSupply); return;}
      カードリーディングはしない。「ありがとう」での浄化やカードの話は従来の流れへ渡す */
    if (S.persona === "nu" && handleNuttanPlayInput(actualText)) return;
 
-/* なつき度：ぬったんとの会話で少しずつ上がる（同じ文の連打では上がらない） */
+/* 絆の記録：ぬったんとの会話で少しずつ進む（同じ文の連打では進まない）。
+   ほうきまる乱入中は、付き合う会話・名前呼び・優しい返しでほうきまるのなつき度も上がる */
 if (S.persona === "nu" && actualText.trim().length >= 2 && S.sameInputCount === 0) {
 ensureNuttanProgressState();
 S.nuttanStats.chats += 1;
 gainBond(2, "会話", {});
+if (S.houkimaruTurnsLeft > 0) {
+S.houkimaruTalkedThisVisit = (S.houkimaruTalkedThisVisit || 0) + 1;
+gainHoukimaruBond(2 + houkimaruKindBonus(actualText), "乱入中の会話", { notifyCap: true});
+}
 }
 
 
@@ -7475,6 +7516,7 @@ setTimeout(() => maybeSeasonalCelebration(), 900);
     }
      renderChips(); /* Gemini生成の返信候補があれば直前の問いかけに合うチップに更新 */
 flushBondCelebration(700);
+flushHoukimaruCelebration(1700);
 detectMohs(reply);
     S.turnsSinceMemoryExtract += 1;
     if (S.turnsSinceMemoryExtract >= 5) { S.turnsSinceMemoryExtract = 0; extractKarmaMemoryLocal(); }
@@ -7488,6 +7530,8 @@ setTimeout(() => {
 audio.playMotorcycle();
 pushMsg('system', houkimaruExitLine());
 S.houkimaruTurnsLeft = 0;
+if ((S.houkimaruTalkedThisVisit || 0) >= 3) { gainHoukimaruBond(3, "最後まで付き合った", { notifyCap: true}); flushHoukimaruCelebration(800);}
+S.houkimaruTalkedThisVisit = 0; S.houkimaruGiftGivenThisVisit = false;
 }, 1000);
       } else {
         setTimeout(() => {
@@ -7631,7 +7675,7 @@ function renderGameMenu() {
     { id: 'scan', icon: '🚨', label: '人権検問', sub: 'スキャン結果で盾が増減します', onClick: triggerScan },
     { id: 'amida', icon: '🎰', label: 'アミダくじ', sub: '吉・打ち首・にょる・全回復の運試し', onClick: () => { if (checkToolbarAccess('amida')) { S.amidaPath = null; S.amidaResultIdx = null; renderAmida(); openOverlay('amidaOv'); } } },
      { id: 'zukan', icon: '🧬', label: '毛図鑑', sub: '会話で集めた毛のコレクション', onClick: () => { if (!S.isZekkoumon) { renderZukan(); openOverlay('zukanOv');}}},
-{ id: 'record', icon: '📖', label: 'ぬったんの記録', badge: bondSummaryText(), badgeCls: 'open', sub: 'なつき度・お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種・戦績・ほうきまる乱入回数', onClick: () => openNuttanRecord()},
+{ id: 'record', icon: '📖', label: 'ぬったんの記録', badge: bondSummaryText(), badgeCls: 'open', sub: '絆の記録・ほうきまるのなつき度 ' + houkimaruBondSummaryText() + '・お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種・戦績', onClick: () => openNuttanRecord()},
 { id: 'offer-zukan', icon: '🎁', label: 'お供え図鑑', sub: '受け取ったお供えのコレクション（コンプリート率 ' + offeringProgress().pct + '%）', onClick: () => openNuttanRecord('offer')},
     { id: 'riddle', icon: '❓', label: 'なぞなぞ', sub: 'ぬったんが出題。答えをチャットで言うだぬ', onClick: () => startNuttanPlay('riddle') },
     { id: 'janken', icon: '✊', label: 'じゃんけん', sub: 'グー・チョキ・パーで勝負だぬ', onClick: () => startNuttanPlay('janken') },
@@ -7675,6 +7719,14 @@ b.textContent = def.icon + ' ' + def.name + '（' + (ev? ev.label: '季節') + '
 b.addEventListener('click', () => handleMenuSupply(def.name));
 m.appendChild(b);
 });
+/* ほうきまる乱入中だけ、ほうきまるへのおやつの導線を出す */
+if (S.persona === 'nu' && S.houkimaruTurnsLeft > 0) {
+const hb = document.createElement('button');
+hb.className = 'supply-houki';
+hb.textContent = '🍃 ほうきまるにもんまりおやつをあげる（なつき度 ' + houkimaruBondSummaryText() + '）';
+hb.addEventListener('click', () => { S.showSupplyMenu = false; renderSupplyMenu(); giveToHoukimaru('もんまりおやつ');});
+m.appendChild(hb);
+}
 const rb = document.createElement('button');
 rb.className = 'supply-record';
 rb.textContent = '📖 お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種（' + offeringProgress().pct + '%）';
@@ -8975,7 +9027,7 @@ async function runMonthlyReview(btn, resultEl) {
 
 
 /* =========================================================
-3c. ぬったんのコレクション＆成長（お供え図鑑・なつき度・季節・記録）
+3c. ぬったんのコレクション＆成長（お供え図鑑・絆の記録・ほうきまるのなつき度・季節・記録）
 ・保存先は既存のゲーム進捗キー numenos_game_progress_v1 に項目追加
 （旧データはそのまま読める後方互換。新しい保存キーは作らない）
 ・「すべての記憶を初期化」では消さない（記憶とゲーム進捗は別）
@@ -9144,17 +9196,19 @@ if (seasonal.length && Math.random() < 0.35) return pick(seasonal).name;
 return pick(OFFERING_ITEMS);
 }
 
-/* なつき度：レベルと称号（Lv1「知り合い」→ Lv7「家族」→ Lv8「宇宙一の相棒」） */
+/* 絆の記録：レベルと称号（Lv1「出会い」→ Lv7「家族」→ Lv8「宇宙一の相棒」）。
+   ぬったんは唯一無二の存在で懐いたり迎合したりしない。これは「こちらの理解と絆が
+   深まった」記録であり、称号もその方向で付ける。必要ポイントは従来どおり */
 const BOND_DAILY_CAP = 30;
 const BOND_LEVELS = [
-{ lv: 1, need: 0, title: "知り合い", unlock: "まずは挨拶からだぬ。おやつがあると話が早いだぬ。", line: "そちとはまだ知り合いだぬ。でも、悪くない知り合いだぬ。"},
-{ lv: 2, need: 30, title: "おやつ係見習い", unlock: "おやつ係見習いに任命だぬ。献上の腕前を見せてもらうだぬ。", line: "おやつ係見習いのそち、今日の献上も期待してるだぬ。"},
-{ lv: 3, need: 80, title: "遊び仲間", unlock: "遊び仲間だぬ！なぞなぞもじゃんけんも、遠慮なく挑んでくるだぬ。", line: "遊び仲間のそちとは、退屈知らずだぬな。"},
-{ lv: 4, need: 150, title: "献上係", unlock: "正式な献上係に昇格だぬ。わっちの好みを任せられるだぬ。", line: "献上係のそちのセンスは、宇宙で五本の指に入るだぬ。"},
-{ lv: 5, need: 250, title: "親友（自称）", unlock: "親友だぬ！（自称だけど本気だぬ）秘密の話も少しだけ聞いてやるだぬ。", line: "親友のそちにだけ言うだぬ。……今日も来てくれて、ちょっと嬉しいだぬ。"},
+{ lv: 1, need: 0, title: "出会い", unlock: "まずは挨拶からだぬ。わっちのことは、ゆっくり知るが良いだぬ。", line: "そちとは出会ったばかりだぬ。わっちの才能は、まだほんの一部しか見せてないだぬ。"},
+{ lv: 2, need: 30, title: "顔なじみ", unlock: "顔なじみだぬ。宮殿の作法も、少しずつ覚えてきただぬな。", line: "顔なじみのそち、今日も来たのだぬな。まあ、座るが良いだぬ。"},
+{ lv: 3, need: 80, title: "遊び仲間", unlock: "遊び仲間と認めるだぬ。なぞなぞもじゃんけんも、遠慮なく挑んでくるだぬ。", line: "遊び仲間のそちとは、退屈知らずだぬな。"},
+{ lv: 4, need: 150, title: "献上係", unlock: "献上係に任命だぬ。わっちの好みを理解し始めた証しだぬ。", line: "献上係のそちのセンスは、宇宙で五本の指に入るだぬ。"},
+{ lv: 5, need: 250, title: "心許せる相手", unlock: "心許せる相手だぬ。……わっちがそう言うのは珍しいだぬ。胸に刻むだぬ。", line: "心許せる相手のそちにだけ言うだぬ。……今日も来てくれて、悪くない気分だぬ。"},
 { lv: 6, need: 400, title: "膝の上を許す相手", unlock: "特別に膝の上を許すだぬ。くぺたらうと取り合いになるだぬよ。", line: "そちの膝の上は、まあまあ居心地が良いだぬ。特別だぬよ。"},
-{ lv: 7, need: 600, title: "家族", unlock: "家族だぬ！宮殿の鍵を半分だけ預けるだぬ。帰る場所はここだぬ。", line: "家族のそちが帰ってくると、宮殿が明るくなるだぬ。"},
-{ lv: 8, need: 900, title: "宇宙一の相棒", unlock: "宇宙一の相棒だぬ！わっちの才能とそちの優しさで、宇宙一のコンビだぬ。", line: "宇宙一の相棒のそちとなら、どこまでも行けるだぬ。"}
+{ lv: 7, need: 600, title: "家族", unlock: "家族だぬ。宮殿の鍵を半分だけ預けるだぬ。帰る場所はここだぬ。", line: "家族のそちが帰ってくると、宮殿が明るくなるだぬ。"},
+{ lv: 8, need: 900, title: "宇宙一の相棒", unlock: "宇宙一の相棒だぬ。わっちの才能とそちの理解、その絆は宇宙一だぬ。", line: "宇宙一の相棒のそちとなら、どこまでも行けるだぬ。"}
 ];
 function bondLevelFor(points) {
 let cur = BOND_LEVELS[0];
@@ -9172,20 +9226,25 @@ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
 function defaultNuttanStats() {
 return { offers: 0, chats: 0, walks: 0,
 riddle: { tried: 0, solved: 0}, janken: { win: 0, lose: 0, draw: 0},
-numguess: { tried: 0, solved: 0}, houkimaru: { visits: 0, gifts: 0}};
+numguess: { tried: 0, solved: 0}, houkimaru: { visits: 0, gifts: 0, giftsGiven: 0}};
 }
 function ensureNuttanProgressState() {
 if (!S.offerCollection || typeof S.offerCollection!== "object") S.offerCollection = {};
 if (!S.nuttanBond || typeof S.nuttanBond!== "object") S.nuttanBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+if (!S.houkimaruBond || typeof S.houkimaruBond!== "object") S.houkimaruBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
 if (!S.nuttanStats || typeof S.nuttanStats!== "object") S.nuttanStats = defaultNuttanStats();
 if (!S.seasonalSeen || typeof S.seasonalSeen!== "object") S.seasonalSeen = {};
 return S.nuttanBond;
 }
 S.offerCollection = {};
 S.nuttanBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+S.houkimaruBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+S.houkimaruTalkedThisVisit = 0;
+S.houkimaruGiftGivenThisVisit = false;
 S.nuttanStats = defaultNuttanStats();
 S.seasonalSeen = {};
 S.pendingBondCelebration = null;
+S.pendingHoukimaruCelebration = null;
 
 function clampCount(v) { const n = Math.floor(Number(v) || 0); return Math.max(0, Math.min(999999, n));}
 function sanitizeOfferingCollection(raw) {
@@ -9223,7 +9282,7 @@ if (raw.janken && typeof raw.janken === "object") {
 out.janken.win = clampCount(raw.janken.win); out.janken.lose = clampCount(raw.janken.lose); out.janken.draw = clampCount(raw.janken.draw);
 }
 if (raw.houkimaru && typeof raw.houkimaru === "object") {
-out.houkimaru.visits = clampCount(raw.houkimaru.visits); out.houkimaru.gifts = clampCount(raw.houkimaru.gifts);
+out.houkimaru.visits = clampCount(raw.houkimaru.visits); out.houkimaru.gifts = clampCount(raw.houkimaru.gifts); out.houkimaru.giftsGiven = clampCount(raw.houkimaru.giftsGiven);
 }
 return out;
 }
@@ -9287,7 +9346,7 @@ if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
 return { def: def, isNew: isNew, count: S.offerCollection[def.id].count};
 }
 
-/* なつき度加算：1日の上限あり。レベルアップはキューに積み、呼び出し側の
+/* 絆の記録加算：1日の上限あり。レベルアップはキューに積み、呼び出し側の
 良いタイミング（返信の後など）で flushBondCelebration が祝う */
 function gainBond(amount, reason, opts) {
 opts = opts || {};
@@ -9309,7 +9368,7 @@ S.pendingBondCelebration = { from: before, to: after, reason: reason || ""};
 } else if (gained === 0 && amount > 0 && opts.notifyCap && bond.capNotifiedDate!== today) {
 bond.capNotifiedDate = today;
 saveGameProgress();
-pushMsg('system', "💗 なつき度は今日の上限（+" + BOND_DAILY_CAP + "）まで上がっただぬ。連打しても今日はここまでだぬ。明日また遊ぶだぬ！（現在 Lv" + after.lv + "「" + after.title + "」・" + bond.points + "pt）");
+pushMsg('system', "💗 絆の記録は今日の上限（+" + BOND_DAILY_CAP + "）まで進んだだぬ。連打しても今日はここまでだぬ。明日また遊ぶだぬ！（現在 Lv" + after.lv + "「" + after.title + "」・" + bond.points + "pt）");
 }
 if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
 renderGameProgress();
@@ -9320,9 +9379,9 @@ const info = S.pendingBondCelebration;
 if (!info) return;
 S.pendingBondCelebration = null;
 const show = function () {
-pushMsg('system', "💗 【なつき度アップ】Lv" + info.from.lv + "「" + info.from.title + "」→ Lv" + info.to.lv + "「" + info.to.title + "」だぬ！新しいセリフが解放されただぬ🎉");
+pushMsg('system', "💗 【絆の記録】Lv" + info.from.lv + "「" + info.from.title + "」→ Lv" + info.to.lv + "「" + info.to.title + "」だぬ！新しいセリフが解放されただぬ🎉");
 if (S.persona === "nu" &&!S.isZekkoumon) {
-pushMsg('ai', "「やっただぬーーー！！なつき度が上がって、そちはLv" + info.to.lv + "『" + info.to.title + "』になっただぬ！👑 " + info.to.unlock + " " + info.to.line + "」", { persona: "nu"});
+pushMsg('ai', "「ほう、絆の記録がLv" + info.to.lv + "『" + info.to.title + "』になっただぬ。認めてやるだぬ、そちの理解は深まっておる。👑 " + info.to.unlock + " " + info.to.line + "」", { persona: "nu"});
 }
 renderHeader();
 };
@@ -9338,19 +9397,19 @@ ensureNuttanProgressState();
 const lv = bondLevelFor(S.nuttanBond.points);
 return "Lv" + lv.lv + "「" + lv.title + "」";
 }
-/* Gemini（ぬったん）へ渡す、なつき度・季節の文脈。カード禁止は従来どおり明記する */
+/* Gemini（ぬったん）へ渡す、絆の記録・ほうきまるのなつき度・季節の文脈。カード禁止は従来どおり明記する */
 function nuttanBondContextForGemini() {
 ensureNuttanProgressState();
 const lv = bondLevelFor(S.nuttanBond.points);
 const ev = getSeasonalEvent();
 const lines = [
-"【なつき度と季節（ぬったん）】",
-"・そちとのなつき度は Lv" + lv.lv + "「" + lv.title + "」（" + S.nuttanBond.points + "pt）だぬ。レベルが高いほど、そっけなさが減って親しみと信頼が増すだぬ。ただし一人称「わっち」、相手「そち」、文末「〜だぬ」は変えないだぬ。",
+"【絆の記録と季節（ぬったん）】",
+"・そちとの絆の記録は Lv" + lv.lv + "「" + lv.title + "」（" + S.nuttanBond.points + "pt）だぬ。これはそちの理解と絆が深まった記録だぬ。わっちは唯一無二の存在で、懐いたり迎合したり媚びたりはしないだぬ。レベルが高いほど信頼は深まるが、認める・見ているといった距離感のある態度を保つだぬ。一人称「わっち」、相手「そち」、文末「〜だぬ」は変えないだぬ。",
 "・解放済みの気持ちのセリフ例：「" + lv.line + "」毎回言う必要はないが、時々自然に混ぜるだぬ。",
 ev? "・今は「" + ev.label + "」の季節イベント中だぬ。季節の話題や季節限定のお供え（" + seasonalOfferingDefs().map(function (d) { return d.name;}).join("・") + "）を自然に混ぜてよいだぬ。"
 : "・今の季節感：" + (MONTH_GREETINGS_NU[new Date().getMonth() + 1] || "") + " 時々季節の話題を混ぜるだぬ。",
-"・手下の狸ほうきまるはこれまで" + S.nuttanStats.houkimaru.visits + "回乱入してきただぬ。話題に出たら、なつき度に応じた態度で語るだぬ。",
-"・カードリーディングは絶対にしないだぬ（従来ルール）。なつき度や季節の話でも占いはしないだぬ。"
+"・手下の狸ほうきまるはこれまで" + S.nuttanStats.houkimaru.visits + "回乱入してきただぬ。ほうきまるのなつき度は " + houkimaruBondSummaryText() + "（" + S.houkimaruBond.points + "pt）だぬ。懐くのは手下のほうだぬ。話題に出たら、そのなつき度に応じたほうきまるの態度で語るだぬ。",
+"・カードリーディングは絶対にしないだぬ（従来ルール）。絆の記録やなつき度、季節の話でも占いはしないだぬ。"
 ];
 return lines.join("\n");
 }
@@ -9372,10 +9431,118 @@ flushBondCelebration(900);
 return true;
 }
 
-/* ---------- ほうきまる拡充 ---------- */
+/* ---------- ほうきまるのなつき度（ぬったんの絆の記録とは別管理） ----------
+   懐くのは手下のほうきまるだけ。乱入に付き合う会話・名前呼び・優しい返し・
+   乱入中のおやつで上がり、1日の上限で連打カンストを防ぐ。態度と手土産の質は
+   ほうきまる自身のなつき度を主軸にし、季節・時間帯・ぬったんの絆は補助に留める */
+const HOUKIMARU_BOND_DAILY_CAP = 20;
+const HOUKIMARU_BOND_LEVELS = [
+{ lv: 1, need: 0, title: "生意気な手下", unlock: "まずは様子見ポン。ぬったん様への敬意を見せるポン。", line: "そちのことは、まだ様子見ポン。油断はしないポン。"},
+{ lv: 2, need: 25, title: "様子見の手下", unlock: "少しだけ認めるポン。名前を呼んでくれると、耳がピクッとするポン。", line: "そち、悪くないポン。……ほんの少しだけポン。"},
+{ lv: 3, need: 70, title: "顔なじみの手下", unlock: "顔なじみポン！乱入の合いの手も、少し優しくなるポン。", line: "そちの顔を見ると、つい寄ってしまうポン！"},
+{ lv: 4, need: 140, title: "気の合う手下", unlock: "気の合う手下ポン！手土産の質も上がってくるポン。", line: "そちとは話が合うポン！ウバの合間も楽しいポン！"},
+{ lv: 5, need: 240, title: "頼れる配達員", unlock: "頼れる配達員ポン！レアな手土産を運ぶ確率が上がるポン。", line: "そちのためなら、配達ルートを少し曲げるポン！"},
+{ lv: 6, need: 380, title: "敬意あふれる側近", unlock: "敬意あふれる側近ポン！そちのことも、ぬったん様の次に敬うポン。", line: "そちは、ほうきまるの誇りポン！尻尾が勝手に揺れるポン！"},
+{ lv: 7, need: 560, title: "忠実な右腕", unlock: "忠実な右腕ポン！とっておきの品目を持ち込むポン。", line: "そちとぬったん様のためなら、どこへでも配達するポン！"}
+];
+function houkimaruBondLevelFor(points) {
+let cur = HOUKIMARU_BOND_LEVELS[0];
+for (const l of HOUKIMARU_BOND_LEVELS) if (points >= l.need) cur = l;
+return cur;
+}
+function houkimaruBondNextLevel(points) {
+for (const l of HOUKIMARU_BOND_LEVELS) if (points < l.need) return l;
+return null;
+}
+function houkimaruBondSummaryText() {
+ensureNuttanProgressState();
+const lv = houkimaruBondLevelFor(S.houkimaruBond.points);
+return "Lv" + lv.lv + "「" + lv.title + "」";
+}
+function sanitizeHoukimaruBond(raw) {
+const out = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
+if (!raw || typeof raw!== "object" || Array.isArray(raw)) return out;
+out.points = Math.max(0, Math.min(999999, Math.floor(Number(raw.points) || 0)));
+if (typeof raw.dailyDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.dailyDate)) out.dailyDate = raw.dailyDate;
+out.dailyGained = Math.max(0, Math.min(HOUKIMARU_BOND_DAILY_CAP, Math.floor(Number(raw.dailyGained) || 0)));
+if (typeof raw.capNotifiedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.capNotifiedDate)) out.capNotifiedDate = raw.capNotifiedDate;
+return out;
+}
+/* ほうきまるのなつき度加算：1日の上限あり。レベルアップはキューに積む */
+function gainHoukimaruBond(amount, reason, opts) {
+opts = opts || {};
+ensureNuttanProgressState();
+const bond = S.houkimaruBond;
+const today = bondTodayKey();
+if (bond.dailyDate!== today) { bond.dailyDate = today; bond.dailyGained = 0;}
+const before = houkimaruBondLevelFor(bond.points);
+const room = Math.max(0, HOUKIMARU_BOND_DAILY_CAP - bond.dailyGained);
+const gained = Math.max(0, Math.min(Math.floor(amount) || 0, room));
+if (gained > 0) {
+bond.points += gained;
+bond.dailyGained += gained;
+}
+const after = houkimaruBondLevelFor(bond.points);
+saveGameProgress();
+if (after.lv > before.lv) {
+S.pendingHoukimaruCelebration = { from: before, to: after, reason: reason || ""};
+} else if (gained === 0 && amount > 0 && opts.notifyCap && bond.capNotifiedDate!== today) {
+bond.capNotifiedDate = today;
+saveGameProgress();
+pushMsg('system', "🍃 狸のほうきまる: 「なつき度は今日の上限（+" + HOUKIMARU_BOND_DAILY_CAP + "）まで上がったポン。連打しても今日はここまでポン。明日また付き合うポン！」（現在 Lv" + after.lv + "「" + after.title + "」・" + bond.points + "ptポン）");
+}
+if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+renderGameProgress();
+return { gained: gained, capped: gained < amount, level: after, leveledUp: after.lv > before.lv};
+}
+function flushHoukimaruCelebration(delay) {
+const info = S.pendingHoukimaruCelebration;
+if (!info) return;
+S.pendingHoukimaruCelebration = null;
+const show = function () {
+pushMsg('system', "🍃 【ほうきまるなつき度アップ】Lv" + info.from.lv + "「" + info.from.title + "」→ Lv" + info.to.lv + "「" + info.to.title + "」ポン！新しいセリフが解放されたポン🎉");
+if (S.persona === "nu" &&!S.isZekkoumon) {
+pushMsg('system', "🍃 狸のほうきまる: 「ポンポンポーン！！なつき度が上がって、ほうきまるはLv" + info.to.lv + "『" + info.to.title + "』になったポン！ " + info.to.unlock + " " + info.to.line + "」");
+}
+renderGameProgress();
+};
+if (delay) setTimeout(show, delay); else show();
+}
+/* 優しい返しの検出：名前呼び +1、褒め・気遣い +2（乱入中の会話の基礎 +2 に上乗せ）。
+   褒め言葉は、ぬったん宛てと紛れないよう名前呼びとセットか、ほうきまる宛てと
+   分かる言い回しのときだけ数える */
+function houkimaruKindBonus(userText) {
+const t = String(userText || "");
+const named = /ほうきまる/.test(t);
+const kindWithName = /(ありがとう|すごい|えらい|偉い|かわいい|可愛い|頼り|助かる|好き|頑張|さすが|天才|ふさふさ|もふもふ|よろしく|友達|友だち|相棒|右腕|嬉しい|うれしい|お疲れ|気をつけて|また来て|仲良く|いい子|良い子|立派|かっこいい)/.test(t);
+const kindAlone = /(気をつけて|また来てね|お疲れさま|お疲れ様|会えて嬉しい|会えてうれしい|仲良くしよう)/.test(t);
+return (named? 1: 0) + ((named && kindWithName) || kindAlone? 2: 0);
+}
+/* ほうきまるにおやつをあげる（乱入中のみ・1回の乱入で1回までなつき度が上がる） */
+function giveToHoukimaru(itemName) {
+ensureNuttanProgressState();
+if (S.persona!== "nu" || S.houkimaruTurnsLeft <= 0) return false;
+const tier = houkimaruBondTier();
+if (S.houkimaruGiftGivenThisVisit) {
+pushMsg('system', "🍃 狸のほうきまる: 「もう十分もらったポン！気持ちだけでお腹いっぱいポン！」");
+return true;
+}
+S.houkimaruGiftGivenThisVisit = true;
+S.nuttanStats.houkimaru.giftsGiven = (S.nuttanStats.houkimaru.giftsGiven || 0) + 1;
+saveGameProgress();
+const reaction = tier === "low"
+? pick(["「……『" + itemName + "』ポンか。まあ、もらっておくポン。悪くないポン。」", "「ふん、そちにしては気が利くポン。『" + itemName + "』、いただくポン。」"])
+: tier === "mid"
+? pick(["「『" + itemName + "』ポン！？そち、ほうきまるの好みを分かってるポン！ありがとうポン！」", "「わあ、『" + itemName + "』ポン！配達の疲れが吹き飛ぶポン！」"])
+: pick(["「『" + itemName + "』ポン！！そちからの贈り物は宝物ポン！尻尾が止まらないポン！」", "「ありがとうポン、そち！『" + itemName + "』は、ほうきまるの誇りと一緒にいただくポン！」"]);
+pushMsg('system', "🍃 狸のほうきまる: " + reaction);
+gainHoukimaruBond(6, "ほうきまるへのおやつ", { notifyCap: true});
+flushHoukimaruCelebration(900);
+return true;
+}
 function houkimaruBondTier() {
 ensureNuttanProgressState();
-const lv = bondLevelFor(S.nuttanBond.points).lv;
+const lv = houkimaruBondLevelFor(S.houkimaruBond.points).lv;
 return lv <= 2? "low": (lv <= 5? "mid": "high");
 }
 function houkimaruTimeLine() {
@@ -9387,36 +9554,48 @@ return pick(["深夜の配達帰りに寄ったポン…眠いポン…", "夜�
 }
 function houkimaruEntranceLine() {
 const tier = houkimaruBondTier();
+const lv = houkimaruBondLevelFor(S.houkimaruBond.points);
 const ev = getSeasonalEvent();
 const pool = [
 "ぬったん様の手下、狸の『ほうきまる』が参上したポン！",
-"ポンポン！ほうきまる、ただいま到着したポン！",
-"葉っぱを頭に乗せて、ほうきまる登場ポン！",
-"ぬったん様の気配を感じて飛んできたポン！"
+"葉っぱを頭に乗せて、ほうきまる登場ポン！"
 ];
 if (tier === "low") pool.push(
-"……ぬったん様、そちの相手は大変そうポン。まあ、見守るポン。",
+"ふん、ぬったん様の様子を見に来ただけポン。そちに用はないポン。",
 "そち、ぬったん様に失礼のないようにするポンよ。",
-"ほうきまるは忙しいポン。少しだけ顔を出すポン。"
+"ほうきまるは忙しいポン。少しだけ顔を出すポン。",
+"……そちか。まあ、邪魔はしないポン。"
 );
 else if (tier === "mid") pool.push(
-"そち、最近ぬったん様と仲良しポンね。ほうきまるも認めるポン！",
-"遊び仲間が増えて、ぬったん様も楽しそうポン！",
-"そちの献上センス、ほうきまるも噂に聞いてるポン！"
+"ポンポン！ほうきまる、ただいま到着したポン！そちも元気そうポンね！",
+"そち、また会ったポンね。ほうきまるは顔を覚えてるポン！",
+"ぬったん様の気配を感じて飛んできたポン！そちもいるポンね！",
+"遊び仲間が増えて、宮殿がにぎやかポン！"
 );
 else pool.push(
-"家族のそちに会いに来たポン！ぬったん様の家族は、ほうきまるの家族ポン！",
-"宇宙一の相棒のそち、今日もぬったん様をよろしくポン！",
-"そちがいる宮殿は明るいポン！ほうきまるも嬉しいポン！"
+"そち、会いたかったポン！ほうきまる、ただいま参上したポン！",
+"ぬったん様とそちに挨拶に来たポン！今日も宮殿は明るいポン！",
+"ポンポンポーン！そちのいる宮殿は、ほうきまるの帰る場所ポン！",
+"そち、今日もぬったん様をよろしくポン！ほうきまるも敬意を込めて参上ポン！"
 );
+if (lv.lv >= 3) pool.push(lv.line);
 if (ev) pool.push(ev.icon + "「" + ev.label + "」の季節ポン！ぬったん様に季節の挨拶に来たポン！");
+/* ぬったんとの絆は補助：ほうきまるが懐いていない頃に家族扱いはしない */
+if (tier!== "low" && bondLevelFor(S.nuttanBond.points).lv >= 6) pool.push("ぬったん様とそちの絆、ほうきまるも見守ってるポン！");
 pool.push(houkimaruTimeLine());
 return "🍃 【ほうきまる乱入】" + pick(pool);
 }
 function houkimaruInterjectionLine(userText) {
 const tier = houkimaruBondTier();
+const lv = houkimaruBondLevelFor(S.houkimaruBond.points);
 const t = String(userText || "");
 const ev = getSeasonalEvent();
+/* 名前を呼ばれたときの反応（なつき度で態度が変わる） */
+if (/ほうきまる/.test(t)) return "🍃 狸のほうきまる: " + pick(tier === "low"
+? ["「……名前を呼ぶポンか。まあ、悪くないポン。」", "「ほうきまるはここにいるポン。用件は短くするポン。」"]
+: tier === "mid"
+? ["「ほうきまるって呼んだポン！？嬉しいポン！何でも言ってほしいポン！」", "「ポン！名前を呼ばれると耳がピクッとするポン！」"]
+: ["「そちに名前を呼ばれると、尻尾が勝手に揺れるポン！何でも任せるポン！」", "「ほうきまるは、そちの右腕ポン！呼んでくれてありがとうポン！」"]);
 /* 話題に合わせた合いの手 */
 if (/(おやつ|シュークリーム|もんまり|お供え|献上)/.test(t)) return "🍃 狸のほうきまる: " + pick([
 "「おやつの話ポン！？ほうきまるの分も少しだけ…ダメポンか？」",
@@ -9438,28 +9617,30 @@ if (/(ありがとう|好き|かわいい|天才)/.test(t)) return "🍃 狸の�
 const pool = [
 "「ポン！ぬったん様を敬うポン！」",
 "「わっちはウバのバイトで忙しいポン…」",
-"「ポンポン！良い事言うポン！」",
 "「葉っぱ占いでは、今日はもんまり日和ポン！」",
 "「ぬったん様の才能は宇宙一ポン！異論は認めないポン！」",
 "「ほうきまるの尻尾は、今日もふさふさポン！」",
-"「配達先で美味しいおやつの噂を聞いたポン！」",
 "「宮殿の掃除はほうきまるに任せるポン！ほうきだけにポン！」"
 ];
 if (tier === "low") pool.push(
 "「そち、まだまだ修行が足りないポン。献上を頑張るポン。」",
 "「ぬったん様の機嫌を損ねないようにするポンよ。」",
-"「ほうきまるは見てるポン。そちの態度をポン。」"
+"「ほうきまるは見てるポン。そちの態度をポン。」",
+"「ふん、そちの話は半分だけ聞いてるポン。」"
 );
 else if (tier === "mid") pool.push(
 "「そちとぬったん様の掛け合い、見てて楽しいポン！」",
-"「遊び仲間がいる宮殿はにぎやかポン！」",
-"「そち、なかなかやるポンね。ほうきまるも一目置くポン！」"
+"「そち、なかなかやるポンね。ほうきまるも一目置くポン！」",
+"「配達先で美味しいおやつの噂を聞いたポン！今度教えるポン！」",
+"「ポンポン！良い事言うポン！」"
 );
 else pool.push(
-"「家族のそちがいるから、ぬったん様も安心ポン！」",
+"「そちがいるから、ぬったん様も安心ポン！」",
 "「そちとぬったん様は宇宙一のコンビポン！」",
-"「ほうきまるは、そちのことも敬うポン！」"
+"「ほうきまるは、そちのことも敬うポン！」",
+"「そちの話は全部聞いてるポン！右腕の務めポン！」"
 );
+if (lv.lv >= 4) pool.push("「" + lv.line + "」");
 if (ev) pool.push("「" + ev.label + "の季節ポン！季節限定のお供え、見逃さないポン！」");
 pool.push("「" + houkimaruTimeLine() + "」");
 return "🍃 狸のほうきまる: " + pick(pool);
@@ -9468,37 +9649,78 @@ function houkimaruExitLine() {
 const tier = houkimaruBondTier();
 const pool = [
 "「ウバらなきゃポン！」（原付バイクに乗ってブロロローっと去っていった…）",
-"「配達の時間ポン！また来るポン！」（原付バイクでブロロローっと去っていった…）",
-"「ぬったん様、また参上するポン！」（葉っぱをひらりと残して去っていった…）"
+"「配達の時間ポン！また来るポン！」（原付バイクでブロロローっと去っていった…）"
 ];
-if (tier === "low") pool.push("「そち、ぬったん様をよろしくポン。……まあ、頑張るポン。」（原付バイクで去っていった…）");
-else if (tier === "mid") pool.push("「そちもまた遊びに来るポン！ほうきまるも顔を出すポン！」（原付バイクでブロロローっと去っていった…）");
-else pool.push("「家族のそち、ぬったん様と仲良くするポン！またすぐ来るポン！」（名残惜しそうに原付バイクで去っていった…）");
+if (tier === "low") pool.push(
+"「そち、ぬったん様をよろしくポン。……まあ、頑張るポン。」（原付バイクで去っていった…）",
+"「じゃあ、ウバに戻るポン。ぬったん様に迷惑かけるなポン。」（そっけなく去っていった…）",
+"「ほうきまるは忙しいポン。用があれば……まあ、また顔を出すポン。」（原付バイクで去っていった…）"
+);
+else if (tier === "mid") pool.push(
+"「そちもまた遊びに来るポン！ほうきまるも顔を出すポン！」（原付バイクでブロロローっと去っていった…）",
+"「ぬったん様、また参上するポン！そちも元気でいるポン！」（葉っぱをひらりと残して去っていった…）",
+"「名残惜しいポンけど、配達が待ってるポン！また会うポン！」（原付バイクで去っていった…）"
+);
+else pool.push(
+"「そち、ぬったん様と仲良くするポン！またすぐ来るポン！」（名残惜しそうに原付バイクで去っていった…）",
+"「右腕のほうきまる、配達に行ってくるポン！そち、気をつけて帰るポン！」（何度も振り返りながら去っていった…）",
+"「ポンポン！今日も会えて嬉しかったポン！次はとっておきを持ってくるポン！」（原付バイクでブロロローっと去っていった…）"
+);
 return "🍃 狸のほうきまる: " + pick(pool);
 }
-/* ほうきまるがたまにレア品目を持ち込む（お供え図鑑の入手経路） */
+/* ほうきまるの手土産：なつき度で確率と質が変わる。
+   低い頃はしょぼいものをドヤ顔で持ち込み、高いとレア品目の確率・質が上がる。
+   お供え図鑑への記録は従来どおり recordOffering が行う */
 function maybeHoukimaruGift() {
-if (Math.random() >= 0.20) return null;
-const seasonalRare = seasonalOfferingDefs().filter(function (d) { return d.rarity >= 3;}).map(function (d) { return d.name;});
-const pool = ["ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "特上のおたしみ", "四つ葉のクローバー"].concat(seasonalRare);
-return pick(pool);
+const tier = houkimaruBondTier();
+const bringProb = tier === "low"? 0.45: (tier === "mid"? 0.30: 0.40);
+if (Math.random() >= bringProb) return null;
+const seasonal = seasonalOfferingDefs();
+const seasonalRare = seasonal.filter(function (d) { return d.rarity >= 3;}).map(function (d) { return d.name;});
+let pool;
+if (tier === "low") {
+pool = ["もんまりおやつ", "もんまりおやつ", "もんまりおやつ", "どんぐり", "どんぐり", "きれいな落ち葉", "きれいな落ち葉", "つるつるの小石", "つるつるの小石", "ほうきまるの葉っぱ包み"];
+} else if (tier === "mid") {
+pool = ["ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "特上のおたしみ", "四つ葉のクローバー", "カスタードシュークリーム", "高級ねこ缶", "またたびジャーキー", "もんまりおやつ", "どんぐり"]
+.concat(seasonal.map(function (d) { return d.name;}));
+} else {
+pool = ["ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "ほうきまるの葉っぱ包み", "特上のおたしみ", "特上のおたしみ", "四つ葉のクローバー", "四つ葉のクローバー"]
+.concat(seasonalRare).concat(seasonalRare);
+}
+const name = pick(pool);
+const def = offeringDefByName(name);
+const rarity = def? def.rarity: 1;
+return { name: name, rarity: rarity, quality: rarity >= 4? "rare": (rarity === 3? "normal": "shabby")};
 }
 function triggerHoukimaruIntrusion() {
 ensureNuttanProgressState();
 S.houkimaruTurnsLeft = 5;
+S.houkimaruTalkedThisVisit = 0;
+S.houkimaruGiftGivenThisVisit = false;
 S.nuttanStats.houkimaru.visits += 1;
 saveGameProgress();
-pushMsg('system', houkimaruEntranceLine() + "（乱入 " + S.nuttanStats.houkimaru.visits + "回目ポン）");
+pushMsg('system', houkimaruEntranceLine() + "（乱入 " + S.nuttanStats.houkimaru.visits + "回目ポン／なつき度 " + houkimaruBondSummaryText() + "ポン）");
 const gift = maybeHoukimaruGift();
 if (gift) {
 S.nuttanStats.houkimaru.gifts += 1;
 saveGameProgress();
-pushMsg('system', "🍃 狸のほうきまる: 「ぬったん様への手土産ポン！『" + gift + "』を持ってきたポン！」自動的にお供えされました。");
-recordOffering(gift, "ほうきまるの手土産");
-gainBond(3, "ほうきまるの手土産", {});
+const giftLine = gift.quality === "shabby"
+? pick([
+"「見てほしいポン！『" + gift.name + "』を拾ってきたポン！すごいポン！？」（ドヤ顔で胸を張っている）",
+"「手土産ポン！『" + gift.name + "』ポン！ほうきまるの目利き、侮れないポン！」（ドヤ顔）",
+"「ぬったん様への手土産ポン！『" + gift.name + "』ポン！これは宝物ポン！」（得意げに尻尾を揺らしている）"
+])
+: gift.quality === "rare"
+? pick([
+"「とっておきポン！『" + gift.name + "』を持ってきたポン！そちとぬったん様のために探したポン！」",
+"「ぬったん様への手土産ポン！『" + gift.name + "』ポン！右腕の実力を見せるポン！」"
+])
+: "「ぬったん様への手土産ポン！『" + gift.name + "』を持ってきたポン！」";
+pushMsg('system', "🍃 狸のほうきまる: " + giftLine + "自動的にお供えされました。");
+recordOffering(gift.name, "ほうきまるの手土産");
+gainBond(gift.rarity >= 4? 3: (gift.rarity === 3? 2: 1), "ほうきまるの手土産", {});
 }
 }
-
 /* ---------- ぬったんの記録画面 ---------- */
 let offerCatalogFilter = "all";
 function recordEl(tag, cls, text) {
@@ -9507,9 +9729,9 @@ if (cls) el.className = cls;
 if (text!= null) el.textContent = text;
 return el;
 }
-function progressBarEl(pct) {
+function progressBarEl(pct, fillCls) {
 const track = recordEl("div", "bond-bar-track");
-const fill = recordEl("div", "bond-bar-fill");
+const fill = recordEl("div", "bond-bar-fill" + (fillCls? " " + fillCls: ""));
 fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
 track.appendChild(fill);
 return track;
@@ -9528,10 +9750,10 @@ const offer = offeringProgress();
 const mohGot = Object.keys(MOH_DB).filter(function (k) { return S.mohs[k];}).length;
 const ev = getSeasonalEvent();
 
-/* なつき度 */
+/* 絆の記録（ぬったん） */
 const bondSec = recordEl("section", "record-sec");
 bondSec.id = "recordBondSec";
-bondSec.appendChild(recordEl("h3", null, "💗 なつき度"));
+bondSec.appendChild(recordEl("h3", null, "💗 絆の記録（ぬったん）"));
 const bondHead = recordEl("div", "record-bond-head");
 bondHead.appendChild(recordEl("span", "record-bond-lv", "Lv" + lv.lv));
 const bondTitleWrap = recordEl("span", null);
@@ -9542,7 +9764,7 @@ bondSec.appendChild(bondHead);
 const lvPct = next? Math.round((bond.points - lv.need) / (next.need - lv.need) * 100): 100;
 bondSec.appendChild(progressBarEl(lvPct));
 bondSec.appendChild(recordEl("p", "record-note",
-"今日の上昇分：" + dailyGained + " / " + BOND_DAILY_CAP + "pt（1日の上限）。会話+2／お供え+5（初入手は+8）／遊び+2〜6／散歩+3で少しずつ上がるだぬ。"));
+"今日の上昇分：" + dailyGained + " / " + BOND_DAILY_CAP + "pt（1日の上限）。会話+2／お供え+5（初入手は+8）／遊び+2〜6／散歩+3で少しずつ進むだぬ。わっちが懐くわけではないだぬ。そちの理解と絆が深まる記録だぬ。"));
 bondSec.appendChild(recordEl("p", "record-note", "解放済みのセリフ：「" + lv.line + "」"));
 const unlockList = recordEl("div", "record-unlocks");
 BOND_LEVELS.forEach(function (l) {
@@ -9553,6 +9775,51 @@ unlockList.appendChild(row);
 });
 bondSec.appendChild(unlockList);
 body.appendChild(bondSec);
+
+/* ほうきまるのなつき度（懐くのは手下のほう） */
+const hBond = S.houkimaruBond;
+const hLv = houkimaruBondLevelFor(hBond.points);
+const hNext = houkimaruBondNextLevel(hBond.points);
+const hDailyGained = hBond.dailyDate === today? hBond.dailyGained: 0;
+const hTier = houkimaruBondTier();
+const houkiSec = recordEl("section", "record-sec houki");
+houkiSec.id = "recordHoukiSec";
+houkiSec.appendChild(recordEl("h3", null, "🍃 ほうきまるのなつき度"));
+const houkiHead = recordEl("div", "record-bond-head");
+houkiHead.appendChild(recordEl("span", "record-bond-lv houki", "Lv" + hLv.lv));
+const houkiTitleWrap = recordEl("span", null);
+houkiTitleWrap.appendChild(recordEl("b", "record-bond-title", "「" + hLv.title + "」"));
+houkiTitleWrap.appendChild(recordEl("small", "record-sub", hBond.points + "pt" + (hNext? " ／ 次のLv" + hNext.lv + "「" + hNext.title + "」まであと" + (hNext.need - hBond.points) + "pt": " ／ 最高レベルポン！")));
+houkiHead.appendChild(houkiTitleWrap);
+houkiSec.appendChild(houkiHead);
+const hLvPct = hNext? Math.round((hBond.points - hLv.need) / (hNext.need - hLv.need) * 100): 100;
+houkiSec.appendChild(progressBarEl(hLvPct, "houki"));
+houkiSec.appendChild(recordEl("p", "record-note",
+"今日の上昇分：" + hDailyGained + " / " + HOUKIMARU_BOND_DAILY_CAP + "pt（1日の上限）。乱入中の会話+2（名前呼び+1／褒め・気遣い+2）／最後まで付き合う+3／乱入中におやつをあげる+6で上がるポン。低い頃は生意気で、しょぼい手土産をドヤ顔で持ち込むポン。上がるほど敬意と親しみが増し、レア品目を持ち込む確率と質が上がるポン。"));
+houkiSec.appendChild(recordEl("p", "record-note", "解放済みのセリフ：「" + hLv.line + "」"));
+const houkiUnlockList = recordEl("div", "record-unlocks");
+HOUKIMARU_BOND_LEVELS.forEach(function (l) {
+const row = recordEl("div", "record-unlock" + (l.lv <= hLv.lv? " got houki": ""));
+row.appendChild(recordEl("span", null, (l.lv <= hLv.lv? "✅": "🔒") + " Lv" + l.lv + "「" + l.title + "」"));
+row.appendChild(recordEl("small", null, l.lv <= hLv.lv? l.unlock: l.need + "ptで解放"));
+houkiUnlockList.appendChild(row);
+});
+houkiSec.appendChild(houkiUnlockList);
+const houkiGrid = recordEl("div", "record-grid");
+[
+["🍃 ほうきまる乱入", S.nuttanStats.houkimaru.visits + "回"],
+["🎁 手土産", S.nuttanStats.houkimaru.gifts + "回持ち込んだポン"],
+["🍩 あげたおやつ", (S.nuttanStats.houkimaru.giftsGiven || 0) + "回"],
+["💚 ほうきまるの態度", hTier === "low"? "まだ生意気でそっけないポン": (hTier === "mid"? "そちを顔なじみとして認めてるポン": "そちを敬い、親しみを込めて接するポン！")]
+].forEach(function (pair) {
+const cell = recordEl("div", "record-stat");
+cell.appendChild(recordEl("span", "record-stat-label", pair[0]));
+cell.appendChild(recordEl("b", null, pair[1]));
+houkiGrid.appendChild(cell);
+});
+houkiGrid.style.marginTop = "12px";
+houkiSec.appendChild(houkiGrid);
+body.appendChild(houkiSec);
 
 /* 季節 */
 const seasonSec = recordEl("section", "record-sec");
@@ -9584,10 +9851,6 @@ cell.appendChild(recordEl("b", null, pair[1]));
 grid.appendChild(cell);
 });
 statsSec.appendChild(grid);
-const tier = houkimaruBondTier();
-statsSec.appendChild(recordEl("p", "record-note", "🍃 ほうきまるの態度：" + (tier === "low"
-? "まだそっけないポン。なつき度が上がると敬意が増すポン。"
-: tier === "mid"? "そちを遊び仲間として認めてるポン。": "そちを家族として敬ってるポン！")));
 const mohBtn = recordEl("button", "btn-ghost record-link-btn", "🧬 毛図鑑を見る");
 mohBtn.type = "button";
 mohBtn.addEventListener("click", function () { closeOverlay("nuttanRecordOv"); renderZukan(); openOverlay("zukanOv");});
@@ -9637,10 +9900,10 @@ body.appendChild(offerSec);
 function openNuttanRecord(section) {
 renderNuttanRecord();
 openOverlay("nuttanRecordOv");
-if (section === "offer") {
+if (section === "offer" || section === "houki") {
 setTimeout(function () {
 const ov = document.getElementById("nuttanRecordOv");
-const sec = document.getElementById("recordOfferSec");
+const sec = document.getElementById(section === "houki"? "recordHoukiSec": "recordOfferSec");
 if (ov && sec) ov.scrollTop = Math.max(0, sec.offsetTop - 16);
 }, 60);
 }
@@ -9712,9 +9975,13 @@ function handleNuttanPlayInput(text) {
     return false; /* ぬったんのカード拒否は従来ルートで */
   }
   if (!pending) {
-    if (/(お供え図鑑|なつき度|ぬったんの記録|記録画面)/.test(t)) {
-      nuttanSay("記録画面を開くだぬ！なつき度は" + bondSummaryText() + "、お供え図鑑は" + offeringProgress().got + "/" + offeringProgress().total + "種（" + offeringProgress().pct + "%）だぬ。じっくり見るだぬ👑");
-      setTimeout(() => openNuttanRecord(/(お供え図鑑)/.test(t) ? 'offer' : null), 500);
+    if (/(お供え図鑑|なつき度|絆の記録|ぬったんの記録|記録画面)/.test(t)) {
+      ensureNuttanProgressState();
+      const aboutHouki = /ほうきまる/.test(t);
+      nuttanSay(aboutHouki
+        ? "ほうきまるのなつき度は" + houkimaruBondSummaryText() + "（" + S.houkimaruBond.points + "pt）だぬ。懐くのは手下のほうだぬ。記録画面を開くだぬ👑"
+        : "記録画面を開くだぬ！絆の記録は" + bondSummaryText() + "、ほうきまるのなつき度は" + houkimaruBondSummaryText() + "、お供え図鑑は" + offeringProgress().got + "/" + offeringProgress().total + "種（" + offeringProgress().pct + "%）だぬ。じっくり見るだぬ👑");
+      setTimeout(() => openNuttanRecord(/(お供え図鑑)/.test(t) ? 'offer' : (aboutHouki ? 'houki' : null)), 500);
       return true;
     }
     if (/(なぞなぞ|クイズ)/.test(t)) { startNuttanPlay('riddle'); return true; }
@@ -10128,7 +10395,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('karmaEdit').value = "";
     renderPersonMemoView();
     showKarmaStatus(okSave
-      ? "記憶を初期化しました（記憶・人物メモ・話題履歴・前回の話題を消去しました。これまでの会話から自動で覚え直すことはありません。ぬったんのなつき度・お供え図鑑・戦績などのコレクションは消えていません）。"
+      ? "記憶を初期化しました（記憶・人物メモ・話題履歴・前回の話題を消去しました。これまでの会話から自動で覚え直すことはありません。ぬったんの絆の記録・ほうきまるのなつき度・お供え図鑑・戦績などのコレクションは消えていません）。"
       : "⚠️ 記憶の初期化の保存に失敗しました。この端末のブラウザ設定をご確認ください。", !okSave);
     $('karmaConfirm').classList.remove('open');
     renderKarmaBtn();
