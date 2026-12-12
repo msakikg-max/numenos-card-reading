@@ -1320,6 +1320,135 @@ if ('serviceWorker' in navigator) {
   .wall-runner, .cliff-climber, .rope-climber, .salmon-climber, .salmon-scene.sunk .salmon-climber, .salmon-fill, .salmon-rung { transition: none; }
 }
 
+
+  /* ===== 改善6件：季節・天気・時間の背景／カード演出／初回ガイド／配達／アルバム =====
+     背景は #app のグラデーションと装飾レイヤーだけを変え、レイアウトには触れない。
+     文字が乗る面は従来どおり濃い半透明を保ち、可読性を優先する。 */
+  #app { --ambient-accent: rgba(129,140,248,.20); --palace-bg: rgba(9,13,36,.98); }
+  #app::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(ellipse 90% 42% at 50% -8%, var(--ambient-accent), transparent 70%),
+      radial-gradient(ellipse 70% 34% at 88% 108%, var(--ambient-accent), transparent 72%);
+    transition: background 1s ease;
+  }
+  #topScreen, #mainScreen { position: relative; z-index: 1; }
+  #mainScreen { background: rgba(10,14,30,.62); }
+  #msgBox { background: linear-gradient(180deg, rgba(6,8,20,.18), rgba(6,8,20,.34)); }
+  #palaceOv { background: var(--palace-bg) !important; }
+  .ambient-label { font-size: 10.5px; color: #a8b6c9; text-align: center; margin-top: 10px; line-height: 1.6; }
+
+  /* カード演出：大アルカナ／特別な組み合わせの光、逆位置は上下からめくる */
+  .cface-wrap.flip-rev .cface-inner { animation: cardFlipRev .85s cubic-bezier(.3,.7,.3,1) both; }
+  .cface-wrap.flip-rev.flip-fast .cface-inner { animation-duration: .65s; }
+  @keyframes cardFlipRev {
+    0% { transform: rotateX(180deg) translateY(-7px) rotateZ(3deg) scale(.94); }
+    16% { transform: rotateX(180deg) translateY(7px) rotateZ(-3deg) scale(.96); }
+    32% { transform: rotateX(180deg) translateY(-3px) rotateZ(1.2deg) scale(.98); }
+    44% { transform: rotateX(180deg) translateY(0) rotateZ(0deg) scale(1); }
+    74% { transform: rotateX(14deg) scale(1.03); }
+    100% { transform: rotateX(0deg) scale(1); }
+  }
+  .cface-wrap { position: relative; }
+  .cface-wrap.glow-major .cface, .cface-wrap.glow-special .cface {
+    animation: cardGlow .95s ease-out both;
+  }
+  .cface-wrap.glow-special .cface { animation-name: cardGlowSpecial; }
+  @keyframes cardGlow {
+    0%, 45% { box-shadow: 0 14px 28px rgba(0,0,0,.55); }
+    68% { box-shadow: 0 0 0 2px rgba(251,191,36,.95), 0 0 26px 6px rgba(251,191,36,.75), 0 14px 28px rgba(0,0,0,.55); }
+    100% { box-shadow: 0 0 0 1px rgba(251,191,36,.55), 0 0 14px 2px rgba(251,191,36,.38), 0 14px 28px rgba(0,0,0,.55); }
+  }
+  @keyframes cardGlowSpecial {
+    0%, 40% { box-shadow: 0 14px 28px rgba(0,0,0,.55); }
+    62% { box-shadow: 0 0 0 2px rgba(244,114,182,.95), 0 0 32px 9px rgba(251,191,36,.85), 0 14px 28px rgba(0,0,0,.55); }
+    100% { box-shadow: 0 0 0 1px rgba(244,114,182,.65), 0 0 18px 3px rgba(251,191,36,.45), 0 14px 28px rgba(0,0,0,.55); }
+  }
+  .cface-wrap.glow-major::after, .cface-wrap.glow-special::after {
+    content: "✦ ✧ ✦"; position: absolute; left: 0; right: 0; top: -14px; z-index: 5;
+    text-align: center; font-size: 12px; letter-spacing: 6px; color: #fde68a;
+    text-shadow: 0 0 8px rgba(251,191,36,.95); pointer-events: none;
+    animation: cardSparkle .95s ease-out both;
+  }
+  @keyframes cardSparkle {
+    0%, 42% { opacity: 0; transform: translateY(5px) scale(.8); }
+    68% { opacity: 1; transform: translateY(0) scale(1.08); }
+    100% { opacity: .85; transform: translateY(-2px) scale(1); }
+  }
+  .special-combo-note {
+    margin-top: 8px; padding: 8px 10px; border-radius: 9px; font-size: 12px; line-height: 1.65;
+    color: #fef3c7; background: rgba(251,191,36,.13); border: 1px solid rgba(251,191,36,.5);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cface-wrap.flip-rev .cface-inner,
+    .cface-wrap.glow-major .cface, .cface-wrap.glow-special .cface,
+    .cface-wrap.glow-major::after, .cface-wrap.glow-special::after { animation: none; }
+    #app::before { transition: none; }
+  }
+
+  /* メッセージ下の小さな操作（手動読み上げ・思い出に残す） */
+  .msg-actions { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 5px; }
+  .msg-actions.center { justify-content: center; }
+  .msg-act-btn {
+    border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.07); color: #dbe4f0;
+    border-radius: 999px; padding: 4px 11px; font-size: 11px; font-weight: 700; cursor: pointer; min-height: 28px;
+  }
+  .msg-act-btn:active { transform: scale(.97); }
+  .msg-act-btn.saved { border-color: rgba(251,191,36,.65); color: #fde68a; background: rgba(251,191,36,.12); }
+
+  /* ほうきまる配達イベントの選択肢 */
+  .delivery-choices { display: flex; flex-direction: column; gap: 7px; margin-top: 9px; }
+  .delivery-choice-btn {
+    width: 100%; text-align: left; border-radius: 11px; padding: 10px 12px; cursor: pointer;
+    font-size: 12.5px; font-weight: 700; line-height: 1.55; color: #ecfdf5;
+    background: rgba(16,185,129,.16); border: 1px solid rgba(52,211,153,.55);
+  }
+  .delivery-choice-btn:active { transform: scale(.985); }
+  .delivery-choice-btn:disabled { opacity: .45; cursor: default; }
+  .stamp-row { display: flex; gap: 6px; flex-wrap: wrap; margin: 8px 0 4px; font-size: 19px; line-height: 1; }
+  .stamp-row .stamp { opacity: .28; filter: grayscale(1); }
+  .stamp-row .stamp.got { opacity: 1; filter: none; }
+
+  /* 初回ガイド／APIキーウィザード */
+  .wizard-card {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(147,197,253,.35);
+    border-radius: 16px; padding: 18px 16px; margin-bottom: 14px;
+  }
+  .wizard-guide { font-size: 13px; font-weight: 800; color: #fde68a; margin-bottom: 8px; }
+  .wizard-card h3 { margin: 0 0 10px; font-size: 19px; line-height: 1.45; color: #fff; }
+  .wizard-body { font-size: 15px; line-height: 1.95; color: #e2e8f0; white-space: pre-wrap; word-break: break-word; }
+  .wizard-body a { color: #93c5fd; font-weight: 800; word-break: break-all; }
+  .wizard-progress { display: flex; gap: 5px; justify-content: center; margin: 4px 0 14px; flex-wrap: wrap; }
+  .wizard-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.22); }
+  .wizard-dot.on { background: #fbbf24; }
+  .wizard-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wizard-nav button { flex: 1 1 30%; border-radius: 12px; padding: 12px 8px; font-size: 14px; font-weight: 800; cursor: pointer; min-height: 48px; }
+  .wizard-next { background: #0ea5e9; color: #fff; border: none; }
+  .wizard-back, .wizard-skip { background: rgba(255,255,255,.08); color: #e2e8f0; border: 1px solid rgba(255,255,255,.22); }
+  .wizard-nav button:disabled { opacity: .4; cursor: default; }
+  .wizard-step-count { font-size: 11.5px; color: #94a3b8; text-align: center; margin-bottom: 8px; }
+
+  /* 思い出アルバム */
+  .album-month { margin-bottom: 18px; }
+  .album-month > h3 { margin: 0 0 10px; font-size: 16px; color: #fde68a; }
+  .album-item {
+    background: rgba(255,255,255,.06); border: 1px solid rgba(251,191,36,.28);
+    border-radius: 14px; padding: 12px 13px; margin-bottom: 9px;
+  }
+  .album-item .al-meta { font-size: 10.5px; color: #94a3b8; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .album-item h4 { margin: 5px 0 6px; font-size: 14.5px; line-height: 1.5; color: #fff; }
+  .album-item p { margin: 0; font-size: 12.5px; line-height: 1.75; color: #dbe4f0; white-space: pre-wrap; word-break: break-word; }
+  .album-item .al-cards { margin-top: 7px; font-size: 12px; color: #fde68a; line-height: 1.6; }
+  .album-del {
+    margin-top: 9px; border: 1px solid rgba(255,255,255,.2); background: none; color: #a8b6c9;
+    border-radius: 999px; padding: 4px 11px; font-size: 11px; cursor: pointer; min-height: 28px;
+  }
+  .voice-persona-tests { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .voice-persona-tests button {
+    flex: 1 1 30%; border-radius: 999px; padding: 8px 6px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    color: #e0e7ff; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.22); min-height: 38px;
+  }
+
 </style>
 </head>
 <body>
@@ -1359,6 +1488,9 @@ if ('serviceWorker' in navigator) {
     <button id="guideTopBtn" style="margin-top:14px;background:rgba(255,255,255,.08);color:#e0e7ff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:10px 22px;cursor:pointer;font-size:12.5px">❓ 遊び方を見る</button>
     <button id="aiSettingsTopBtn" style="margin-top:8px;background:rgba(255,107,107,.12);color:#ffb4b4;border:1px solid rgba(255,107,107,.45);border-radius:999px;padding:10px 22px;cursor:pointer;font-size:12.5px;font-weight:700">⚙️ AI設定（Gemini）</button>
     <button id="checkTopBtn" style="margin-top:8px;background:rgba(147,197,253,.12);color:#bfdbfe;border:1px solid rgba(147,197,253,.45);border-radius:999px;padding:10px 22px;cursor:pointer;font-size:12.5px;font-weight:700">🧪 実機チェック（音声・書き出し・カード表示）</button>
+<button id="firstGuideTopBtn" style="margin-top:8px;background:rgba(125,211,252,.12);color:#bae6fd;border:1px solid rgba(125,211,252,.45);border-radius:999px;padding:10px 22px;cursor:pointer;font-size:12.5px;font-weight:700">🧭 はじめてガイド（APIキー設定も案内）</button>
+<button id="albumTopBtn" style="margin-top:8px;background:rgba(251,191,36,.12);color:#fde68a;border:1px solid rgba(251,191,36,.45);border-radius:999px;padding:10px 22px;cursor:pointer;font-size:12.5px;font-weight:700">📔 思い出アルバム</button>
+<p class="ambient-label" id="ambientLabel"></p>
   </div>
 
   <!-- ===== MAIN ===== -->
@@ -1452,7 +1584,7 @@ if ('serviceWorker' in navigator) {
     <div id="karmaStatus" role="status"></div>
     <div class="transfer-box">
       <h3>📦 データの書き出し・読み込み（引っ越し用）</h3>
-      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況（SASUKE 4関門の記録・デイリーミッション・実績と称号）・ぬったんの記録（絆の記録・お供え図鑑・戦績・ほうきまるのなつき度と乱入回数）を、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
+      <p>記憶・タロット履歴・図鑑の進み具合・ゲームの解放状況（SASUKE 4関門の記録・デイリーミッション・実績と称号）・ぬったんの記録（絆の記録・お供え図鑑・戦績・ほうきまるのなつき度と乱入回数・配達スタンプ）と思い出アルバムを、1つのJSONファイルにまとめて書き出せます。別の端末やブラウザで「読み込む」と、そのまま復元できます。ファイルは端末の中だけで作られ、外部には送信されません。</p>
       <div class="karma-actions" style="margin-top:0">
         <button class="btn-transfer" id="karmaExportBtn">⬇️ 書き出す（ダウンロード）</button>
         <button class="btn-transfer" id="karmaImportBtn">⬆️ 読み込む（ファイル選択）</button>
@@ -1649,7 +1781,7 @@ if ('serviceWorker' in navigator) {
 <!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
 <div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 ぬったんの記録</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
-<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
+<p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度と配達スタンプ・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
 
@@ -1717,7 +1849,10 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">💬</span><div><h3>ヌメノスにカードのことを聞く</h3><p>NUMENOSとのチャットでは、カード名やキーワードをそのまま聞けます。例：「鍵の意味は？」「ハートと指輪の組み合わせは？」「皇帝の視線は？」「数秘の7の意味は？」「黄色の象徴は？」。答えは3デッキの基礎資料（意味・キーワード・正位置／逆位置・組み合わせ・インセット・視線・色・数秘・読み方の手引き）に基づき、資料にないことは推測せず「情報なし」と答えます。なお補完レポート由来の詳しい意味は「レポート記載の内容（未検証）」として扱っています。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🌤️</span><div><h3>天気を聞く</h3><p>ヌメノスモード／ぬったんモードに入ると、第一声で必ず現在地の天気を声で教えてくれます。内容は、今日の天気・最高／最低気温・風の強さと、現在の天気・気温・風の強さです。20時以降は今日ではなく明日の予報になります。チャットで「天気」「予報」と話しかけても、同じ内容をその場で答えます。現在地は端末の位置情報を使い、取得できない場合は高松市でお伝えします。天気の取得に失敗した時は、その旨を第一声（チャットの場合はその場）でお知らせします。風の強さは秒速（m/s）でお伝えします。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧪</span><div><h3>実機チェック</h3><p>音声テスト、JSONエクスポート、カードの裏面とめくり、今日の1枚、カレンダー表示をスマホで確認するための専用画面です。トップ画面の「🧪 実機チェック」からも開けます。うまくいかない時は理由と対処が表示されます。</p></div></div>
-    <button class="btn-ghost" id="guideOpenDeckGuide" style="width:100%;margin-bottom:10px">📚 読み方の手引きを開く</button>
+    <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。</p></div></div>
+<button class="btn-ghost" id="guideOpenFirstGuide" style="width:100%;margin-bottom:10px">🧭 はじめてガイドを見る（APIキー設定ウィザード）</button>
+<button class="btn-ghost" id="guideOpenAlbum" style="width:100%;margin-bottom:10px">📔 思い出アルバムを開く</button>
+<button class="btn-ghost" id="guideOpenDeckGuide" style="width:100%;margin-bottom:10px">📚 読み方の手引きを開く</button>
     <button class="btn-ghost" id="guideOpenCheck" style="width:100%;margin-bottom:10px">🧪 実機チェックを開く</button>
     <button class="btn-guide-done" id="guideDoneBtn">もう表示しない</button>
     <p style="font-size:11px;color:#64748b;text-align:center;margin-top:10px">あとから見直すときは、画面上部の「ステータスを開く」をタップして開くヘッダーの「❓ 遊び方」からいつでも開けます。</p>
@@ -1763,6 +1898,11 @@ if ('serviceWorker' in navigator) {
         <input type="range" id="voicePitch" min="70" max="140" step="5" value="100" aria-label="声の高さ" />
       </div>
       <button class="voice-test-btn" id="voiceCustomTestBtn" type="button">🔊 この声で試し聞き</button>
+<div class="voice-persona-tests" aria-label="キャラ別の声で試し聞き">
+<button type="button" data-voice-persona="numenos">✨ ヌメノスの声</button>
+<button type="button" data-voice-persona="nu">👑 ぬったんの声</button>
+<button type="button" data-voice-persona="houkimaru">🍃 ほうきまるの声</button>
+</div>
       <p class="voice-custom-note" id="voiceCustomNote"></p>
     </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
@@ -1917,6 +2057,30 @@ if ('serviceWorker' in navigator) {
       <div class="check-status" id="checkCalStatus" role="status"></div>
     </div>
     <p style="font-size:11px;color:#64748b;line-height:1.7;margin-top:4px">チェック結果はこの画面の中だけの表示で、履歴や図鑑のデータには影響しません（今日の1枚を開いた場合のみ、通常どおり履歴に記録されます）。</p>
+  </div>
+  <!-- ===== OVERLAY: 初回ガイド／APIキー設定ウィザード ===== -->
+  <div class="overlay" id="firstGuideOv" style="background:rgba(9,12,30,.98);z-index:98">
+    <div class="ov-head"><h2 style="color:#7dd3fc;font-size:18px" id="firstGuideTitle">🧭 はじめてガイド</h2><button class="ov-close" id="firstGuideClose" aria-label="ガイドを閉じる">✕</button></div>
+    <div class="wizard-step-count" id="firstGuideCount"></div>
+    <div class="wizard-progress" id="firstGuideDots" aria-hidden="true"></div>
+    <div class="wizard-card">
+      <div class="wizard-guide" id="firstGuideGuide"></div>
+      <h3 id="firstGuideHead"></h3>
+      <div class="wizard-body" id="firstGuideBody"></div>
+    </div>
+    <div class="wizard-nav">
+      <button type="button" class="wizard-back" id="firstGuideBack">← 戻る</button>
+      <button type="button" class="wizard-skip" id="firstGuideSkip">スキップ</button>
+      <button type="button" class="wizard-next" id="firstGuideNext">次へ →</button>
+    </div>
+    <p style="font-size:11.5px;color:#94a3b8;line-height:1.7;text-align:center;margin-top:12px">スキップしても大丈夫です。あとからトップ画面の「🧭 はじめてガイド」や「❓ 遊び方」からいつでも見返せます。</p>
+  </div>
+
+  <!-- ===== OVERLAY: 思い出アルバム ===== -->
+  <div class="overlay" id="albumOv" style="background:rgba(16,12,34,.98);z-index:85">
+    <div class="ov-head"><h2 style="color:#fde68a;font-size:18px">📔 思い出アルバム</h2><button class="ov-close" data-close="albumOv">✕</button></div>
+    <p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7" id="albumIntro">心に残る会話や特別なカード、節目の出来事を月ごとに集めています。各メッセージの「📔 思い出に残す」から手動でも残せます。保存はこの端末の中だけで、JSON書き出し／読み込みにも含まれます（最大120件・古いものから整理されます）。</p>
+    <div id="albumBody"></div>
   </div>
 </div>
 
@@ -2858,7 +3022,10 @@ function createCardFace(card, deckKey, opts) {
   opts = opts || {};
   const size = opts.size || "md";
   const wrap = document.createElement("div");
-  wrap.className = "cface-wrap sz-" + size + (opts.flip ? " flip" + (opts.fast ? " flip-fast" : "") : "");
+  wrap.className = "cface-wrap sz-" + size + (opts.flip ? " flip" + (opts.fast ? " flip-fast" : "") : "")
+    + (opts.flip && opts.reversed ? " flip-rev" : "")
+    + (opts.flip && opts.special ? " glow-special"
+      : (opts.flip && typeof isMajorArcanaCard === "function" && isMajorArcanaCard(card, deckKey) ? " glow-major" : ""));
   if (opts.delay) wrap.style.animationDelay = opts.delay + "ms";
   const inner = document.createElement("div"); inner.className = "cface-inner";
   if (opts.delay && opts.flip) inner.style.animationDelay = opts.delay + "ms";
@@ -3383,7 +3550,35 @@ class AudioEngine {
       osc.start(); osc.stop(this.ctx.currentTime + duration);
     } catch (e) {}
   }
-  playBuzzer() { if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume(); this.playTone(100, 'sawtooth', 0.1, 0.3); }
+  /* カードシャッフル音：外部音源なし、ノイズバーストを帯域通過させて
+紙を切る音を合成する（全体で約0.45秒、テンポを損なわない） */
+playShuffle() {
+if (!this.ctx) this.init(); if (!this.ctx) return;
+if (this.ctx.state === 'suspended') this.ctx.resume();
+try {
+const now = this.ctx.currentTime;
+const bursts = 6;
+for (let i = 0; i < bursts; i++) {
+const t = now + i * 0.07;
+const src = this.ctx.createBufferSource();
+src.buffer = this.noiseBuf;
+src.playbackRate.value = 0.9 + Math.random() * 0.35;
+const bp = this.ctx.createBiquadFilter();
+bp.type = 'bandpass';
+bp.frequency.setValueAtTime(1800 + Math.random() * 1600, t);
+bp.frequency.exponentialRampToValueAtTime(900, t + 0.06);
+bp.Q.value = 0.9;
+const g = this.ctx.createGain();
+g.gain.setValueAtTime(0.0001, t);
+g.gain.exponentialRampToValueAtTime(0.16, t + 0.012);
+g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
+src.connect(bp); bp.connect(g); g.connect(this.mainGain);
+src.start(t, Math.random() * 0.5, 0.09);
+src.stop(t + 0.09);
+}
+} catch (e) {}
+}
+playBuzzer() { if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume(); this.playTone(100, 'sawtooth', 0.1, 0.3); }
   playHiss() {
     if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume();
     try {
@@ -3712,7 +3907,7 @@ async function fetchWeatherData() {
   const dstr = j.daily.time[idx] || "";
   const dp = dstr.split("-");
   const dateLabel = dp.length === 3 ? (parseInt(dp[1], 10) + "月" + parseInt(dp[2], 10) + "日") : "";
-  return {
+  const result = {
     placeLabel: pos.label, isFallback: !!pos.isFallback,
     dayWord: isTomorrow ? "明日" : "今日", dateLabel: dateLabel,
     dailyDesc: wmoDesc(j.daily.weather_code[idx]),
@@ -3721,8 +3916,13 @@ async function fetchWeatherData() {
     dailyWind: j.daily.wind_speed_10m_max[idx],
     curDesc: wmoDesc(j.current.weather_code),
     curTemp: (j.current.temperature_2m == null ? null : Math.round(j.current.temperature_2m)),
-    curWind: j.current.wind_speed_10m
+    curWind: j.current.wind_speed_10m,
+    curCode: j.current.weather_code,
+    dailyCode: j.daily.weather_code[idx]
   };
+  /* 取得できた天気を背景（季節・天気・時間帯）にも反映する。風速は従来どおり m/s 表記 */
+  if (typeof applyAmbientBackground === "function") applyAmbientBackground(result);
+  return result;
 }
 /* 天気の本文（導入と締めの装飾を除いた中核部分）。第一声への組み込みと単独回答で共用する */
 function buildWeatherClause(persona, w) {
@@ -3762,6 +3962,7 @@ async function tellWeather() {
     text = buildWeatherText(S.persona, w);
   } catch (e) {
     text = buildWeatherFailText(S.persona);
+    if (typeof applyAmbientBackground === "function") applyAmbientBackground(null);
   }
   S.busy = false;
   pushMsg('ai', text);
@@ -3875,7 +4076,10 @@ function buildExportData() {
 offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
 houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""},
 nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {},
-sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null))}
+sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null)),
+delivery: (typeof ensureDeliveryState === "function" ? ensureDeliveryState() : (S.delivery || null))},
+    /* 思い出アルバム（旧版で読み込む場合は無視されるだけ） */
+    album: (typeof loadAlbum === "function" ? loadAlbum() : [])
   };
 }
 function exportDataDownload(onDone) {
@@ -3891,7 +4095,7 @@ function exportDataDownload(onDone) {
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 2000);
-    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種／お供え図鑑 " + offeringProgress().got + "/" + offeringProgress().total + " 種／絆の記録 " + bondSummaryText() + "／ほうきまるなつき度 " + houkimaruBondSummaryText() + "／ほうきまる乱入 " + ((data.progress.nuttanStats && data.progress.nuttanStats.houkimaru)? data.progress.nuttanStats.houkimaru.visits: 0) + " 回。ダウンロードしたファイルを大切に保管してください。", false);
+    showKarmaStatus("✅ 書き出しました：記憶 " + (data.karma.memory ? data.karma.memory.split("\n").filter(Boolean).length : 0) + " 件／人物メモ " + (data.personMemo && data.personMemo.memo ? "あり" : "なし") + "／タロット履歴 " + data.tarot.history.length + " 件／図鑑（3デッキ合計） " + totalSeenCount() + " 枚／毛図鑑 " + Object.keys(data.progress.mohs || {}).filter(k => data.progress.mohs[k]).length + " 種／お供え図鑑 " + offeringProgress().got + "/" + offeringProgress().total + " 種／絆の記録 " + bondSummaryText() + "／ほうきまるなつき度 " + houkimaruBondSummaryText() + "／ほうきまる乱入 " + ((data.progress.nuttanStats && data.progress.nuttanStats.houkimaru)? data.progress.nuttanStats.houkimaru.visits: 0) + " 回／配達スタンプ " + ((data.progress.delivery) ? data.progress.delivery.stamps + "／5（通算" + data.progress.delivery.totalStamps + "個）" : "0／5") + "／思い出アルバム " + ((data.album) ? data.album.length : 0) + " 件。ダウンロードしたファイルを大切に保管してください。", false);
     if (typeof onDone === "function") onDone(true, data);
   } catch (e) {
     showKarmaStatus("⚠️ 書き出しに失敗しました。ブラウザのダウンロード設定を確認してもう一度お試しください。", true);
@@ -3919,7 +4123,7 @@ function validateImportData(raw) {
     personMemo: null, personMemoAction: "keep",
     history: null, seen: null, seenByDeck: null, currentDeck: null, currentTheme: null,
      favorites: null, todayDrawn: null, wallCleared: null, mohs: null,
- offerCollection: null, nuttanBond: null, houkimaruBond: null, nuttanStats: null, seasonalSeen: null, sasuke: null,
+ offerCollection: null, nuttanBond: null, houkimaruBond: null, nuttanStats: null, seasonalSeen: null, sasuke: null, delivery: null, album: null,
     exportedAt: typeof raw.exportedAt === "string" ? raw.exportedAt : "", report: report
   };
   let recognized = false;
@@ -4109,6 +4313,21 @@ report.restored.push("SASUKE記録・ミッション・実績：関門クリア 
 } else if (sasukeRaw !== undefined) report.skipped.push("SASUKE記録・ミッション・実績：形式が違うため復元できませんでした");
 else report.kept.push("SASUKE記録・ミッション・実績：ファイルに無いため現在のまま残します");
 
+const deliveryRaw = pickField(progressSrc.delivery, raw.delivery);
+if (isObj(deliveryRaw) && typeof sanitizeDeliveryState === "function") {
+recognized = true;
+out.delivery = sanitizeDeliveryState(deliveryRaw);
+report.restored.push("ほうきまる配達スタンプ：" + out.delivery.stamps + "／5（通算" + out.delivery.totalStamps + "個・寄り道イベント" + out.delivery.events + "回・特別な手土産" + out.delivery.specialGifts + "回）");
+} else if (deliveryRaw !== undefined) report.skipped.push("ほうきまる配達スタンプ：形式が違うため復元できませんでした");
+else report.kept.push("ほうきまる配達スタンプ：ファイルに無いため現在のまま残します");
+const albumRaw = pickField(raw.album, raw.memoryAlbum);
+if (Array.isArray(albumRaw) && typeof sanitizeAlbumEntries === "function") {
+recognized = true;
+out.album = sanitizeAlbumEntries(albumRaw);
+report.restored.push("思い出アルバム：" + out.album.length + " 件");
+} else if (albumRaw !== undefined) report.skipped.push("思い出アルバム：形式が違うため復元できませんでした");
+else report.kept.push("思い出アルバム：ファイルに無いため現在のまま残します");
+
 if (!recognized) return null;
   return out;
 }
@@ -4146,7 +4365,9 @@ if (v.houkimaruBond!== null && v.houkimaruBond) S.houkimaruBond = v.houkimaruBon
 if (v.nuttanStats!== null && v.nuttanStats) { S.nuttanStats = v.nuttanStats; syncJankenScoreFromStats();}
 if (v.seasonalSeen!== null && v.seasonalSeen) S.seasonalSeen = v.seasonalSeen;
 if (v.sasuke!== null && v.sasuke) S.sasuke = v.sasuke;
-if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.houkimaruBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null || v.sasuke!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
+if (v.delivery!== null && v.delivery) S.delivery = v.delivery;
+if (v.album!== null && v.album && typeof saveAlbum === "function") { if (!saveAlbum(v.album)) saveFailures.push("思い出アルバム"); if (S.overlay === "albumOv" && typeof renderAlbum === "function") renderAlbum(); }
+if (v.wallCleared!== null || v.mohs!== null || v.offerCollection!== null || v.nuttanBond!== null || v.houkimaruBond!== null || v.nuttanStats!== null || v.seasonalSeen!== null || v.sasuke!== null || v.delivery!== null) { if (!saveGameProgress()) saveFailures.push("ゲーム進捗・毛図鑑・ぬったんの記録"); renderGameProgress(); renderZukan(); renderNuttanRecord();}
   const ed = $('karmaEdit'); if (ed) ed.value = S.karmaMemory || "";
   renderPersonMemoView();
   renderHeader(); renderToolbar();
@@ -4181,6 +4402,13 @@ function handleImportFile(file) {
    ========================================================= */
 function getBackground() {
   if (S.isZekkoumon) return '#000';
+  /* 季節・天気（Open-Meteo取得結果）・時間帯で変わる背景。
+     天気が取れていない場合は季節・時間帯のみ。濃い色だけを使い可読性を保つ */
+  if (typeof currentAmbientState === "function" && typeof ambientPalette === "function") {
+    const st = currentAmbientState();
+    const pal = ambientPalette(st.season, st.daypart, st.weather);
+    return 'linear-gradient(160deg,' + pal.colors[0] + ',' + pal.colors[1] + ',' + pal.colors[2] + ')';
+  }
   if (S.persona === 'numenos' && isMorningResonance()) return 'linear-gradient(160deg,#1f1412,#2d1b2e,#1a1c29)';
   if (S.persona === 'nu' && isMidnightResonance()) return 'linear-gradient(160deg,#1a0525,#0a0212,#240a33)';
   return 'linear-gradient(160deg,#06030f,#12091f,#0a1525)';
@@ -4273,12 +4501,13 @@ if (p && p.houkimaruBond && typeof p.houkimaruBond === "object") S.houkimaruBond
 if (p && p.nuttanStats && typeof p.nuttanStats === "object") S.nuttanStats = sanitizeNuttanStats(p.nuttanStats);
 if (p && p.seasonalSeen && typeof p.seasonalSeen === "object") S.seasonalSeen = sanitizeSeasonalSeen(p.seasonalSeen);
 if (p && p.sasuke && typeof p.sasuke === "object") S.sasuke = sanitizeSasuke(p.sasuke);
+if (p && p.delivery && typeof p.delivery === "object" && typeof sanitizeDeliveryState === "function") S.delivery = sanitizeDeliveryState(p.delivery);
 syncJankenScoreFromStats();
     }
   } catch (e) {}
 }
 function saveGameProgress() {
-   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}, sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null))})); return true;} catch (e) { return false;}
+   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify({ wallCleared:!!S.wallCleared, mohs: S.mohs || {}, offerCollection: S.offerCollection || {}, nuttanBond: S.nuttanBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, houkimaruBond: S.houkimaruBond || { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""}, nuttanStats: S.nuttanStats || null, seasonalSeen: S.seasonalSeen || {}, sasuke: (typeof ensureSasukeState === "function" ? ensureSasukeState() : (S.sasuke || null)), delivery: (typeof ensureDeliveryState === "function" ? ensureDeliveryState() : (S.delivery || null))})); return true;} catch (e) { return false;}
 }
 function renderGameProgress() {
   const el = document.getElementById('gameProgressStrip');
@@ -4373,15 +4602,53 @@ function renderMsgs() {
         const doFlip = !flippedMsgIds.has(msg.id);
         if (doFlip) flippedMsgIds.add(msg.id);
         const row = document.createElement('div'); row.className = 'msg-cards';
+        const comboLabel = (typeof specialComboLabel === "function")
+          ? specialComboLabel(msg.cards.map(mc => mc.card), (msg.cards[0] && msg.cards[0].deck) || S.currentDeck) : null;
         msg.cards.forEach((mc, ci) => {
           const item = document.createElement('div'); item.className = 'mc-item';
           if (mc.pos) { const pl = document.createElement('div'); pl.className = 'mc-pos'; pl.textContent = mc.pos; item.appendChild(pl); }
-          item.appendChild(createCardFace(mc.card, mc.deck || S.currentDeck, { size: msg.cards.length > 1 ? 'xs' : 'lg', flip: doFlip, delay: Math.min(ci * 100, 300), reversed: !!mc.reversed }));
+          item.appendChild(createCardFace(mc.card, mc.deck || S.currentDeck, { size: msg.cards.length > 1 ? 'xs' : 'lg', flip: doFlip, delay: Math.min(ci * 100, 300), reversed: !!mc.reversed, special: !!comboLabel && comboLabel !== '大アルカナ' }));
           row.appendChild(item);
         });
         d.appendChild(row);
+        if (comboLabel && comboLabel !== '大アルカナ') {
+          const cn = document.createElement('div'); cn.className = 'special-combo-note';
+          cn.textContent = '✦ ' + comboLabel + 'です。思い出アルバムにも残しました。';
+          d.appendChild(cn);
+        }
       }
       const t = document.createElement('div'); t.textContent = msg.text; d.appendChild(t);
+      /* ほうきまる配達イベントの選択肢（選択待ちの間だけ押せる） */
+      if (msg.deliveryScenario && typeof DELIVERY_SCENARIOS !== "undefined") {
+        const scenario = DELIVERY_SCENARIOS.find(x => x.id === msg.deliveryScenario);
+        if (scenario) {
+          const box = document.createElement('div'); box.className = 'delivery-choices';
+          const pending = !!(S.deliveryPending && S.deliveryPending.msgId === msg.id);
+          scenario.choices.forEach((choice, ci) => {
+            const b = document.createElement('button');
+            b.type = 'button'; b.className = 'delivery-choice-btn'; b.textContent = choice.label;
+            b.disabled = !pending;
+            b.addEventListener('click', () => resolveDeliveryChoice(scenario.id, ci));
+            box.appendChild(b);
+          });
+          d.appendChild(box);
+        }
+      }
+      /* 手動読み上げ（ほうきまるの声）と手動で思い出に残す */
+      if (msg.text && (/ほうきまる/.test(msg.text) || (msg.cards && msg.cards.length))) {
+        const acts = document.createElement('div'); acts.className = 'msg-actions center';
+        if (/ほうきまる/.test(msg.text)) {
+          const sb = document.createElement('button');
+          sb.type = 'button'; sb.className = 'msg-act-btn'; sb.textContent = '🔊 読み上げ';
+          sb.addEventListener('click', () => speakMsgManually(msg));
+          acts.appendChild(sb);
+        }
+        const ab = document.createElement('button');
+        ab.type = 'button'; ab.className = 'msg-act-btn'; ab.textContent = '📔 思い出に残す';
+        ab.addEventListener('click', () => saveMsgToAlbum(msg, ab));
+        acts.appendChild(ab);
+        d.appendChild(acts);
+      }
       /* 結果の画像共有（ぬったんモード中はカード関連の導線を出さない） */
       if (msg.cards && msg.cards.length && S.persona !== 'nu') {
         const sb = makeShareButton({
@@ -4402,6 +4669,21 @@ function renderMsgs() {
       const bub = document.createElement('div');
       bub.className = 'bubble ' + (msg.role === 'user' ? 'user' : (S.persona === 'numenos' ? 'ai-numenos' : 'ai-nu'));
       bub.textContent = msg.text; wrap.appendChild(bub);
+      /* 手動読み上げ（キャラ別の声）と手動で思い出に残す */
+      if (!msg.streaming) {
+        const acts = document.createElement('div'); acts.className = 'msg-actions';
+        if (msg.role === 'ai') {
+          const sb = document.createElement('button');
+          sb.type = 'button'; sb.className = 'msg-act-btn'; sb.textContent = '🔊 読み上げ';
+          sb.addEventListener('click', () => speakMsgManually(msg));
+          acts.appendChild(sb);
+        }
+        const ab = document.createElement('button');
+        ab.type = 'button'; ab.className = 'msg-act-btn'; ab.textContent = '📔 思い出に残す';
+        ab.addEventListener('click', () => saveMsgToAlbum(msg, ab));
+        acts.appendChild(ab);
+        wrap.appendChild(acts);
+      }
     }
     box.appendChild(wrap);
   });
@@ -4480,12 +4762,16 @@ function updateMsgBubble(msg) {
 }
 function pushMsg(role, text, opts) {
   opts = opts || {};
-  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, share: opts.share || null, persona: role === 'ai' ? (opts.persona || S.persona) : null };
+  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, share: opts.share || null, persona: role === 'ai' ? (opts.persona || S.persona) : null, deliveryScenario: opts.deliveryScenario || null };
   S.msgs.push(msg);
   renderMsgs();
   /* opts.noSpeak: 読み上げを呼び出し側で分割して行う場合（第一声の挨拶＋天気など）に、自動読み上げを止める。
      opts.speakKind: 自動読み上げトグルの対象判定（maybeSpeakAiReply 参照） */
   if (role === 'ai') { rememberReply(text); if (!opts.noSpeak) maybeSpeakAiReply(text, opts.speakKind || null, opts.persona || S.persona); }
+  /* ほうきまるのセリフ（システム表示）も、自動読み上げON時はほうきまるの声で読む */
+  if (role === 'system' && !opts.noSpeak && /ほうきまる/.test(String(text || "")) && autoSpeakEnabled()) {
+    audio.speak(String(text).replace(/^🍃\s*(【ほうきまる乱入】|狸のほうきまる:\s*)/, ""), "houkimaru");
+  }
   return msg;
 }
 
@@ -6882,6 +7168,7 @@ async function buildGreetingWithWeather(initPersona) {
     weatherSegment = lead + buildWeatherClause(initPersona, w) + (initPersona === 'nu' ? "。" : "");
   } catch (e) {
     weatherSegment = buildWeatherFailClause(initPersona);
+    if (typeof applyAmbientBackground === "function") applyAmbientBackground(null);
   }
   const combined = greet.replace(/」\s*$/, "") + " " + weatherSegment + "」";
   return { combined: combined, greet: greet, weatherSegment: weatherSegment };
@@ -7000,6 +7287,7 @@ syncSeenAlias();
   S.tarotHistory = S.tarotHistory.slice(0, 120);
   saveTarotData();
   renderTarotChrome();
+  if (typeof captureAlbumSpecialCards === "function") captureAlbumSpecialCards(type, cards, dk);
   return S.tarotHistory[0];
 }
 function seenCount(deckKey) { const dk = deckKey || S.currentDeck; const seen = S.tarotSeenByDeck[dk] || {}; return (DECKS[dk] || DECKS.voyager).deck.filter(c => seen[c.id]).length; }
@@ -7710,10 +7998,12 @@ function quickDraw(kind) {
   let cards = [], type = "";
   if (kind === 'today') {
     cards = [getTodayCard()]; type = "今日の1枚";
+    audio.playShuffle();
     S.quickOrients = [drawOrientation(S.currentDeck + "-today-" + getTodayKey())];
     if (!hasDrawnToday()) recordTarotDraw("今日の1枚", cards);
     else { if (!S.tarotSeenByDeck[S.currentDeck]) S.tarotSeenByDeck[S.currentDeck] = {}; S.tarotSeenByDeck[S.currentDeck][cards[0].id] = true; syncSeenAlias(); saveTarotData(); renderTarotChrome(); }
   } else if (kind === 'one') {
+    audio.playShuffle();
     cards = [pick(cards0)]; type = "1枚引き";
     S.quickOrients = [drawOrientation()];
     recordTarotDraw("1枚引き", cards);
@@ -7726,6 +8016,7 @@ function quickDraw(kind) {
     }
     const shuffled = cards0.slice();
     for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    audio.playShuffle();
     cards = shuffled.slice(0, 9); type = "9枚ボックス";
     S.quickOrients = cards.map(() => false); S.quickExtra = null;
     recordTarotDraw("9枚ボックス", cards);
@@ -7738,6 +8029,7 @@ function quickDraw(kind) {
     }
     const shuffled = cards0.slice();
     for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    audio.playShuffle();
     cards = shuffled.slice(0, 3); type = "ルガール展開";
     S.quickOrients = [drawOrientation(), drawOrientation(), drawOrientation()];
     S.quickExtra = shuffled[3]; S.quickExtraOrient = drawOrientation();
@@ -7745,6 +8037,7 @@ function quickDraw(kind) {
   } else {
     const shuffled = cards0.slice();
     for (let i2 = shuffled.length - 1; i2 > 0; i2--) { const j2 = Math.floor(Math.random() * (i2 + 1)); const t = shuffled[i2]; shuffled[i2] = shuffled[j2]; shuffled[j2] = t; }
+    audio.playShuffle();
     cards = shuffled.slice(0, 3); type = "3枚スプレッド";
     S.quickOrients = [drawOrientation(), drawOrientation(), drawOrientation()];
     recordTarotDraw("3枚スプレッド", cards);
@@ -7763,13 +8056,19 @@ function renderQuickResult(type, cards) {
   const head = document.createElement('div'); head.className = 'quick-result-head';
   head.textContent = def.label + '｜' + type + ' の結果（テーマ：' + (S.currentTheme || "総合") + '／速引き）';
   host.appendChild(head);
+  const quickComboLabel = (typeof specialComboLabel === "function") ? specialComboLabel(cards, S.currentDeck) : null;
+  if (quickComboLabel && quickComboLabel !== '大アルカナ') {
+    const cn = document.createElement('div'); cn.className = 'special-combo-note';
+    cn.textContent = '✦ ' + quickComboLabel + 'です。思い出アルバムにも残しました。';
+    host.appendChild(cn);
+  }
   if (type === "9枚ボックス") {
     const grid = document.createElement('div'); grid.className = 'box9-grid';
     cards.forEach((c, i) => {
       const cell = document.createElement('div'); cell.className = 'b9-cell' + (i === 4 ? ' center' : '');
       const pl = document.createElement('div'); pl.className = 'b9-pos'; pl.textContent = BOX9_POS[i];
       cell.appendChild(pl);
-      cell.appendChild(createCardFace(c, S.currentDeck, { size: 'sm', flip: true, fast: true, delay: Math.min(i * 60, 240) }));
+      cell.appendChild(createCardFace(c, S.currentDeck, { size: 'sm', flip: true, fast: true, delay: Math.min(i * 60, 240), special: !!quickComboLabel && quickComboLabel !== '大アルカナ' }));
       grid.appendChild(cell);
     });
     host.appendChild(grid);
@@ -7784,7 +8083,7 @@ function renderQuickResult(type, cards) {
       d.appendChild(pos);
     }
     const faceRow = document.createElement('div'); faceRow.className = 'quick-face-row';
-    faceRow.appendChild(createCardFace(c, S.currentDeck, { size: 'md', flip: true, fast: true, delay: Math.min(i * 110, 220), reversed: S.currentDeck === "camoin" ? !!((S.quickOrients || [])[i]) : false }));
+    faceRow.appendChild(createCardFace(c, S.currentDeck, { size: 'md', flip: true, fast: true, delay: Math.min(i * 110, 220), reversed: S.currentDeck === "camoin" ? !!((S.quickOrients || [])[i]) : false, special: !!quickComboLabel && quickComboLabel !== '大アルカナ' }));
     d.appendChild(faceRow);
     const hd = document.createElement('div'); hd.className = 'qc-head';
     const ic = document.createElement('span'); ic.className = 'qc-icon'; ic.textContent = c.icon;
@@ -8186,6 +8485,7 @@ setTimeout(() => maybeSeasonalCelebration(), 900);
 flushBondCelebration(700);
 flushHoukimaruCelebration(1700);
 detectMohs(reply);
+if (typeof maybeCaptureAlbumConversation === "function") maybeCaptureAlbumConversation(actualText, reply);
     S.turnsSinceMemoryExtract += 1;
     if (S.turnsSinceMemoryExtract >= 5) { S.turnsSinceMemoryExtract = 0; extractKarmaMemoryLocal(); }
     /* 人物メモの自動要約（累計10発言ごと・裏側で実行し会話は止めない） */
@@ -8283,12 +8583,14 @@ function renderToolbar() {
    const defs = S.persona === 'nu'? [
 { id: 'cat', icon: '🐱', label: '猫日記', onClick: drawCatDiary},
 { id: 'palace', icon: '🏛️', label: '宮殿', onClick: () => { if (!S.isZekkoumon) { renderPalaceHead(); openOverlay('palaceOv');}}},
-{ id: 'record', icon: '📖', label: '記録', onClick: () => openNuttanRecord()}
+{ id: 'record', icon: '📖', label: '記録', onClick: () => openNuttanRecord()},
+{ id: 'album', icon: '📔', label: '思い出', onClick: () => openAlbum()}
 ]: [
     { id: 'tarot', icon: '📜', label: '1枚引き', onClick: drawTarot },
     { id: 'spread', icon: '🃏', label: '3枚スプレッド', onClick: drawSpread },
     { id: 'cat', icon: '🐱', label: '猫日記', onClick: drawCatDiary },
-    { id: 'palace', icon: '🏛️', label: '宮殿', onClick: () => { if (!S.isZekkoumon) { renderPalaceHead(); openOverlay('palaceOv'); } } }
+    { id: 'palace', icon: '🏛️', label: '宮殿', onClick: () => { if (!S.isZekkoumon) { renderPalaceHead(); openOverlay('palaceOv'); } } },
+    { id: 'album', icon: '📔', label: '思い出', onClick: () => openAlbum() }
   ];
   defs.forEach(d => {
     const occupied = S.kupeOccupiedBtn === d.id;
@@ -8459,6 +8761,7 @@ function tarotGuard() {
    新しく引いたカードは「会話の流れの中の新しいカード」として扱う。 */
 async function drawTarot(preset) {
   if (!tarotGuard()) return;
+  if (!preset) audio.playShuffle();
   const def = currentDeckDef();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "📜 ヌメノスが" + def.label + "タロットを展開し、高次元宇宙メッセージをチャネリング中...");
@@ -8476,6 +8779,7 @@ async function drawTarot(preset) {
 }
 async function drawTodayCard(preset) {
   if (!tarotGuard()) return;
+  audio.playShuffle();
   const def = currentDeckDef();
   const card = (preset && preset.cards && preset.cards[0]) || getTodayCard();
   const orient = preset ? !!((preset.orients || [])[0]) : drawOrientation(S.currentDeck + "-today-" + getTodayKey());
@@ -8492,6 +8796,7 @@ async function drawTodayCard(preset) {
 }
 async function drawSpread(preset) {
   if (!tarotGuard()) return;
+  if (!preset) audio.playShuffle();
   const def = currentDeckDef();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', S.currentDeck === "lenormand" ? "🃏 ルノルマン 3枚スプレッド（左・中央・右／組み合わせ読み）を展開中..." : "🃏 3枚スプレッド（過去・現在・未来）を展開中...");
@@ -8528,6 +8833,7 @@ async function drawSpread(preset) {
 async function drawBox9(preset) {
   if (!tarotGuard()) return;
   if (S.currentDeck !== "lenormand") { pushMsg('system', "🔲 9枚ボックスはルノルマン専用の展開です。現在のデッキは「" + currentDeckDef().label + "」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをルノルマンに切り替えてからお試しください。"); return; }
+  if (!preset) audio.playShuffle();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "🔲 ルノルマン 9枚ボックス（3×3／中心がテーマ）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
@@ -8550,6 +8856,7 @@ async function drawBox9(preset) {
 async function drawRegard(preset) {
   if (!tarotGuard()) return;
   if (S.currentDeck !== "camoin") { pushMsg('system', "👀 ルガール展開はカモワン専用の展開です。現在のデッキは「" + currentDeckDef().label + "」のため、3枚スプレッドへ勝手に変えずに引きませんでした。デッキをカモワンに切り替えてからお試しください。"); return; }
+  if (!preset) audio.playShuffle();
   S.busy = true; renderHeader(); renderMsgs();
   pushMsg('system', "👀 カモワン ルガール展開（3枚＋視線の補い1枚）を展開中...");
   await new Promise(r => setTimeout(r, 1100));
@@ -9235,6 +9542,7 @@ pushMsg('system', "👑🎉 【SASUKE完全制覇】綱登り " + taps + "タッ
 (firstComplete? "称号「完全制覇の勇者」を授けるだぬ！": "完全制覇 " + sk.completeCount + "回目だぬ！"));
 recordOffering(item, "完全制覇の賞品");
 gainBond(8, "完全制覇", { notifyCap: true});
+if (typeof captureAlbumMilestone === "function") captureAlbumMilestone("SASUKE完全制覇（" + sk.completeCount + "回目）", "綱登り " + taps + "タップで" + ROPE_GOAL_HEIGHT + "m登り切り、4関門すべて制覇しただぬ。賞品は『" + item + "』だぬ。");
 missionProgress('ropeClear', 1);
 checkAchievements(true);
 setTimeout(function () {
@@ -9639,6 +9947,7 @@ async function geminiConnectionTest() {
 }
 function dismissGuideForever() {
   try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) {}
+  if (typeof markFirstGuideDone === "function") markFirstGuideDone();
   closeOverlay('guideOv');
 }
 
@@ -9828,12 +10137,17 @@ function applyVoiceCustom(u, persona, engine) {
   const ja = jaVoicesList();
   let voice = null;
   if (custom.voiceURI) voice = ja.find(v => v.voiceURI === custom.voiceURI || v.name === custom.voiceURI) || null;
+  /* 声を選んでいない場合だけキャラごとに声を振り分ける（選択済みの声は尊重する） */
+  if (!voice && typeof pickPersonaVoice === "function") voice = pickPersonaVoice(ja, persona);
   if (!voice && engine && engine.pickJaVoice) voice = engine.pickJaVoice();
   if (voice) u.voice = voice;
-  const basePitch = persona === 'nu' ? 1.5 : 1.0;
-  const baseRate = persona === 'nu' ? 1.12 : 0.92;
-  u.pitch = Math.min(2, Math.max(0.5, basePitch * custom.pitch / 100));
-  u.rate = Math.min(2, Math.max(0.5, baseRate * custom.rate / 100));
+  /* キャラ別プロファイル（相対調整）× ユーザーのカスタム倍率。
+     ヌメノス=低め・ゆっくり／ぬったん=少し高め・やや早口／ほうきまる=可愛い高音 */
+  const profile = (typeof voiceProfileFor === "function")
+    ? voiceProfileFor(persona)
+    : { pitch: persona === 'nu' ? 1.28 : 0.82, rate: persona === 'nu' ? 1.10 : 0.88 };
+  u.pitch = Math.min(2, Math.max(0.5, profile.pitch * custom.pitch / 100));
+  u.rate = Math.min(2, Math.max(0.5, profile.rate * custom.rate / 100));
 }
 function renderVoiceCustomSettings() {
   const sel = $('voiceSelect'); if (!sel) return;
@@ -9864,7 +10178,7 @@ function renderVoiceCustomSettings() {
       ? "⚠️ このブラウザでは読み上げ（Web Speech API）が使えないため、声の設定は無効です。"
       : !ja.length
         ? "端末の日本語音声一覧を取得できませんでした。声の選択は無効化し、既定の声で読み上げます（速度・高さは調整できます）。少し待ってから開き直すと一覧が出る場合があります。"
-        : "声・速度・高さはこの端末に保存され、自動読み上げと音声テストに反映されます。ぬったんは元々高め・速めの声に、この倍率が掛かります。";
+        : "声・速度・高さはこの端末に保存され、自動読み上げ・手動読み上げ・音声テストに反映されます。この設定を土台に、キャラ別の調整（ヌメノス＝低め・ゆっくり／ぬったん＝少し高め・やや早口／ほうきまる＝可愛い高音）が相対的に掛かります。";
   }
 }
 
@@ -10336,7 +10650,10 @@ const OFFERING_CATALOG = [
 ["xmas-cake", "クリスマスケーキ", "🎂", 4, "christmas", "クリスマス限定。ろうそくの炎までもんまりだぬ。", "クリスマスの季節限定品だぬ"],
 ["stollen", "シュトーレン", "🎄", 3, "christmas", "クリスマス限定。少しずつ切って食べるのが作法だぬ。", "クリスマスの季節限定品だぬ"],
 ["joya-castella", "除夜の鐘カステラ", "🔔", 3, "yearend", "年末限定。鐘の音と一緒に味わうカステラだぬ。", "年末の季節限定品だぬ"],
-["toshikoshi-jerky", "年越しそばジャーキー", "🍜", 4, "yearend", "年末限定。細く長く、来年ももんまりだぬ。", "年末の季節限定品だぬ"]
+["toshikoshi-jerky", "年越しそばジャーキー", "🍜", 4, "yearend", "年末限定。細く長く、来年ももんまりだぬ。", "年末の季節限定品だぬ"],
+["delivery-monmari-bin", "ほうきまる特製・配達完了記念もんまり便", "🛵", 5, null, "配達スタンプ満了の特別な手土産。ほうきまるが心を込めて運んだもんまり便だぬ。", "ほうきまるの配達スタンプを5個ためるともらえるだぬ", "delivery"],
+["delivery-leaf-badge", "ウバ配達員認定・葉っぱバッジ", "🍃", 4, null, "配達スタンプ満了の証し。葉っぱで作った配達員バッジだぬ。", "ほうきまるの配達スタンプを5個ためるともらえるだぬ", "delivery"],
+["delivery-key-charm", "原付の鍵チャーム（ほうきまる仕様）", "🔑", 5, null, "配達スタンプ満了の特別な手土産。ほうきまるの原付の鍵チャームだぬ。", "ほうきまるの配達スタンプを5個ためるともらえるだぬ", "delivery"]
 ].map(function (r) { return { id: r[0], name: r[1], icon: r[2], rarity: r[3], season: r[4], desc: r[5], hint: r[6], category: r[7] || null};});
 const RARITY_LABELS = { 1: "よくある", 2: "ちょっと珍しい", 3: "レア", 4: "激レア", 5: "伝説級"};
 function rarityStars(n) { let s = ""; for (let i = 0; i < 5; i++) s += i < n? "★": "☆"; return s;}
@@ -10498,6 +10815,7 @@ if (!S.nuttanBond || typeof S.nuttanBond!== "object") S.nuttanBond = { points: 0
 if (!S.houkimaruBond || typeof S.houkimaruBond!== "object") S.houkimaruBond = { points: 0, dailyDate: "", dailyGained: 0, capNotifiedDate: ""};
 if (!S.nuttanStats || typeof S.nuttanStats!== "object") S.nuttanStats = defaultNuttanStats();
 if (!S.seasonalSeen || typeof S.seasonalSeen!== "object") S.seasonalSeen = {};
+if (typeof ensureDeliveryState === "function") ensureDeliveryState();
 if (typeof ensureSasukeState === "function") ensureSasukeState();
 return S.nuttanBond;
 }
@@ -10578,7 +10896,7 @@ return OFFERING_CATALOG.find(function (d) { return d.name === canonical;}) || nu
 /* チャット文から献上品目を拾う（図鑑の品目名そのもの。宝物・ほうきまる包み・しょぼい手土産は対象外） */
 function findSupplyInText(text) {
 const t = String(text || "");
-const defs = OFFERING_CATALOG.filter(function (d) { return d.category !== "shabby" && !["donguri", "leaf", "stone", "clover", "houki-parcel"].includes(d.id);})
+const defs = OFFERING_CATALOG.filter(function (d) { return d.category !== "shabby" && d.category !== "delivery" && !["donguri", "leaf", "stone", "clover", "houki-parcel"].includes(d.id);})
 .sort(function (a, b) { return b.name.length - a.name.length;});
 for (const d of defs) if (t.includes(d.name)) return d.name;
 return null;
@@ -11029,6 +11347,8 @@ if (gift.shabby && gift.shabby.nuttan) pushMsg('ai', "「" + gift.shabby.nuttan 
 recordOffering(gift.name, "ほうきまるの手土産");
 gainBond(gift.rarity >= 4? 3: (gift.rarity === 3? 2: 1), "ほうきまるの手土産", {});
 }
+/* ウバ配達の寄り道イベント（低確率・1日1回まで） */
+if (typeof maybeStartDeliveryEvent === "function") maybeStartDeliveryEvent();
 }
 /* ---------- SASUKE 4関門・今日の機嫌・デイリーミッション・実績 ----------
 保存先は既存のゲーム進捗キー numenos_game_progress_v1 に sasuke 項目を追加
@@ -11376,6 +11696,7 @@ saveGameProgress();
 if (announce) {
 newly.forEach(function (def) {
 pushMsg('system', "🏅 【実績解除】" + def.icon + "「" + def.name + "」達成だぬ！称号「" + def.title + "」を授けるだぬ！");
+if (def.id !== "complete" && typeof captureAlbumMilestone === "function") captureAlbumMilestone("実績解除「" + def.name + "」", def.icon + " " + def.desc + "。称号「" + def.title + "」を授かっただぬ。");
 });
 pushMsg('ai', "「実績解除だぬ！そちの称号は" + currentTitleText() + "だぬ。まあ、わっちのそばにいる特権だぬ👑」");
 gainBond(2, "実績解除", {});
@@ -11570,6 +11891,14 @@ houkiGrid.appendChild(cell);
 });
 houkiGrid.style.marginTop = "12px";
 houkiSec.appendChild(houkiGrid);
+/* 配達スタンプ（ウバ配達の寄り道イベント） */
+if (typeof ensureDeliveryState === "function") {
+const del = ensureDeliveryState();
+houkiSec.appendChild(recordEl("h3", null, "🛵 ほうきまるの配達スタンプ"));
+if (typeof deliveryStampRowEl === "function") houkiSec.appendChild(deliveryStampRowEl());
+houkiSec.appendChild(recordEl("p", "record-note",
+"配達スタンプ " + del.stamps + "／" + DELIVERY_STAMP_GOAL + " 個ポン。乱入時に低確率で起きる「ウバ配達の寄り道イベント」の選択肢でスタンプがたまるポン。" + DELIVERY_STAMP_GOAL + "個たまると特別な手土産がもらえて、お供え図鑑の「🛵 配達スタンプ」枠に記録されるポン。寄り道イベント " + del.events + " 回／スタンプ通算 " + del.totalStamps + " 個／満了 " + del.completed + " 回／特別な手土産 " + del.specialGifts + " 回ポン。"));
+}
 body.appendChild(houkiSec);
 
 /* 季節 */
@@ -11619,7 +11948,7 @@ offerSec.appendChild(recordEl("p", "record-note",
 " ほうきまるのしょぼい手土産：" + shabbyOffer.got + " / " + shabbyOffer.total + "種" + (shabbyOffer.pct >= 100? " 🎉 しょぼいもの完全制覇だぬ！": "（なつき度が低い頃にドヤ顔で持ち込むだぬ）")));
 offerSec.appendChild(progressBarEl(offer.pct));
 const filters = recordEl("div", "offer-filters");
-[["all", "すべて"], ["got", "入手済み"], ["missing", "未入手"], ["season", "季節限定"], ["shabby", "🍃 しょぼい手土産"]].forEach(function (f) {
+[["all", "すべて"], ["got", "入手済み"], ["missing", "未入手"], ["season", "季節限定"], ["shabby", "🍃 しょぼい手土産"], ["delivery", "🛵 配達スタンプ"]].forEach(function (f) {
 const b = recordEl("button", "offer-filter" + (offerCatalogFilter === f[0]? " active": ""), f[1]);
 b.type = "button";
 b.addEventListener("click", function () { offerCatalogFilter = f[0]; renderNuttanRecord();});
@@ -11634,6 +11963,7 @@ if (offerCatalogFilter === "got" &&!got) return;
 if (offerCatalogFilter === "missing" && got) return;
 if (offerCatalogFilter === "season" &&!def.season) return;
 if (offerCatalogFilter === "shabby" && def.category !== "shabby") return;
+if (offerCatalogFilter === "delivery" && def.category !== "delivery") return;
 const evDef = def.season? SEASONAL_EVENTS.find(function (e) { return e.id === def.season;}): null;
 const item = recordEl("div", "offer-item" + (got? " got": " locked"));
 const icon = recordEl("span", "offer-icon" + (got? "": " silhouette"), def.icon);
@@ -11641,7 +11971,7 @@ icon.setAttribute("aria-hidden", "true");
 item.appendChild(icon);
 const tx = recordEl("div", "offer-text");
 tx.appendChild(recordEl("b", null, got? def.name: "？？？"));
-tx.appendChild(recordEl("span", "offer-rarity", rarityStars(def.rarity) + " " + RARITY_LABELS[def.rarity] + (evDef? " ／ " + evDef.icon + evDef.label + "限定": "") + (def.category === "shabby"? " ／ 🍃 しょぼい手土産": "")));
+tx.appendChild(recordEl("span", "offer-rarity", rarityStars(def.rarity) + " " + RARITY_LABELS[def.rarity] + (evDef? " ／ " + evDef.icon + evDef.label + "限定": "") + (def.category === "shabby"? " ／ 🍃 しょぼい手土産": "") + (def.category === "delivery"? " ／ 🛵 配達スタンプ特別手土産": "")));
 tx.appendChild(recordEl("small", null, got
 ? def.desc + " 受け取った回数：" + entry.count + "回" + (entry.firstDate? "／初めて：" + entry.firstDate.replace(/-/g, "/"): "")
 : "ヒント：" + def.hint));
@@ -11982,6 +12312,723 @@ shield: 10, nu: -10, item: treasure
 }
 
 
+/* =========================================================
+   改善6件（声の個性化／カード引き演出／初回ガイド／
+   ほうきまる配達イベント／季節・天気・時間の背景／思い出アルバム）
+   既存の保存キーは壊さず、配達は既存ゲーム進捗キーへ項目追加、
+   アルバムと初回ガイド既読だけ新規キーを使う。
+   キャラ設定：NUMENOS（私／あなた様・迎合しない）、
+   ぬったん（わっち／そち／〜だぬ・カードリーディングをしない）、
+   ほうきまる（女性の手下・子分の狸、うち／〜ポン、なつき度で態度変化）。
+   風速の表示は従来どおり m/s（秒速）表記のみを使う。
+   ========================================================= */
+
+/* ---------- 1. 声の個性化（キャラ別プロファイル） ---------- */
+/* ユーザーの声カスタム（numenos_voice_custom_v1：声選択・速度・ピッチ）を土台に、
+   キャラ別の相対倍率だけを掛ける。カスタム設定そのものは上書きしない。 */
+const VOICE_PROFILES = {
+  numenos: { pitch: 0.82, rate: 0.88, label: "ヌメノス（落ち着いた低め・ゆっくり）" },
+  nu: { pitch: 1.28, rate: 1.10, label: "ぬったん（少し高め・やや早口）" },
+  houkimaru: { pitch: 1.62, rate: 1.06, label: "ほうきまる（可愛い高音）" }
+};
+function voiceProfileFor(persona) {
+  return VOICE_PROFILES[persona] || VOICE_PROFILES.numenos;
+}
+/* 声を選んでいない場合だけ、端末の日本語音声の中からキャラごとに声を振り分ける。
+   ユーザーが声を選択している場合はその声を全キャラで尊重し、高さ・速さだけ変える。 */
+function pickPersonaVoice(ja, persona) {
+  if (!ja || !ja.length) return null;
+  if (ja.length === 1) return ja[0];
+  const nameOf = (v) => String(v.name || "").toLowerCase();
+  const femaleHints = ["kyoko", "haruka", "nanami", "ayumi", "sayaka", "mizuki", "female", "woman"];
+  const maleHints = ["otoya", "ichiro", "kenji", "male", "man"];
+  const female = ja.find(v => femaleHints.some(h => nameOf(v).includes(h)));
+  const male = ja.find(v => maleHints.some(h => nameOf(v).includes(h)));
+  if (persona === "houkimaru") return female || ja[ja.length - 1];
+  if (persona === "nu") return female || ja[Math.min(1, ja.length - 1)];
+  return male || ja[0];
+}
+function speakerPersonaOfMsg(msg) {
+  if (!msg) return S.persona;
+  const t = String(msg.text || "");
+  if (/ほうきまる/.test(t) && (msg.isSystem || /ポン/.test(t))) return "houkimaru";
+  if (msg.persona === "nu" || msg.persona === "numenos") return msg.persona;
+  return S.persona;
+}
+function speakMsgManually(msg) {
+  if (!msg || !msg.text) return;
+  audio.clearVoice();
+  audio.speak(msg.text, speakerPersonaOfMsg(msg));
+}
+
+/* ---------- 2. カード引き演出（特別な組み合わせ判定） ---------- */
+function isMajorArcanaCard(card, deckKey) {
+  if (!card || deckKey === "lenormand") return false;
+  return typeof card.id === "number" && card.id >= 0 && card.id <= 21;
+}
+function cardRankNumber(card, deckKey) {
+  if (!card) return null;
+  if (deckKey === "lenormand") return typeof card.no === "number" ? card.no : null;
+  if (isMajorArcanaCard(card, deckKey)) return card.id;
+  if (deckKey === "camoin" && typeof card.id === "number" && card.id >= 22) {
+    return ((card.id - 22) % 14) + 1;
+  }
+  if (card.minorKey) {
+    const parts = String(card.minorKey).split("-");
+    const tail = parts[parts.length - 1];
+    const n = parseInt(tail, 10);
+    if (!isNaN(n)) return n;
+    const court = { child: 11, daughter: 11, son: 12, mother: 13, father: 14, sage: 14 };
+    if (court[tail]) return court[tail];
+  }
+  return null;
+}
+/* 特別な組み合わせなら表示ラベルを返す（光る演出とアルバム自動保存の発火条件）。 */
+function specialComboLabel(cards, deckKey) {
+  const list = (cards || []).filter(Boolean);
+  if (list.length < 2) {
+    return list.length === 1 && isMajorArcanaCard(list[0], deckKey) ? "大アルカナ" : null;
+  }
+  const majors = list.filter(c => isMajorArcanaCard(c, deckKey)).length;
+  if (majors === list.length && list.length >= 3) return "大アルカナが" + majors + "枚そろった特別な組み合わせ";
+  if (majors >= 2) return "大アルカナが" + majors + "枚現れた特別な組み合わせ";
+  const ranks = {};
+  list.forEach(c => {
+    if (isMajorArcanaCard(c, deckKey)) return;
+    const r = cardRankNumber(c, deckKey);
+    if (r != null) ranks[r] = (ranks[r] || 0) + 1;
+  });
+  const sameRank = Object.keys(ranks).filter(r => ranks[r] >= (list.length >= 9 ? 3 : 2));
+  if (sameRank.length) return "同じ数字「" + sameRank[0] + "」が" + ranks[sameRank[0]] + "枚そろった特別な組み合わせ";
+  if (deckKey === "lenormand") {
+    const nos = list.map(c => c.no);
+    const pairs = [[24, 25, "ハートと指輪"], [31, 32, "太陽と月"], [33, 35, "鍵と錨"], [4, 31, "家と太陽"]];
+    for (const p of pairs) if (nos.includes(p[0]) && nos.includes(p[1])) return p[2] + "の特別な組み合わせ";
+  }
+  return null;
+}
+
+/* ---------- 6. 思い出アルバム ---------- */
+const ALBUM_KEY = "numenos_memory_album_v1";
+const ALBUM_MAX = 120;
+const ALBUM_BODY_MAX = 600;
+function sanitizeAlbumEntries(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  raw.forEach(e => {
+    if (!e || typeof e !== "object") return;
+    const ts = Number(e.ts) || 0;
+    if (!ts) return;
+    out.push({
+      id: String(e.id || ("al-" + ts + "-" + out.length)),
+      ts: ts,
+      kind: ["chat", "card", "milestone", "manual", "delivery"].includes(e.kind) ? e.kind : "manual",
+      title: String(e.title || "思い出").slice(0, 60),
+      body: String(e.body || "").slice(0, ALBUM_BODY_MAX),
+      persona: ["numenos", "nu", "houkimaru"].includes(e.persona) ? e.persona : "",
+      cards: Array.isArray(e.cards) ? e.cards.filter(x => typeof x === "string").slice(0, 9) : [],
+      source: e.source === "manual" ? "manual" : "auto"
+    });
+  });
+  out.sort((a, b) => b.ts - a.ts);
+  return out.slice(0, ALBUM_MAX);
+}
+function loadAlbum() {
+  try { return sanitizeAlbumEntries(JSON.parse(localStorage.getItem(ALBUM_KEY) || "[]")); }
+  catch (e) { return []; }
+}
+function saveAlbum(entries) {
+  try {
+    localStorage.setItem(ALBUM_KEY, JSON.stringify(sanitizeAlbumEntries(entries)));
+    return true;
+  } catch (e) { return false; }
+}
+/* 上限120件・本文600字で容量を抑える。同じ内容の自動保存は重複させない。 */
+function addAlbumEntry(entry, opts) {
+  opts = opts || {};
+  const entries = loadAlbum();
+  const body = String(entry.body || "").slice(0, ALBUM_BODY_MAX);
+  const title = String(entry.title || "思い出").slice(0, 60);
+  const dupe = entries.some(e => e.title === title && e.body === body);
+  if (dupe) return { added: false, reason: "dupe", count: entries.length };
+  const item = {
+    id: "al-" + Date.now() + "-" + Math.floor(Math.random() * 100000),
+    ts: entry.ts || Date.now(),
+    kind: entry.kind || "manual",
+    title: title,
+    body: body,
+    persona: entry.persona || S.persona || "",
+    cards: Array.isArray(entry.cards) ? entry.cards.slice(0, 9) : [],
+    source: opts.manual ? "manual" : "auto"
+  };
+  entries.unshift(item);
+  const trimmed = entries.slice(0, ALBUM_MAX);
+  const ok = saveAlbum(trimmed);
+  if (ok && !opts.silent) {
+    showCopyToast(S.persona === "nu" ? "📔 思い出アルバムに残しただぬ" : "📔 思い出アルバムに残しました");
+  }
+  if (S.overlay === "albumOv") renderAlbum();
+  return { added: ok, entry: item, count: trimmed.length };
+}
+function albumMonthLabel(ts) {
+  const d = new Date(ts);
+  return d.getFullYear() + "年" + (d.getMonth() + 1) + "月";
+}
+function renderAlbum() {
+  const body = document.getElementById("albumBody");
+  if (!body) return;
+  const entries = loadAlbum();
+  body.innerHTML = "";
+  if (!entries.length) {
+    const p = document.createElement("p");
+    p.className = "empty-note";
+    p.textContent = "まだ思い出は集まっていません。長くおしゃべりしたり、特別なカードを引いたりすると自動で残ります。各メッセージの「📔 思い出に残す」から手動でも残せます。";
+    body.appendChild(p);
+    return;
+  }
+  const kindIcon = { chat: "💬", card: "🃏", milestone: "🏅", manual: "📔", delivery: "🍃" };
+  let currentMonth = "";
+  let monthSec = null;
+  entries.forEach(e => {
+    const label = albumMonthLabel(e.ts);
+    if (label !== currentMonth) {
+      currentMonth = label;
+      monthSec = document.createElement("section");
+      monthSec.className = "album-month";
+      const h = document.createElement("h3");
+      h.textContent = "📔 " + label;
+      monthSec.appendChild(h);
+      body.appendChild(monthSec);
+    }
+    const item = document.createElement("div");
+    item.className = "album-item";
+    const meta = document.createElement("div");
+    meta.className = "al-meta";
+    const left = document.createElement("span");
+    left.textContent = (kindIcon[e.kind] || "📔") + " " + (e.source === "manual" ? "手動で残した思い出" : "自動で拾った思い出");
+    const right = document.createElement("span");
+    right.textContent = formatDateTime(e.ts);
+    meta.appendChild(left); meta.appendChild(right);
+    item.appendChild(meta);
+    const h4 = document.createElement("h4");
+    h4.textContent = e.title;
+    item.appendChild(h4);
+    if (e.body) {
+      const p = document.createElement("p");
+      p.textContent = e.body;
+      item.appendChild(p);
+    }
+    if (e.cards && e.cards.length) {
+      const c = document.createElement("div");
+      c.className = "al-cards";
+      c.textContent = "🃏 " + e.cards.join(" ／ ");
+      item.appendChild(c);
+    }
+    const del = document.createElement("button");
+    del.type = "button";
+    del.className = "album-del";
+    del.textContent = "この思い出を消す";
+    del.addEventListener("click", () => {
+      saveAlbum(loadAlbum().filter(x => x.id !== e.id));
+      renderAlbum();
+    });
+    item.appendChild(del);
+    monthSec.appendChild(item);
+  });
+}
+function openAlbum() { renderAlbum(); openOverlay("albumOv"); }
+function saveMsgToAlbum(msg, btn) {
+  if (!msg || !msg.text) return;
+  const persona = speakerPersonaOfMsg(msg);
+  const who = persona === "houkimaru" ? "ほうきまる" : persona === "nu" ? "ぬったん" : "ヌメノス";
+  const res = addAlbumEntry({
+    kind: "manual",
+    title: who + "との思い出",
+    body: String(msg.text).slice(0, ALBUM_BODY_MAX),
+    persona: persona,
+    cards: msg.cards ? msg.cards.map(mc => mc.card.name) : []
+  }, { manual: true });
+  if (btn) {
+    btn.textContent = res.added || res.reason === "dupe" ? "📔 残しました" : "📔 残せませんでした";
+    btn.classList.add("saved");
+  }
+}
+/* 自動で拾う条件：長い発言、感情のこもった話題、長い会話の節目。
+   1日に自動で拾うのは最大3件まで（アルバムが会話ログ化しないように）。 */
+const ALBUM_EMOTION_RE = /(嬉しい|うれしい|悲しい|辛い|つらい|苦しい|不安|悩み|涙|泣|笑|大好き|ありがとう|家族|猫|仕事|転勤|引っ越し|引越し|病気|疲れ|夢|希望|思い出|誕生日|記念)/;
+function maybeCaptureAlbumConversation(userText, replyText) {
+  try {
+    const u = String(userText || "").trim();
+    const r = String(replyText || "").trim();
+    if (!u || !r) return;
+    const longTalk = u.length >= 80;
+    const emotional = u.length >= 24 && ALBUM_EMOTION_RE.test(u);
+    const sessionLong = (S.turnCount || 0) > 0 && S.turnCount % 20 === 0;
+    if (!longTalk && !emotional && !sessionLong) return;
+    const nowDate = new Date();
+    const entries = loadAlbum();
+    const autoToday = entries.filter(e => {
+      if (e.source !== "auto" || e.kind !== "chat") return false;
+      const d = new Date(e.ts);
+      return d.getFullYear() === nowDate.getFullYear()
+        && d.getMonth() === nowDate.getMonth()
+        && d.getDate() === nowDate.getDate();
+    }).length;
+    if (autoToday >= 3) return;
+    const who = S.persona === "nu" ? "ぬったん" : "ヌメノス";
+    addAlbumEntry({
+      kind: "chat",
+      title: sessionLong && !longTalk && !emotional ? who + "と長くおしゃべりした日" : who + "との心に残る会話",
+      body: ("あなた：" + u.slice(0, 240) + "\n" + who + "：" + r.slice(0, 320)).slice(0, ALBUM_BODY_MAX),
+      persona: S.persona
+    }, { silent: true });
+  } catch (e) {}
+}
+function captureAlbumSpecialCards(type, cards, deckKey) {
+  try {
+    const label = specialComboLabel(cards, deckKey);
+    if (!label || label === "大アルカナ") return;
+    const names = (cards || []).map(c => c.name);
+    addAlbumEntry({
+      kind: "card",
+      title: "特別なカードの組み合わせ（" + type + "）",
+      body: label + "。引いたカード：" + names.join("／"),
+      persona: "numenos",
+      cards: names
+    }, { silent: true });
+  } catch (e) {}
+}
+function captureAlbumMilestone(title, body) {
+  try {
+    addAlbumEntry({ kind: "milestone", title: title, body: body, persona: S.persona }, { silent: true });
+  } catch (e) {}
+}
+
+/* ---------- 4. ほうきまるの配達イベント（ウバ配達の寄り道） ---------- */
+/* 永続化は既存ゲーム進捗キー numenos_game_progress_v1 の delivery 項目
+   （後方互換：旧データには無い項目。JSON書き出し／読み込み対象）。 */
+const DELIVERY_STAMP_GOAL = 5;
+const DELIVERY_SPECIAL_GIFTS = ["ほうきまる特製・配達完了記念もんまり便", "ウバ配達員認定・葉っぱバッジ", "原付の鍵チャーム（ほうきまる仕様）"];
+function defaultDeliveryState() {
+  return { stamps: 0, totalStamps: 0, events: 0, completed: 0, specialGifts: 0, lastEventDate: "" };
+}
+function sanitizeDeliveryState(raw) {
+  const out = defaultDeliveryState();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return out;
+  out.stamps = Math.max(0, Math.min(DELIVERY_STAMP_GOAL - 1, clampCount(raw.stamps)));
+  out.totalStamps = clampCount(raw.totalStamps);
+  out.events = clampCount(raw.events);
+  out.completed = clampCount(raw.completed);
+  out.specialGifts = clampCount(raw.specialGifts);
+  if (typeof raw.lastEventDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastEventDate)) out.lastEventDate = raw.lastEventDate;
+  return out;
+}
+function ensureDeliveryState() {
+  if (!S.delivery || typeof S.delivery !== "object") S.delivery = defaultDeliveryState();
+  return S.delivery;
+}
+S.delivery = defaultDeliveryState();
+S.deliveryPending = null;
+const DELIVERY_SCENARIOS = [
+  {
+    id: "lost-cat", title: "迷子の子猫",
+    intro: "配達の途中で、道端で子猫が鳴いてたポン！うち、放っておけないポン…。そちならどうするポン？",
+    choices: [
+      { label: "🐱 近くの家に声をかけて飼い主を探す", result: "飼い主さんがすぐ見つかったポン！子猫は無事おうちに帰れたポン。うち、胸がいっぱいポン！", stamps: 1, bond: 4, shield: 5 },
+      { label: "🍩 もんまりおやつを分けて、様子を見る", result: "おやつを食べたら子猫が元気になって、飼い主さんの所へ走っていったポン！もんまりの力ポン！", stamps: 1, bond: 3, item: "どんぐり" },
+      { label: "🛵 配達を優先して急ぐ", result: "配達は間に合ったポンけど、子猫が気になって何度も振り返ったポン…。次は助けるポン。", stamps: 1, bond: 1 }
+    ]
+  },
+  {
+    id: "rain", title: "突然の雨",
+    intro: "配達中に急に雨が降ってきたポン！荷物が濡れちゃうポン！そち、どうするポン？",
+    choices: [
+      { label: "🍃 葉っぱを傘にして荷物を守る", result: "葉っぱ傘で荷物は無事ポン！配達先の人に「狸の傘、素敵ね」って褒められたポン！", stamps: 1, bond: 4, item: "きれいな落ち葉" },
+      { label: "🏠 軒下で雨宿りしてから届ける", result: "少し遅れたポンけど、荷物は乾いたまま届けられたポン。お礼に温かいお茶をもらったポン！", stamps: 1, bond: 3, shield: 5 },
+      { label: "🛵 濡れながら全速力で届ける", result: "びしょ濡れで届けたポン…。風邪引く前にぬったん様の所で温まるポン。", stamps: 1, bond: 2 }
+    ]
+  },
+  {
+    id: "shortcut", title: "近道の誘惑",
+    intro: "知らない細い道を見つけたポン。近道かもしれないポンけど、迷うかもしれないポン。そちはどうするポン？",
+    choices: [
+      { label: "🗺️ 安全な大通りを行く", result: "大通りで確実に届けたポン！急がば回れ、だポン。ぬったん様にも褒められたいポン。", stamps: 1, bond: 3, shield: 5 },
+      { label: "🌿 近道に挑戦する", result: "近道、大成功ポン！途中で四つ葉のクローバーまで見つけたポン！うち、天才ポン！？", stamps: 2, bond: 4, item: "四つ葉のクローバー" },
+      { label: "🦝 地元の狸に道を聞く", result: "地元の狸先輩が丁寧に教えてくれたポン。狸ネットワークは偉大ポン！", stamps: 1, bond: 4, item: "つるつるの小石" }
+    ]
+  },
+  {
+    id: "heavy", title: "重たい荷物",
+    intro: "今日の荷物、すごく重いポン…。原付がふらふらするポン。そちならどうするポン？",
+    choices: [
+      { label: "💪 休み休み、少しずつ運ぶ", result: "休憩しながら無事に届けたポン。無理しないのが一番ポン。腰が大事ポン。", stamps: 1, bond: 3, shield: 5 },
+      { label: "🎵 歌いながら気合で運ぶ", result: "配達の歌を歌いながら届けたポン！配達先の子どもが一緒に歌ってくれたポン！", stamps: 1, bond: 5 },
+      { label: "🍩 先におやつで燃料補給する", result: "もんまり補給で力が湧いたポン！やっぱり燃料は大事ポン！", stamps: 1, bond: 3, item: "もんまりおやつ" }
+    ]
+  },
+  {
+    id: "grandma", title: "坂道のおばあちゃん",
+    intro: "坂道で重い買い物袋を持ったおばあちゃんが困ってたポン。配達の時間も迫ってるポン…。どうするポン？",
+    choices: [
+      { label: "🛍️ 買い物袋を家まで運んであげる", result: "おばあちゃんが「ありがとうね」って飴をくれたポン！配達もギリギリ間に合ったポン！", stamps: 2, bond: 5, shield: 5 },
+      { label: "🛵 配達を先に済ませてから戻る", result: "配達を済ませて戻ったら、おばあちゃんが待っててくれたポン。両方できて良かったポン！", stamps: 1, bond: 4 },
+      { label: "📣 近くの人に助けを頼む", result: "近くの人が快く手伝ってくれたポン。人と狸の連携プレーポン！", stamps: 1, bond: 3, item: "どんぐり" }
+    ]
+  },
+  {
+    id: "sunset", title: "夕焼けの配達",
+    intro: "配達の帰り道、夕焼けがすごくきれいだったポン。ぬったん様にも見せたいポンけど、写真は撮れないポン…。どうするポン？",
+    choices: [
+      { label: "🍂 夕焼け色の落ち葉を拾って帰る", result: "夕焼け色の葉っぱを持ち帰ったポン！ぬったん様、きっと喜ぶポン！", stamps: 1, bond: 4, item: "きれいな落ち葉" },
+      { label: "🌇 しばらく眺めてから帰る", result: "夕焼けを眺めて心がぽかぽかしたポン。明日の配達も頑張れるポン！", stamps: 1, bond: 3, shield: 5 },
+      { label: "🛵 急いで帰って言葉で伝える", result: "「空がもんまり色だったポン！」って伝えたポン。ぬったん様、少し笑ってたポン！", stamps: 1, bond: 5 }
+    ]
+  }
+];
+/* 乱入時に低確率（18%）で発生。1日1回まで、選択待ちが残っている間は重ならない。 */
+function maybeStartDeliveryEvent() {
+  try {
+    ensureNuttanProgressState();
+    const d = ensureDeliveryState();
+    if (S.deliveryPending) return false;
+    if (d.lastEventDate === bondTodayKey()) return false;
+    if (Math.random() >= 0.18) return false;
+    const scenario = pick(DELIVERY_SCENARIOS);
+    d.lastEventDate = bondTodayKey();
+    saveGameProgress();
+    const msg = pushMsg("system",
+      "🛵 【ウバ配達の寄り道イベント】" + scenario.title + "\n🍃 狸のほうきまる: 「" + scenario.intro + "」",
+      { deliveryScenario: scenario.id });
+    S.deliveryPending = { scenarioId: scenario.id, msgId: msg.id };
+    renderMsgs();
+    return true;
+  } catch (e) { return false; }
+}
+function resolveDeliveryChoice(scenarioId, choiceIdx) {
+  if (!S.deliveryPending || S.deliveryPending.scenarioId !== scenarioId) return;
+  const scenario = DELIVERY_SCENARIOS.find(s => s.id === scenarioId);
+  if (!scenario) { S.deliveryPending = null; return; }
+  const choice = scenario.choices[choiceIdx];
+  if (!choice) return;
+  S.deliveryPending = null;
+  const d = ensureDeliveryState();
+  d.events += 1;
+  const gainedStamps = Math.max(1, choice.stamps || 1);
+  d.stamps += gainedStamps;
+  d.totalStamps += gainedStamps;
+  let specialGift = null;
+  if (d.stamps >= DELIVERY_STAMP_GOAL) {
+    d.stamps -= DELIVERY_STAMP_GOAL;
+    d.completed += 1;
+    d.specialGifts += 1;
+    specialGift = DELIVERY_SPECIAL_GIFTS[(d.completed - 1) % DELIVERY_SPECIAL_GIFTS.length];
+  }
+  saveGameProgress();
+  pushMsg("system", "🍃 狸のほうきまる: 「" + choice.result + "」\n🛵 配達スタンプ +" + gainedStamps + "（" + d.stamps + "／" + DELIVERY_STAMP_GOAL + "）ポン！");
+  if (choice.shield) addShield(choice.shield);
+  if (choice.item) recordOffering(choice.item, "配達イベントの拾い物");
+  gainHoukimaruBond(choice.bond || 2, "配達イベント", { notifyCap: true });
+  if (specialGift) {
+    pushMsg("system", "🎉 【配達スタンプ満了】スタンプが" + DELIVERY_STAMP_GOAL + "個たまったポン！特別な手土産『" + specialGift + "』をぬったん様に献上するポン！");
+    recordOffering(specialGift, "配達スタンプ満了の特別な手土産");
+    pushMsg("ai", "「ほう、配達スタンプをためて特別な手土産だぬか。……『" + specialGift + "』、悪くないだぬ。手下の働きは認めてやるだぬ👑」", { persona: "nu" });
+    addAlbumEntry({
+      kind: "delivery",
+      title: "ほうきまるの配達スタンプ満了",
+      body: "配達スタンプが" + DELIVERY_STAMP_GOAL + "個たまり、特別な手土産『" + specialGift + "』が届いたポン！（通算" + d.completed + "回目）",
+      persona: "houkimaru"
+    }, { silent: true });
+  }
+  flushHoukimaruCelebration(900);
+  if (S.overlay === "nuttanRecordOv") renderNuttanRecord();
+  renderMsgs();
+}
+function deliveryStampRowEl() {
+  const d = ensureDeliveryState();
+  const row = document.createElement("div");
+  row.className = "stamp-row";
+  row.setAttribute("aria-label", "配達スタンプ " + d.stamps + "／" + DELIVERY_STAMP_GOAL);
+  for (let i = 0; i < DELIVERY_STAMP_GOAL; i++) {
+    const s = document.createElement("span");
+    s.className = "stamp" + (i < d.stamps ? " got" : "");
+    s.textContent = "🛵";
+    row.appendChild(s);
+  }
+  return row;
+}
+
+/* ---------- 5. 季節・天気・時間で変わる背景 ---------- */
+/* 天気は既存の Open-Meteo 取得結果（fetchWeatherData）を流用する。
+   取得できない場合は季節・時間帯だけで決める。風速表示は従来どおり m/s。 */
+function ambientSeason(date) {
+  const m = (date || new Date()).getMonth() + 1;
+  if (m >= 3 && m <= 5) return "spring";
+  if (m >= 6 && m <= 8) return "summer";
+  if (m >= 9 && m <= 11) return "autumn";
+  return "winter";
+}
+function ambientDaypart(date) {
+  const h = (date || new Date()).getHours();
+  if (h >= 5 && h < 11) return "morning";
+  if (h >= 11 && h < 17) return "day";
+  if (h >= 17 && h < 20) return "evening";
+  return "night";
+}
+function ambientWeatherKind(code) {
+  if (code == null || isNaN(Number(code))) return "unknown";
+  const c = Number(code);
+  if (c === 0 || c === 1) return "clear";
+  if (c === 2 || c === 3) return "cloudy";
+  if (c === 45 || c === 48) return "fog";
+  if ((c >= 71 && c <= 77) || c === 85 || c === 86) return "snow";
+  if (c >= 95) return "thunder";
+  return "rain";
+}
+const AMBIENT_SEASON_LABEL = { spring: "春", summer: "夏", autumn: "秋", winter: "冬" };
+const AMBIENT_DAYPART_LABEL = { morning: "朝", day: "昼", evening: "夕方", night: "夜" };
+const AMBIENT_WEATHER_LABEL = { clear: "晴れ", cloudy: "曇り", fog: "霧", rain: "雨", snow: "雪", thunder: "雷雨", unknown: "" };
+/* 季節×時間帯の基本パレット（濃い色だけを使い、白文字の可読性を保つ） */
+const AMBIENT_PALETTES = {
+  spring: { morning: ["#1d1626", "#2b1d33", "#17233a"], day: ["#141c2e", "#232040", "#12283a"], evening: ["#241426", "#33203a", "#1a1c33"], night: ["#0d0a1e", "#1a1230", "#0a1626"] },
+  summer: { morning: ["#10202e", "#17303a", "#14263a"], day: ["#0e2438", "#14344a", "#102a3a"], evening: ["#26182e", "#3a2138", "#1c1e38"], night: ["#081222", "#101c38", "#0a1a2e"] },
+  autumn: { morning: ["#221812", "#332016", "#1e1c2e"], day: ["#201a24", "#33241c", "#1c2438"], evening: ["#2b1620", "#3d2130", "#221a33"], night: ["#140d1c", "#241428", "#101626"] },
+  winter: { morning: ["#161c2e", "#222a44", "#142238"], day: ["#182238", "#26304e", "#16283e"], evening: ["#1c1830", "#2c2344", "#161e36"], night: ["#070d1e", "#101830", "#081426"] }
+};
+const AMBIENT_ACCENTS = {
+  spring: "rgba(244,114,182,.20)", summer: "rgba(56,189,248,.20)",
+  autumn: "rgba(245,158,11,.20)", winter: "rgba(147,197,253,.20)"
+};
+function ambientPalette(season, daypart, weather) {
+  const base = (AMBIENT_PALETTES[season] || AMBIENT_PALETTES.winter)[daypart]
+    || AMBIENT_PALETTES.winter.night;
+  let colors = base.slice();
+  let accent = AMBIENT_ACCENTS[season] || AMBIENT_ACCENTS.winter;
+  if (weather === "rain" || weather === "thunder") {
+    colors = ["#0c1424", "#16203a", "#0e1c2e"];
+    accent = "rgba(96,165,250,.22)";
+  } else if (weather === "snow") {
+    colors = ["#141e33", "#24304e", "#182a42"];
+    accent = "rgba(226,232,240,.24)";
+  } else if (weather === "fog") {
+    colors = ["#181e2c", "#252e42", "#1a2436"];
+    accent = "rgba(148,163,184,.22)";
+  } else if (weather === "clear" && (daypart === "morning" || daypart === "day")) {
+    accent = "rgba(251,191,36,.20)";
+  } else if (weather === "cloudy") {
+    accent = "rgba(148,163,184,.18)";
+  }
+  return { colors: colors, accent: accent };
+}
+function currentAmbientState() {
+  const now = new Date();
+  const season = ambientSeason(now);
+  const daypart = ambientDaypart(now);
+  const w = S.ambientWeather || null;
+  /* 天気情報が古い（3時間以上）場合は使わず、季節・時間帯のみで決める */
+  const fresh = w && w.ts && (Date.now() - w.ts < 3 * 3600000);
+  const weather = fresh ? ambientWeatherKind(w.code) : "unknown";
+  return { season: season, daypart: daypart, weather: weather };
+}
+function applyAmbientBackground(weatherData) {
+  try {
+    if (weatherData && typeof weatherData.curCode === "number") {
+      S.ambientWeather = { code: weatherData.curCode, desc: weatherData.curDesc || "", ts: Date.now() };
+    }
+    const app = document.getElementById("app");
+    if (!app) return;
+    const st = currentAmbientState();
+    app.dataset.season = st.season;
+    app.dataset.daypart = st.daypart;
+    app.dataset.weather = st.weather;
+    const pal = ambientPalette(st.season, st.daypart, st.weather);
+    app.style.setProperty("--ambient-accent", pal.accent);
+    app.style.setProperty("--palace-bg",
+      "linear-gradient(165deg," + pal.colors[0] + "f5," + pal.colors[1] + "f5," + pal.colors[2] + "f8)");
+    if (!S.isZekkoumon) app.style.background = getBackground();
+    const label = document.getElementById("ambientLabel");
+    if (label) {
+      const wLabel = AMBIENT_WEATHER_LABEL[st.weather];
+      label.textContent = "🌿 " + AMBIENT_SEASON_LABEL[st.season] + "・" + AMBIENT_DAYPART_LABEL[st.daypart]
+        + (wLabel ? "・" + wLabel : "") + "の宮殿";
+    }
+  } catch (e) {}
+}
+
+/* ---------- 3. 初回ガイド強化（ステップ式＋APIキーウィザード） ---------- */
+const FIRST_GUIDE_KEY = "numenos_first_guide_v1";
+function firstGuideDone() {
+  try { return localStorage.getItem(FIRST_GUIDE_KEY) === "1"; } catch (e) { return true; }
+}
+function markFirstGuideDone() {
+  try { localStorage.setItem(FIRST_GUIDE_KEY, "1"); } catch (e) {}
+  try { localStorage.setItem(GUIDE_KEY, "1"); } catch (e) {}
+}
+/* 既存ユーザー判定：howto既読・APIキー設定済み・記憶／履歴／進捗のいずれかがあれば
+   既存ユーザーとして初回ガイドを再表示しない。 */
+function isExistingUserForGuide() {
+  try {
+    if (guideSeen()) return true;
+    if (geminiGetKey()) return true;
+    const keys = [MEMORY_KEY, TAROT_STORE_KEY, PROGRESS_KEY, PERSON_MEMO_KEY];
+    return keys.some(k => {
+      const v = localStorage.getItem(k);
+      return v && v.length > 2 && v !== "{}" && v !== "[]";
+    });
+  } catch (e) { return true; }
+}
+const FIRST_GUIDE_STEPS = [
+  { guide: "✨ ヌメノス", head: "ようこそ、あなた様",
+    body: "私はヌメノス。カードと会話で、あなた様の心を静かに整える存在です。\nこのガイドでは、遊び方と「APIキー」の設定を、1画面ずつ順に案内します。途中でスキップしても大丈夫です。" },
+  { guide: "✨ ヌメノス", head: "2つのモード",
+    body: "「✨ ヌメノス」はカードリーディングとおしゃべりのモードです。\n「👑 ぬったん」は遊びとゲームのモード。ぬったんはカードリーディングに飽きてしまったので、カードは引きません。\n「🔮 カード速引き」はチャットなしでサッと引くモードです。" },
+  { guide: "👑 ぬったん", head: "わっちの遊び場だぬ",
+    body: "わっちはぬったん。そち、ゲームで遊ぶならわっちの所へ来るだぬ。\n反り立つ壁・サーモンラダー・クリフハンガー・綱登りの4関門、献上、記録、お供え図鑑があるだぬ。手下の狸ほうきまるも時々乱入するだぬ。" },
+  { guide: "🍃 ほうきまる", head: "うちは手下のほうきまるポン",
+    body: "うちはぬったん様の手下・子分の狸、ほうきまるポン！\n乱入した時にウバ配達の寄り道イベントが起きることがあるポン。配達スタンプを5個ためると、特別な手土産を持ってくるポン！\n心に残る会話は「📔 思い出アルバム」に集まるポン。" },
+  { guide: "✨ ヌメノス", head: "APIキーって、なあに？",
+    body: "自由におしゃべりするには、GoogleのAI「Gemini」の無料の鍵「APIキー」が必要です。\nふつうに使う分にはお金はかかりません。5分ほどで作れます。\nキーがなくても、カード速引き・図鑑・ゲーム・ローカル返信はそのまま使えます。" },
+  { guide: "✨ ヌメノス", head: "手順1：Google AI Studioを開く",
+    body: "下のリンクをタップすると、Google AI Studioの「APIキーのページ」が新しいタブで開きます。\nGoogleアカウントでログインしていないときは、そのままログインしてください。\n\n<a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio（APIキーのページ）を開く</a>" },
+  { guide: "✨ ヌメノス", head: "手順2：「APIキーを作成」をタップ",
+    body: "ページの右上にある「APIキーを作成」というボタンをタップしてください。\n\n「No Cloud Projects Available」（プロジェクトがありません）と出たら、次の画面で対処法を案内します。出なかった方は、そのまま次へ進んでください。" },
+  { guide: "✨ ヌメノス", head: "手順3：「プロジェクトがない」と言われたら",
+    body: "まず「プロジェクト」（キーを入れておく入れ物）を作ります。\n1. <a href=\"https://console.cloud.google.com/projectcreate\" target=\"_blank\" rel=\"noopener\">Google Cloud（プロジェクト作成のページ）を開く</a>\n2. 名前はなんでも大丈夫です。たとえば「numenos-gemini」\n3. 「作成」をタップして少し待つ\n4. AI Studioに戻り「プロジェクトをインポート」で作った名前を選ぶ\n5. もう一度「APIキーを作成」をタップ" },
+  { guide: "✨ ヌメノス", head: "手順4：キーをコピーする",
+    body: "キーが表示されます。今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。\n横のコピーボタンをタップして、その場でコピーしてください。\n\n⚠️ キーはパスワードと同じくらい大切です。チャットやメールで、だれにも送らないでください。" },
+  { guide: "✨ ヌメノス", head: "手順5：このアプリに貼り付ける",
+    body: "このアプリに戻って、「⚙️ AI設定（Gemini）」を開き、キーを入れる欄に貼り付けて「保存する」をタップします。\nキーはこの端末の中だけに保存され、いつでも「削除する」で消せます。",
+    actionLabel: "⚙️ AI設定を開く", action: "openGeminiSettings" },
+  { guide: "✨ ヌメノス", head: "手順6：うまくいったか確かめる",
+    body: "ヌメノスに話しかけてみてください。決まった返事ではなく、会話に合わせた返事が返ってきたら成功です。\n\n「キーが正しくない」と言われたら、コピーと貼り付けをもう一度確かめてください。はじめや終わりに余分な空白や改行が入っていないかも見てください。キーは「AQ.」または「AIza」で始まるはずです。" },
+  { guide: "✨ ヌメノス", head: "準備ができました",
+    body: "これで案内は終わりです、あなた様。\n困ったときは「❓ 遊び方」と、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。\nでは、モードを選んでお入りください。" }
+];
+let firstGuideIndex = 0;
+function renderFirstGuideStep() {
+  const step = FIRST_GUIDE_STEPS[firstGuideIndex];
+  if (!step) return;
+  const count = document.getElementById("firstGuideCount");
+  if (count) count.textContent = (firstGuideIndex + 1) + " ／ " + FIRST_GUIDE_STEPS.length;
+  const dots = document.getElementById("firstGuideDots");
+  if (dots) {
+    dots.innerHTML = "";
+    FIRST_GUIDE_STEPS.forEach((s, i) => {
+      const d = document.createElement("span");
+      d.className = "wizard-dot" + (i === firstGuideIndex ? " on" : "");
+      dots.appendChild(d);
+    });
+  }
+  const g = document.getElementById("firstGuideGuide");
+  if (g) g.textContent = step.guide + " の案内";
+  const h = document.getElementById("firstGuideHead");
+  if (h) h.textContent = step.head;
+  const b = document.getElementById("firstGuideBody");
+  if (b) {
+    b.innerHTML = "";
+    /* 本文はアプリ内の固定文だけ。リンク部分だけを要素として組み立てる */
+    const parts = String(step.body).split(/(<a href="[^"]+" target="_blank" rel="noopener">[^<]+<\/a>)/g);
+    parts.forEach(part => {
+      const m = part.match(/^<a href="([^"]+)" target="_blank" rel="noopener">([^<]+)<\/a>$/);
+      if (m) {
+        const a = document.createElement("a");
+        a.href = m[1]; a.target = "_blank"; a.rel = "noopener"; a.textContent = m[2];
+        b.appendChild(a);
+      } else if (part) {
+        b.appendChild(document.createTextNode(part));
+      }
+    });
+    if (step.actionLabel) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn-main";
+      btn.style.cssText = "width:100%;margin-top:14px;font-size:15px;background:#4f46e5;color:#fff";
+      btn.textContent = step.actionLabel;
+      btn.addEventListener("click", () => {
+        closeFirstGuide(true);
+        if (step.action === "openGeminiSettings") openGeminiSettings();
+      });
+      b.appendChild(document.createElement("br"));
+      b.appendChild(btn);
+    }
+  }
+  const back = document.getElementById("firstGuideBack");
+  if (back) back.disabled = firstGuideIndex === 0;
+  const next = document.getElementById("firstGuideNext");
+  if (next) next.textContent = firstGuideIndex >= FIRST_GUIDE_STEPS.length - 1 ? "はじめる ✓" : "次へ →";
+  const ov = document.getElementById("firstGuideOv");
+  if (ov) ov.scrollTop = 0;
+}
+function openFirstGuide(fromIndex) {
+  firstGuideIndex = Math.max(0, Math.min(FIRST_GUIDE_STEPS.length - 1, fromIndex || 0));
+  renderFirstGuideStep();
+  openOverlay("firstGuideOv");
+}
+/* APIキー設定だけを見たい場合は、手順の画面（APIキーって何？）から開く */
+function openApiKeyWizard() { openFirstGuide(4); }
+function closeFirstGuide(markDone) {
+  if (markDone) markFirstGuideDone();
+  closeOverlay("firstGuideOv");
+}
+function maybeShowFirstGuide() {
+  if (firstGuideDone()) return;
+  if (isExistingUserForGuide()) { markFirstGuideDone(); return; }
+  setTimeout(() => { if (!S.overlay) openFirstGuide(0); }, 500);
+}
+
+/* ---------- 改善6件の初期化配線 ---------- */
+document.addEventListener("DOMContentLoaded", () => {
+  /* 背景：季節・時間帯で初期表示し、10分ごとに時間帯の変化へ追随する。
+     天気は入室時の第一声／天気問い合わせの取得結果で上書きされる。 */
+  applyAmbientBackground(null);
+  setInterval(() => applyAmbientBackground(null), 10 * 60 * 1000);
+
+  /* 初回ガイドの操作 */
+  const fgNext = document.getElementById("firstGuideNext");
+  if (fgNext) fgNext.addEventListener("click", () => {
+    if (firstGuideIndex >= FIRST_GUIDE_STEPS.length - 1) closeFirstGuide(true);
+    else { firstGuideIndex += 1; renderFirstGuideStep(); }
+  });
+  const fgBack = document.getElementById("firstGuideBack");
+  if (fgBack) fgBack.addEventListener("click", () => {
+    if (firstGuideIndex > 0) { firstGuideIndex -= 1; renderFirstGuideStep(); }
+  });
+  const fgSkip = document.getElementById("firstGuideSkip");
+  if (fgSkip) fgSkip.addEventListener("click", () => closeFirstGuide(true));
+  const fgClose = document.getElementById("firstGuideClose");
+  if (fgClose) fgClose.addEventListener("click", () => closeFirstGuide(true));
+  const fgTop = document.getElementById("firstGuideTopBtn");
+  if (fgTop) fgTop.addEventListener("click", () => openFirstGuide(0));
+  const fgGuide = document.getElementById("guideOpenFirstGuide");
+  if (fgGuide) fgGuide.addEventListener("click", () => { closeOverlay("guideOv"); openFirstGuide(0); });
+
+  /* 思い出アルバムの導線 */
+  const alTop = document.getElementById("albumTopBtn");
+  if (alTop) alTop.addEventListener("click", openAlbum);
+  const alGuide = document.getElementById("guideOpenAlbum");
+  if (alGuide) alGuide.addEventListener("click", () => { closeOverlay("guideOv"); openAlbum(); });
+
+  /* キャラ別ボイスの試し聞き（AI設定） */
+  document.querySelectorAll("[data-voice-persona]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const persona = btn.getAttribute("data-voice-persona");
+      const note = document.getElementById("voiceCustomNote");
+      if (!("speechSynthesis" in window)) {
+        if (note) note.textContent = "⚠️ このブラウザでは読み上げが使えないため、再生できません。";
+        return;
+      }
+      if (note) note.textContent = "🔊 " + voiceProfileFor(persona).label + "で試し聞きを再生しています…";
+      audio.testSpeak(persona, (status) => {
+        if (!note) return;
+        note.textContent = status === "ended"
+          ? "✅ 試し聞きが終わりました。声・速度・高さのカスタム設定に、キャラ別の調整が掛かって再生されます。"
+          : status === "unsupported"
+            ? "⚠️ このブラウザでは読み上げが使えません。"
+            : "⚠️ 再生できませんでした。端末の音量とマナーモードをご確認ください。";
+      });
+    });
+  });
+});
+
 document.addEventListener('DOMContentLoaded', () => {
   const rnd = Math.random();
   S.mood = rnd < 0.333 ? 'best' : (rnd < 0.666 ? 'normal' : 'worst');
@@ -12122,8 +13169,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const gTestBtn = $('geminiTestBtn'); if (gTestBtn) gTestBtn.addEventListener('click', geminiConnectionTest);
   const gKeyInput = $('geminiKeyInput'); if (gKeyInput) gKeyInput.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) saveGeminiKey(); });
   /* Gemini APIキー はじめてガイドの導線（AI設定画面・トップ画面） */
-  const gHelpBtn = $('geminiHelpBtn'); if (gHelpBtn) gHelpBtn.addEventListener('click', () => openOverlay('geminiHelpOv'));
-  const gHelpTopBtn = $('geminiHelpTopBtn'); if (gHelpTopBtn) gHelpTopBtn.addEventListener('click', () => openOverlay('geminiHelpOv'));
+  const gHelpBtn = $('geminiHelpBtn'); if (gHelpBtn) gHelpBtn.addEventListener('click', () => openApiKeyWizard());
+  const gHelpTopBtn = $('geminiHelpTopBtn'); if (gHelpTopBtn) gHelpTopBtn.addEventListener('click', () => openApiKeyWizard());
   /* 実機チェック画面の導線と各ボタンの配線 */
   const chkTop = $('checkTopBtn'); if (chkTop) chkTop.addEventListener('click', openCheckPanel);
   const chkGuide = $('guideOpenCheck'); if (chkGuide) chkGuide.addEventListener('click', () => { closeOverlay('guideOv'); openCheckPanel(); });
@@ -12131,7 +13178,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const chkExp = $('checkExportBtn'); if (chkExp) chkExp.addEventListener('click', runCheckExport);
   const chkJson = $('checkJsonBtn'); if (chkJson) chkJson.addEventListener('click', showCheckJson);
   const chkCopy = $('checkCopyBtn'); if (chkCopy) chkCopy.addEventListener('click', copyCheckJson);
-  const chkFlip = $('checkFlipBtn'); if (chkFlip) chkFlip.addEventListener('click', () => { renderCheckFlip(); checkSetStatus("checkFlipStatus", true, "✅ めくりアニメーションを再生しました。裏面→表面へ1回転してカードが現れる動きが見えたら正常です（端末の「視差効果を減らす／アニメーション削減」設定がONの場合は、アニメーションなしで即表示されます）。"); });
+  const chkFlip = $('checkFlipBtn'); if (chkFlip) chkFlip.addEventListener('click', () => { audio.playShuffle(); renderCheckFlip(); checkSetStatus("checkFlipStatus", true, "✅ めくりアニメーションを再生しました。裏面→表面へ1回転してカードが現れる動きが見えたら正常です（端末の「視差効果を減らす／アニメーション削減」設定がONの場合は、アニメーションなしで即表示されます）。"); });
   const chkToday = $('checkTodayBtn'); if (chkToday) chkToday.addEventListener('click', () => { checkBypassUntil = Date.now() + 3000; closeOverlay('checkOv'); openQuickMode('today'); setTimeout(renderCheckToday, 400); });
   const chkCal = $('checkCalBtn'); if (chkCal) chkCal.addEventListener('click', () => {
     checkBypassUntil = Date.now() + 3000;
@@ -12145,8 +13192,9 @@ document.addEventListener('DOMContentLoaded', () => {
     checkSetStatus("checkCalStatus", true, "✅ カレンダー表示で図鑑・履歴を開きました。占った日には「● 件数」が出ます。");
   });
   const gDone = $('guideDoneBtn'); if (gDone) gDone.addEventListener('click', dismissGuideForever);
-  /* 初回だけ遊び方を自動表示（「もう表示しない」で次回から出ない） */
-  if (!guideSeen()) setTimeout(() => { if (!S.overlay) openGuide(); }, 500);
+  /* 初回だけステップ式ガイドを自動表示（既存ユーザーには再表示しない） */
+  if (typeof maybeShowFirstGuide === "function") maybeShowFirstGuide();
+  else if (!guideSeen()) setTimeout(() => { if (!S.overlay) openGuide(); }, 500);
   $('imageInput').addEventListener('change', (e) => { handleImageFile(e.target.files && e.target.files[0]); e.target.value = ""; });
 
   $('karmaBtn').addEventListener('click', () => {
