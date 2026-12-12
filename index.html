@@ -142,8 +142,8 @@ if ('serviceWorker' in navigator) {
   #mainScreen {
     display: none; height: 100%; width: 100%; max-width: 620px; margin: 0 auto; background: rgba(15,23,42,.55);
     grid-template-columns: 74px minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto minmax(0, 1fr) auto auto;
-    grid-template-areas: "header header" "notice notice" "strip strip" "progress progress" "rail chat" "rail chips" "rail input";
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto auto;
+    grid-template-areas: "header header" "notice notice" "strip strip" "rail chat" "rail chips" "rail input";
   }
   header.bar {
     grid-area: header;
@@ -163,7 +163,6 @@ if ('serviceWorker' in navigator) {
   #headerCollapsible[hidden] { display: none !important; }
   #voiceNotice { grid-area: notice; }
   #tarotStrip { grid-area: strip; }
-  #gameProgressStrip { grid-area: progress; }
   .bar-row1 { display: flex; align-items: center; gap: 8px; }
   .bar-row2 { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
   .bar-left { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
@@ -281,13 +280,13 @@ if ('serviceWorker' in navigator) {
   #gameMenu .gm-badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
   #gameMenu .gm-badge.locked { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.5); }
   #gameMenu .gm-badge.open { background: rgba(16,185,129,.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,.5); }
-  /* 壁→ラダー解放進捗（常時表示） */
+  /* 壁→ラダー解放進捗（ステータス折りたたみ内） */
   #gameProgressStrip {
     display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; overflow: hidden;
-    padding: 4px 10px; font-size: 10.5px; line-height: 1.4;
-    background: rgba(120,53,15,.28); border-bottom: 1px solid rgba(251,191,36,.3); color: #fde68a;
+    padding: 6px 10px; font-size: 10.5px; line-height: 1.4;
+    background: rgba(120,53,15,.28); border: 1px solid rgba(251,191,36,.3); border-radius: 10px; color: #fde68a;
   }
-  #gameProgressStrip.done { background: rgba(6,78,59,.35); border-bottom-color: rgba(16,185,129,.4); color: #a7f3d0; }
+  #gameProgressStrip.done { background: rgba(6,78,59,.35); border-color: rgba(16,185,129,.4); color: #a7f3d0; }
   #gameProgressStrip .gps-step { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; white-space: nowrap; }
   #gameProgressStrip .gps-arrow { color: #94a3b8; font-weight: 400; }
   #gameProgressStrip .gps-next { width: 100%; font-size: 10.5px; font-weight: 400; color: #e2e8f0; }
@@ -1527,6 +1526,7 @@ if ('serviceWorker' in navigator) {
         <button class="hbtn" id="aiSettingsChatBtn" type="button">⚙️ AI設定</button>
         <div id="shieldHint" role="status"></div>
       </div>
+      <div id="gameProgressStrip" aria-label="ゲーム解放進捗"></div>
       </div>
     </header>
 
@@ -1549,8 +1549,6 @@ if ('serviceWorker' in navigator) {
         </div>
       </div>
     </div>
-
-    <div id="gameProgressStrip" aria-label="ゲーム解放進捗"></div>
 
     <div id="msgBox"></div>
 
@@ -1841,8 +1839,8 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">🔮</span><div><h3>2つのモードとタロットの占い方</h3><p>「✨ NUMENOSモード（フル）」はペルソナとチャットしながら、タロットの長文リーディング（今日＋7日間）を楽しむモードです。「🔮 カード速引きモード」はチャットなしで、カードと短い意味だけをサッと確認するモードで、トップ画面のメニュー「🔮 カード速引き」やチャット画面上部の「⚡ カード速引き」から開けます。デッキ・テーマの選択と「今日の1枚」は、各モードの画面の中で行います。カードを引けるのはNUMENOSモードとカード速引きモードで、引いたカードは「図鑑・履歴」に残ります。ぬったんモードはカードリーディングに飽きてしまった姿なので、カードを引く機能はなく、チャットとゲーム中心です。「今日の1枚」は日付で決まる今日だけのカード（何回開いても同じ）。「3枚スプレッド」は過去・現在・未来を読み解きます。デッキはボイジャー（78枚）／ルノルマン（36枚・組み合わせ読み）／カモワン版マルセイユ（78枚・向きと視線で読む）の3種から選べ、「今日の1枚」・履歴・図鑑はデッキごとに分かれて記録されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び（SASUKE 4関門）</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」からSASUKE 4関門・検問・アミダ・毛図鑑で遊べます。第1関門「⛰️ 反り立つ壁」は難易度4段階（初級／中級／上級／宇宙級、カーソル速度と黄色ゾーンの幅が変わります）で、走って壁を登るアニメーション付き。クリアすると第2関門「🐟 サーモンラダー」（ステージ制で段数が増え、黄信号のフェイントあり、赤信号タップで沼落ち）が解放され、クリアで第3関門「🧗 クリフハンガー」（指の力ゲージを見ながら緑ゾーンでタップして横移動）、クリアで第4関門「🪢 綱登り（ファイナル）」（ひたすらタップのみ、10秒で20m）が解放されます。綱登りクリアで完全制覇です。連続クリア記録・自己ベスト・解放状況は保存され、チャット上部の進捗バーと「ぬったんの記録」で確認できます。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」「クリフハンガー」「綱登り」と話しかけても遊べます（カードリーディングはしません）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>今日の機嫌・デイリーミッション・実績</h3><p>ぬったんの機嫌は日替わりで「絶好調／普通／眠い／空腹／ご機嫌ななめ」のどれかになり、挨拶・献上リアクション・ゲーム開始時のセリフに影響します（進捗バーと記録画面で確認できます）。デイリーミッションは日替わりのお題3つ（献上3回、じゃんけんで1勝、壁を1回クリア、お散歩1回など）で、1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5です。進捗は保存され、日付が変わるとお題が更新されます。「ぬったんの記録」には実績バッジ（壁10回クリア、じゃんけん5連勝、完全制覇、献上100回など）と現在の称号も表示されます。解放状況・記録・ミッション・実績はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び（SASUKE 4関門）</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」からSASUKE 4関門・検問・アミダ・毛図鑑で遊べます。第1関門「⛰️ 反り立つ壁」は難易度4段階（初級／中級／上級／宇宙級、カーソル速度と黄色ゾーンの幅が変わります）で、走って壁を登るアニメーション付き。クリアすると第2関門「🐟 サーモンラダー」（ステージ制で段数が増え、黄信号のフェイントあり、赤信号タップで沼落ち）が解放され、クリアで第3関門「🧗 クリフハンガー」（指の力ゲージを見ながら緑ゾーンでタップして横移動）、クリアで第4関門「🪢 綱登り（ファイナル）」（ひたすらタップのみ、10秒で20m）が解放されます。綱登りクリアで完全制覇です。連続クリア記録・自己ベスト・解放状況は保存され、画面上部の「ステータスを開く」内の進捗バーと「ぬったんの記録」で確認できます。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」「クリフハンガー」「綱登り」と話しかけても遊べます（カードリーディングはしません）。かんちょ〜は時々だけ起こるレアイベントになりました。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>今日の機嫌・デイリーミッション・実績</h3><p>ぬったんの機嫌は日替わりで「絶好調／普通／眠い／空腹／ご機嫌ななめ」のどれかになり、挨拶・献上リアクション・ゲーム開始時のセリフに影響します（「ステータスを開く」内の進捗バーと記録画面で確認できます）。デイリーミッションは日替わりのお題3つ（献上3回、じゃんけんで1勝、壁を1回クリア、お散歩1回など）で、1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5です。進捗は保存され、日付が変わるとお題が更新されます。「ぬったんの記録」には実績バッジ（壁10回クリア、じゃんけん5連勝、完全制覇、献上100回など）と現在の称号も表示されます。解放状況・記録・ミッション・実績はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。</p></div></div>
      <div class="guide-item"><span class="gi-icon">📖</span><div><h3>ぬったんの記録・絆の記録・ほうきまるのなつき度・お供え図鑑・季節イベント</h3><p>ぬったんモードの「📖 記録」ボタンや「🎮 ゲーム」メニューから「ぬったんの記録」が開けます。会話・お供え・なぞなぞ／じゃんけん／数当て・散歩イベントで「絆の記録」が少しずつ進み（1日に進む上限あり）、Lv1「出会い」からLv7「家族」、Lv8「宇宙一の相棒」まで称号と新しいセリフが解放されます。ぬったんは唯一無二の存在で、懐いたり迎合したりはしません。これは「こちらの理解と絆が深まった」記録です。受け取ったお供えは品目ごとに「お供え図鑑」に記録され（回数・初めて受け取った日・レア度・コンプリート率）、未入手はシルエットと「？？？」で表示されます。クリスマス・正月・節分・バレンタイン・ひな祭り・桜・七夕・夏祭り・ハロウィンなど季節ごとに挨拶が変わり、季節限定のお供えが献上メニューや散歩に登場します。手下の狸ほうきまるには専用の「なつき度」があります（懐くのは手下のほうです）。Lv1「生意気な手下」からLv7「忠実な右腕」まで、乱入中に会話を続ける、名前を呼んで褒める、乱入中におやつをあげる（献上メニューの「🍃 ほうきまるにもんまりおやつをあげる」や「ほうきまるにシュークリームあげる」）ことで上がり、1日の上限があります。なつき度が低い頃は生意気・そっけなく、半分食べかけのカステラや片方だけの靴下など「しょぼい手土産」全12品目（言い訳セリフ付き）をドヤ顔で持ち込み、お供え図鑑の「しょぼい手土産」枠に記録されます。上がるほど敬意と親しみが増し、レア品目を持ち込む確率と質が上がります（しょぼいものも、たまに原点回帰で持ってきます）。乱入回数・手土産回数も記録されます。記録はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。ぬったんはカードリーディングをしません。</p></div></div>
 <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>テーマ・専用スプレッド・振り返り</h3><p>引く前にテーマ（総合／仕事／お金／人間関係／健康）を選ぶと同じカードでも読みが変わります。ルノルマンには中心がテーマの「9枚ボックス（3×3）」、カモワンには視線の先を補う「ルガール展開」があります。カードをタップすると詳細が開き、図鑑では検索と★お気に入りが使えます。履歴には一言メモを残せて、カレンダー表示で日付から見返せます（メモやお気に入りも書き出しJSONに含まれます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧠</span><div><h3>記憶の編集と引っ越し</h3><p>画面上部の「ステータスを開く」をタップして開くヘッダーの「🧠 記憶」では、AIが覚えた内容をそのまま書き換えて保存できます。ステータス（盾・NUバー）や「記憶・BGM・Voice・テスト・遊び方」は通常は折りたたまれていて、必要な時だけ開けます。また記憶・タロット履歴・図鑑・ゲームの進み具合を1つのJSONファイルに書き出して、別の端末で読み込んで復元もできます（読み込み時は確認画面が出ます）。会話の返しは毎回少しずつ変わり、引いたカードや直近の出来事も会話に反映されます。</p></div></div>
@@ -4479,7 +4477,7 @@ function renderShieldHint() {
   }
   el.className = ''; el.id = 'shieldHint'; el.textContent = '';
 }
-/* 壁→ラダー解放進捗（常時表示ストリップ） */
+/* 壁→ラダー解放進捗（ステータス折りたたみ内のストリップ） */
 const PROGRESS_KEY = "numenos_game_progress_v1";
 function loadGameProgress() {
   try {
@@ -9008,7 +9006,7 @@ const item = pickOfferingItemName();
 S.lastGameEvent = "反り立つ壁クリア";
 addShield(50); addShield(30); addNu(-40);
 renderGameProgress();
-pushMsg('system', "⛰️ 【反り立つ壁制覇・" + d.label + "】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear? (wallSaved? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。チャット上部の進捗バーでも確認できます）": "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）"): "（ラダーは解放済みのままです）") + " 連続 " + sk.wall.streak + "連勝中だぬ！");
+pushMsg('system', "⛰️ 【反り立つ壁制覇・" + d.label + "】JUMP成功位置: " + Math.round(pos) + "%！賞品として『" + item + "』をゲットし、自動的にお供えされました！" + (firstClear? (wallSaved? "✅ サーモンラダーが解放されただぬ！（進捗を保存しました。「ステータスを開く」内の進捗バーでも確認できます）": "✅ サーモンラダーが解放されただぬ！（⚠️ 進捗の保存に失敗しました。ブラウザの設定をご確認ください）"): "（ラダーは解放済みのままです）") + " 連続 " + sk.wall.streak + "連勝中だぬ！");
 recordOffering(item, "反り立つ壁の賞品");
 gainBond(4, "ゲーム", { notifyCap: true});
 missionProgress('wallClear', 1);
