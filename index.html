@@ -493,6 +493,7 @@ if ('serviceWorker' in navigator) {
   }
   .palace-stage canvas, .palace-stage img { max-width: 100%; max-height: 100%; border-radius: 8px; border: 2px solid rgba(255,255,255,.15); }
   .palace-gen { font-size: 34px; animation: spin 2.2s infinite linear; }
+  .palace-note { font-size: 11px; color: #94a3b8; text-align: center; margin-top: 8px; min-height: 14px; }
 
   /* ===== TAROT ENHANCED ===== */
   .today-box {
@@ -1977,6 +1978,7 @@ if ('serviceWorker' in navigator) {
     <input type="text" class="palace-input" id="palaceInput" placeholder="例：星と魂の旅、浄化の光…" />
     <button class="btn-main" id="palaceCreate" style="width:100%;font-size:14px;margin-bottom:14px;background:#4f46e5;color:#fff">イメージを創造する 🎨</button>
     <div class="palace-stage" id="palaceStage"><div style="color:#64748b;font-size:12.5px;text-align:center">ここに具現化されたイメージが表示されます。</div></div>
+    <div class="palace-note" id="palaceNote" aria-live="polite"></div>
     <button class="btn-main" id="palaceSend" style="width:100%;font-size:14px;margin-top:14px;background:#059669;color:#fff;display:none">このイメージをチャットログへ降臨 🌠</button>
   </div>
 
@@ -9653,7 +9655,23 @@ function handleEvadeKancho() {
 }
 
 /* =========================================================
-   13. 創作の宮殿（Canvasプロシージャルアート生成）
+   13. 創作の宮殿（Gemini画像生成＋Canvasプロシージャルアート）
+   ---------------------------------------------------------
+   ・APIキーが設定されていれば、既存のキー（numenos_gemini_api_key_v1、
+     x-goog-api-keyヘッダ方式）で画像生成モデルを呼ぶ。モデル名は
+     将来変わりうるため候補リスト方式とし、404/400/503等では次の
+     候補へ、それでも駄目ならプロシージャル描画へ静かに落とす。
+     キーなし・クォータ・キー不正・ネットワーク断でもエラーで止めず、
+     プロシージャルで描いて、その旨を小さく表示する。
+   ・API使用回数は既存の geminiFetchWithTimeout 経由で数える
+     （実際のfetch1回ごとに加算）。赤字開示はトップとAI設定のみ
+     という方針は変えず、宮殿内には赤字を出さない。
+   ・プロシージャルはお題のキーワードからモチーフを判定し、
+     空→天体→遠景→宮殿→主役モチーフ→粒子→額縁・質感の層状構図で
+     1024×1024に描く。シードに時刻を混ぜる既存方式を維持し、
+     同じお題でも毎回少し違う絵になる。
+   ・生成画像は data URL で保持し、既存の流れ（ステージ表示→
+     チャットへ送る→感想 palaceComment）・盾/NUの増減は従来どおり。
    ========================================================= */
 function renderPalaceHead() {
   $('palaceDesc').textContent = S.persona === 'numenos' ? '魂が求める波動のテーマを具現化します。' : '圧倒的な才能でイメージを爆発させるだぬ！お題を申せ。';
@@ -9665,69 +9683,2122 @@ function seededRand(seedStr) {
   for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
   return function () { h = Math.imul(h ^ (h >>> 15), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909); return ((h ^= h >>> 16) >>> 0) / 4294967296; };
 }
-function generatePalaceArtLocal(theme) {
-  const size = 512;
-  const cv = document.createElement('canvas'); cv.width = size; cv.height = size;
-  const ctx = cv.getContext('2d');
-  const rnd = seededRand(theme + S.persona + Date.now());
-  const palettes = S.persona === 'numenos'
-    ? [['#1e1b4b','#4338ca','#818cf8','#c7d2fe'], ['#082f49','#0369a1','#38bdf8','#e0f2fe'], ['#2d1b2e','#7e22ce','#c084fc','#fae8ff']]
-    : [['#500724','#be185d','#f472b6','#fbcfe8'], ['#451a03','#b45309','#fbbf24','#fef3c7'], ['#052e16','#15803d','#4ade80','#dcfce7']];
-  const pal = palettes[Math.floor(rnd() * palettes.length)];
-  const grad = ctx.createLinearGradient(0, 0, size, size);
-  grad.addColorStop(0, pal[0]); grad.addColorStop(1, pal[1]);
-  ctx.fillStyle = grad; ctx.fillRect(0, 0, size, size);
-  for (let i = 0; i < 90; i++) {
-    ctx.beginPath();
-    ctx.arc(rnd() * size, rnd() * size, rnd() * 2.2 + 0.4, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.6) + ')';
-    ctx.fill();
+
+/* ---------- A. Gemini画像生成 ---------- */
+/* 画像生成モデルの候補リスト（先頭から順に試す）。
+   モデル名は将来変わりうる前提で、使えない候補は自動で飛ばす。
+   名前が変わったらここを更新する。 */
+const PALACE_IMAGE_MODELS = [
+  "gemini-2.5-flash-image",
+  "gemini-3-pro-image-preview",
+  "gemini-2.0-flash-preview-image-generation"
+];
+function palaceImagePrompt(theme) {
+  const world = S.persona === 'numenos'
+    ? "世界観は、神秘的で静謐な占いの館。深い藍と紫の夜空に金の光が静かに満ち、星と月明かり、神聖で穏やかな空気感で描いてください。"
+    : "世界観は、陽気で豪華な宮殿。鮮やかなピンクと金色に祝祭のきらめきがあふれ、遊び心のある豪華さと高揚感で描いてください。";
+  return "次のお題を主題にした絵画作品を1枚描いてください。\n"
+    + "お題：「" + theme + "」\n"
+    + world + "\n"
+    + "画風：油彩と水彩の中間のような絵画的タッチ。豊かな色彩と光のグラデーション、奥行きのある構図、正方形の画面いっぱいに主題を大きく描くこと。写真ではなく絵画として描くこと。\n"
+    + "禁止事項：文字・数字・ロゴ・署名・透かしは一切入れないこと。";
+}
+function palaceBuildImageBody(theme, modalities) {
+  return {
+    contents: [{ role: "user", parts: [{ text: palaceImagePrompt(theme) }] }],
+    generationConfig: { responseModalities: modalities }
+  };
+}
+/* 応答JSONから画像パート（inlineData / inline_data の両表記）を取り出す */
+function palaceExtractImageDataUrl(data) {
+  try {
+    const cands = (data && data.candidates) || [];
+    for (let i = 0; i < cands.length; i++) {
+      const parts = ((cands[i] || {}).content || {}).parts || [];
+      for (let j = 0; j < parts.length; j++) {
+        const inl = parts[j].inlineData || parts[j].inline_data;
+        if (inl && inl.data) {
+          return "data:" + (inl.mimeType || inl.mime_type || "image/png") + ";base64," + inl.data;
+        }
+      }
+    }
+  } catch (e) {}
+  return "";
+}
+/* 大きすぎる生成画像は最大1024px・JPEGに縮小して保持する
+   （チャット表示・共有で重くならないように）。失敗時は元のまま返す。 */
+function palaceDownscaleImage(dataUrl) {
+  return new Promise(resolve => {
+    try {
+      if (typeof Image === "undefined" || typeof document === "undefined") { resolve(dataUrl); return; }
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+          if (!w || !h) { resolve(dataUrl); return; }
+          const scale = Math.min(1, 1024 / Math.max(w, h));
+          if (scale >= 1 && dataUrl.length < 900000) { resolve(dataUrl); return; }
+          const cv = document.createElement('canvas');
+          cv.width = Math.max(1, Math.round(w * scale));
+          cv.height = Math.max(1, Math.round(h * scale));
+          const c = cv.getContext('2d');
+          c.fillStyle = '#0b1026'; c.fillRect(0, 0, cv.width, cv.height);
+          c.drawImage(img, 0, 0, cv.width, cv.height);
+          resolve(cv.toDataURL('image/jpeg', 0.87));
+        } catch (e) { resolve(dataUrl); }
+      };
+      img.onerror = () => resolve(dataUrl);
+      img.src = dataUrl;
+    } catch (e) { resolve(dataUrl); }
+  });
+}
+/* Gemini画像生成を試す。成功 {ok:true, img, model}、
+   失敗 {ok:false, reason}（reason はプロシージャルへの落とし理由）。
+   例外は投げない。呼び出し回数は geminiFetchWithTimeout が数える。 */
+async function generatePalaceArtGemini(theme) {
+  const key = (typeof geminiGetKey === "function") ? geminiGetKey() : "";
+  if (!key) return { ok: false, reason: "no-key" };
+  let lastReason = "other";
+  for (let mi = 0; mi < PALACE_IMAGE_MODELS.length; mi++) {
+    const model = PALACE_IMAGE_MODELS[mi];
+    /* responseModalities はモデルにより受け付け方が違うため、
+       TEXT+IMAGE で400なら IMAGE のみでもう一度だけ試す */
+    const modalityVariants = [["TEXT", "IMAGE"], ["IMAGE"]];
+    for (let vi = 0; vi < modalityVariants.length; vi++) {
+      let res = null;
+      try {
+        res = await geminiFetchWithTimeout(
+          GEMINI_ENDPOINT + model + ":generateContent",
+          palaceBuildImageBody(theme, modalityVariants[vi]),
+          60000, key);
+      } catch (e) {
+        return { ok: false, reason: "network" };
+      }
+      if (res.ok) {
+        let data = null;
+        try { data = await res.json(); } catch (e) { data = null; }
+        const img = data ? palaceExtractImageDataUrl(data) : "";
+        if (img) return { ok: true, img: await palaceDownscaleImage(img), model: model };
+        /* 200でも画像が無い（ブロック・テキストのみ等）は次の候補へ */
+        lastReason = (data && typeof geminiBlockReason === "function" && geminiBlockReason(data)) ? "blocked" : "other";
+        break;
+      }
+      let errText = "";
+      try { errText = await res.text(); } catch (e) { errText = ""; }
+      const cls = (typeof geminiClassifyError === "function")
+        ? geminiClassifyError(res.status, errText) : "other";
+      lastReason = cls;
+      if (cls === "bad-request" && vi === 0) continue; /* IMAGEのみで再試行 */
+      if (cls === "quota" || cls === "bad-key" || cls === "api-not-enabled") {
+        /* 上限・キー問題はモデルを替えても直らない（消費を増やすだけ） */
+        return { ok: false, reason: cls };
+      }
+      break; /* model-not-found / busy / other 等は次の候補へ */
+    }
   }
-  for (let i = 0; i < 7; i++) {
-    const x = rnd() * size, y = rnd() * size, r = 40 + rnd() * 130;
-    const rg = ctx.createRadialGradient(x, y, 0, x, y, r);
-    rg.addColorStop(0, pal[2] + 'cc'); rg.addColorStop(1, pal[2] + '00');
-    ctx.fillStyle = rg; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
-  }
-  ctx.strokeStyle = pal[3]; ctx.globalAlpha = 0.75; ctx.lineWidth = 2;
-  for (let ring = 0; ring < 3; ring++) {
+  return { ok: false, reason: lastReason };
+}
+function palaceFallbackNote(reason) {
+  if (reason === "no-key") return "APIキーが未設定のため、宮殿の筆（プロシージャル描画）で描きました。";
+  if (reason === "quota") return "AI画像生成の上限に達したため、宮殿の筆（プロシージャル描画）で描きました。";
+  if (reason === "bad-key" || reason === "api-not-enabled") return "AI画像生成に接続できなかったため、宮殿の筆（プロシージャル描画）で描きました。";
+  if (reason === "blocked") return "AI画像生成で描けなかったお題のため、宮殿の筆（プロシージャル描画）で描きました。";
+  return "AI画像生成に届かなかったため、宮殿の筆（プロシージャル描画）で描きました。";
+}
+
+/* ---------- B. プロシージャル描画：モチーフ判定 ---------- */
+/* w は主役としての優先度。具体的なモチーフ（猫・龍など）を
+   風景（海・山・森）より優先し、同点ならお題で先に出た方を主役にする。
+   主役以外に当たったモチーフは、天体・遠景・粒子などの層に反映する。 */
+const PALACE_MOTIFS = [
+  { id: 'cat',       w: 10, words: ['猫', 'ねこ', 'ネコ', '子猫', 'にゃん', 'cat'] },
+  { id: 'dragon',    w: 10, words: ['龍', '竜', 'ドラゴン', 'dragon'] },
+  { id: 'ship',      w: 10, words: ['帆船', '海賊船', '船', '舟', 'ship'] },
+  { id: 'key',       w: 10, words: ['鍵', 'かぎ', 'キー', 'key'] },
+  { id: 'door',      w: 10, words: ['扉', 'ドア', 'ゲート', '城門', '正門', 'door'] },
+  { id: 'mirror',    w: 10, words: ['鏡', 'ミラー', 'mirror'] },
+  { id: 'clock',     w: 10, words: ['時計', 'クロック', 'clock'] },
+  { id: 'crown',     w: 10, words: ['王冠', 'クラウン', '冠', 'crown'] },
+  { id: 'butterfly', w: 10, words: ['蝶', 'ちょうちょ', 'バタフライ', 'butterfly'] },
+  { id: 'bird',      w: 10, words: ['小鳥', 'フクロウ', '梟', '白鳥', 'つばめ', 'ツバメ', 'カラス', '鳥', 'bird'] },
+  { id: 'wave',      w: 9,  words: ['大波', '津波', '波', 'なみ', 'wave'] },
+  { id: 'sakura',    w: 9,  words: ['桜', 'さくら', 'サクラ', 'sakura'] },
+  { id: 'flower',    w: 9,  words: ['薔薇', 'バラ', 'ひまわり', '向日葵', 'チューリップ', '牡丹', '百合', '蓮', '花', 'flower', 'rose'] },
+  { id: 'snow',      w: 9,  words: ['雪だるま', '雪', 'ゆき', '氷', 'snow'] },
+  { id: 'rain',      w: 9,  words: ['傘', '雨', 'あめ', 'rain'] },
+  { id: 'rainbow',   w: 9,  words: ['虹', 'にじ', 'レインボー', 'rainbow'] },
+  { id: 'flame',     w: 9,  words: ['炎', '焔', 'ほのお', '花火', '火', 'flame', 'fire'] },
+  { id: 'crystal',   w: 9,  words: ['水晶', '宝石', 'ダイヤ', 'クリスタル', 'crystal'] },
+  { id: 'moon',      w: 8,  words: ['三日月', '満月', '月明かり', '月', 'つき', 'ムーン', 'moon'] },
+  { id: 'sun',       w: 8,  words: ['太陽', 'たいよう', '朝日', '夕日', '日差し', '光', 'sun'] },
+  { id: 'star',      w: 8,  words: ['流星', '彗星', '星座', '星', 'ほし', 'スター', 'star'] },
+  { id: 'castle',    w: 8,  words: ['宮殿', '城', '塔', 'castle', 'palace'] },
+  { id: 'island',    w: 7,  words: ['島', 'しま', 'アイランド', 'island'] },
+  { id: 'sea',       w: 6,  words: ['大海', '海', 'うみ', 'sea', 'ocean'] },
+  { id: 'mountain',  w: 6,  words: ['山', 'やま', '峰', '岳', 'mountain'] },
+  { id: 'forest',    w: 6,  words: ['森', 'もり', '林', '木々', 'forest'] }
+];
+function palaceDetectMotifs(theme) {
+  const t = String(theme || '').toLowerCase();
+  const hits = [];
+  PALACE_MOTIFS.forEach(m => {
+    let pos = -1;
+    m.words.forEach(word => {
+      const i = t.indexOf(word.toLowerCase());
+      if (i >= 0 && (pos < 0 || i < pos)) pos = i;
+    });
+    if (pos >= 0) hits.push({ id: m.id, w: m.w, pos: pos });
+  });
+  hits.sort((a, b) => (b.w - a.w) || (a.pos - b.pos));
+  return hits;
+}
+
+/* ---------- プロシージャル描画：パレットと共通部品 ---------- */
+/* ペルソナ別パレット。sky は上空→地平、far/mid/near は遠景→近景の
+   シルエット、accent は光の色、gold は窓明かり・装飾の金。 */
+const PALACE_PALETTES = {
+  numenos: [
+    { sky: ['#070b24', '#1e1b4b', '#3730a3', '#6d63c9'], far: '#2a2560', mid: '#1a1642', near: '#0d0a26', accent: '#c7d2fe', glow: '#818cf8', gold: '#f5d67b' },
+    { sky: ['#03121e', '#082f49', '#0e5a7a', '#2a93b4'], far: '#0d3d5c', mid: '#082a42', near: '#041a2a', accent: '#bae6fd', glow: '#38bdf8', gold: '#fde68a' },
+    { sky: ['#12071f', '#2d1b2e', '#5b21b6', '#8b5cc7'], far: '#3a1c56', mid: '#251239', near: '#150a24', accent: '#fae8ff', glow: '#c084fc', gold: '#fcd34d' },
+    { sky: ['#03130d', '#052e22', '#0b5a44', '#1d9e75'], far: '#0a4232', mid: '#062c21', near: '#031a13', accent: '#bbf7d0', glow: '#34d399', gold: '#fde68a' }
+  ],
+  nuttan: [
+    { sky: ['#26051a', '#500724', '#9d1c5c', '#e7548c'], far: '#571238', mid: '#3a0a26', near: '#22061a', accent: '#fbcfe8', glow: '#f472b6', gold: '#fbbf24' },
+    { sky: ['#1f0d02', '#451a03', '#92400e', '#e8930c'], far: '#5c2d08', mid: '#3d1e05', near: '#241103', accent: '#fef3c7', glow: '#f59e0b', gold: '#fde68a' },
+    { sky: ['#17042c', '#3b0764', '#7e22ce', '#c026d3'], far: '#4a0e78', mid: '#30084f', near: '#1c0530', accent: '#f5d0fe', glow: '#e879f9', gold: '#fcd34d' },
+    { sky: ['#02170c', '#052e16', '#15803d', '#2fae5f'], far: '#0b4423', mid: '#07301a', near: '#031c0e', accent: '#dcfce7', glow: '#4ade80', gold: '#fde68a' }
+  ]
+};
+function palaceRgba(hex, a) {
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n >> 16) & 255) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')';
+}
+function palaceGlowDot(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, palaceRgba(color, alpha));
+  g.addColorStop(1, palaceRgba(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+/* 4方向に尖る星のきらめき */
+function palaceSparkle(ctx, x, y, r, color, alpha) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.fill();
+  ctx.restore();
+}
+function palacePine(ctx, x, baseY, h, color) {
+  const w = h * 0.34;
+  ctx.fillStyle = color;
+  ctx.fillRect(x - h * 0.025, baseY - h * 0.16, h * 0.05, h * 0.16);
+  for (let i = 0; i < 3; i++) {
+    const tierY = baseY - h * (0.12 + i * 0.27);
+    const tierW = w * (1 - i * 0.24);
     ctx.beginPath();
-    ctx.arc(size / 2, size / 2, 60 + ring * 55 + rnd() * 20, 0, Math.PI * 2);
+    ctx.moveTo(x - tierW / 2, tierY);
+    ctx.lineTo(x, tierY - h * 0.42);
+    ctx.lineTo(x + tierW / 2, tierY);
+    ctx.closePath(); ctx.fill();
+  }
+}
+/* 玉ねぎ型ドーム＋尖塔（宮殿の屋根） */
+function palaceDome(ctx, cx, baseY, w, h, color, gold) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(cx - w / 2, baseY);
+  ctx.bezierCurveTo(cx - w / 2, baseY - h * 0.45, cx - w * 0.18, baseY - h * 0.62, cx, baseY - h);
+  ctx.bezierCurveTo(cx + w * 0.18, baseY - h * 0.62, cx + w / 2, baseY - h * 0.45, cx + w / 2, baseY);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = gold; ctx.lineWidth = Math.max(2, w * 0.03);
+  ctx.beginPath(); ctx.moveTo(cx, baseY - h); ctx.lineTo(cx, baseY - h - w * 0.22); ctx.stroke();
+  ctx.fillStyle = gold;
+  ctx.beginPath(); ctx.arc(cx, baseY - h - w * 0.26, Math.max(2.5, w * 0.045), 0, Math.PI * 2); ctx.fill();
+}
+/* 宮殿シルエット。cx 中心、baseY 接地、w 全幅。grand で主役級に。
+   窓明かり・旗・（ぬったんは）ガーランドで両ペルソナの空気を分ける。 */
+function palaceDrawPalace(ctx, cx, baseY, w, pal, rnd, grand) {
+  const h = w * (grand ? 0.92 : 0.82);
+  const topY = baseY - h;
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.55);
+  ctx.shadowBlur = grand ? 26 : 16;
+  ctx.fillStyle = pal.near;
+  /* 城壁（両翼） */
+  const wallH = h * 0.34, wallY = baseY - wallH;
+  ctx.fillRect(cx - w / 2, wallY, w, wallH);
+  /* 胴体 */
+  ctx.fillRect(cx - w * 0.30, baseY - h * 0.62, w * 0.60, h * 0.62);
+  /* 中央塔 */
+  ctx.fillRect(cx - w * 0.13, topY + h * 0.30, w * 0.26, h * 0.70);
+  /* 両脇の塔 */
+  ctx.fillRect(cx - w * 0.47, baseY - h * 0.66, w * 0.17, h * 0.66);
+  ctx.fillRect(cx + w * 0.30, baseY - h * 0.66, w * 0.17, h * 0.66);
+  ctx.shadowBlur = 0;
+  /* 屋根（ドーム）は一段明るく */
+  palaceDome(ctx, cx, topY + h * 0.32, w * 0.34, h * 0.34, pal.mid, pal.gold);
+  palaceDome(ctx, cx - w * 0.385, baseY - h * 0.64, w * 0.23, h * 0.24, pal.mid, pal.gold);
+  palaceDome(ctx, cx + w * 0.385, baseY - h * 0.64, w * 0.23, h * 0.24, pal.mid, pal.gold);
+  /* 城壁の凹凸 */
+  ctx.fillStyle = pal.near;
+  const cren = Math.max(6, Math.floor(w / 34));
+  for (let i = 0; i < cren; i++) {
+    if (i % 2 === 0) ctx.fillRect(cx - w / 2 + (w / cren) * i, wallY - h * 0.035, w / cren * 0.55, h * 0.035);
+  }
+  /* 旗（中央塔） */
+  const flagY = topY - h * 0.02;
+  ctx.fillStyle = pal.glow;
+  ctx.beginPath();
+  ctx.moveTo(cx, flagY);
+  ctx.quadraticCurveTo(cx + w * 0.10, flagY + h * 0.02, cx + w * 0.16, flagY + h * 0.045);
+  ctx.quadraticCurveTo(cx + w * 0.08, flagY + h * 0.07, cx, flagY + h * 0.09);
+  ctx.closePath(); ctx.fill();
+  /* ぬったん：塔の間に祝祭ガーランド */
+  if (S.persona !== 'numenos') {
+    const gy = baseY - h * 0.60;
+    const cols = [pal.gold, pal.glow, pal.accent, '#ffffff'];
+    [[cx - w * 0.385, cx], [cx, cx + w * 0.385]].forEach(pair => {
+      const x1 = pair[0], x2 = pair[1];
+      ctx.strokeStyle = palaceRgba(pal.accent, 0.5); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x1, gy);
+      ctx.quadraticCurveTo((x1 + x2) / 2, gy + h * 0.13, x2, gy); ctx.stroke();
+      for (let i = 1; i < 7; i++) {
+        const t = i / 7;
+        const px = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * ((x1 + x2) / 2) + t * t * x2;
+        const py = (1 - t) * (1 - t) * gy + 2 * (1 - t) * t * (gy + h * 0.13) + t * t * gy;
+        ctx.fillStyle = cols[i % cols.length];
+        ctx.beginPath();
+        ctx.moveTo(px - w * 0.018, py); ctx.lineTo(px + w * 0.018, py); ctx.lineTo(px, py + h * 0.05);
+        ctx.closePath(); ctx.fill();
+      }
+    });
+  }
+  /* 窓明かり（アーチ型・点灯率ランダム） */
+  const winW = Math.max(5, w * 0.035), winH = winW * 1.9;
+  const rows = grand ? 4 : 3;
+  for (let r = 0; r < rows; r++) {
+    const wy = baseY - h * (0.16 + r * 0.15);
+    const colsN = 7;
+    for (let c = 0; c < colsN; c++) {
+      const wx = cx - w * 0.42 + (w * 0.84) * (c / (colsN - 1));
+      if (r > 1 && Math.abs(wx - cx) > w * 0.26) continue; /* 上層は中央寄りのみ */
+      const lit = rnd() < 0.72;
+      ctx.fillStyle = lit ? palaceRgba(pal.gold, 0.92) : palaceRgba(pal.accent, 0.16);
+      ctx.beginPath();
+      ctx.moveTo(wx - winW / 2, wy);
+      ctx.lineTo(wx - winW / 2, wy - winH * 0.6);
+      ctx.arc(wx, wy - winH * 0.6, winW / 2, Math.PI, 0);
+      ctx.lineTo(wx + winW / 2, wy);
+      ctx.closePath(); ctx.fill();
+      if (lit) palaceGlowDot(ctx, wx, wy - winH * 0.4, winW * 2.4, pal.gold, 0.20);
+    }
+  }
+  /* 正面の扉（光が漏れる） */
+  const doorW = w * 0.13, doorH = h * 0.24;
+  const dg = ctx.createLinearGradient(0, baseY - doorH, 0, baseY);
+  dg.addColorStop(0, palaceRgba(pal.gold, 0.95));
+  dg.addColorStop(1, palaceRgba(pal.glow, 0.75));
+  ctx.fillStyle = dg;
+  ctx.beginPath();
+  ctx.moveTo(cx - doorW / 2, baseY);
+  ctx.lineTo(cx - doorW / 2, baseY - doorH * 0.62);
+  ctx.arc(cx, baseY - doorH * 0.62, doorW / 2, Math.PI, 0);
+  ctx.lineTo(cx + doorW / 2, baseY);
+  ctx.closePath(); ctx.fill();
+  palaceGlowDot(ctx, cx, baseY - doorH * 0.4, w * 0.16, pal.gold, 0.22);
+  ctx.restore();
+}
+/* 遠景：山並み（2層） */
+function palaceFarMountains(ctx, W, horizonY, pal, rnd, snowCaps) {
+  [[pal.far, 0.55, 190], [pal.mid, 0.85, 130]].forEach(layer => {
+    const color = layer[0], alpha = layer[1], amp = layer[2];
+    ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = color;
+    const peaks = [];
+    ctx.beginPath(); ctx.moveTo(-20, horizonY + 4);
+    let x = -20;
+    while (x < W + 20) {
+      const px = x + 90 + rnd() * 150;
+      const py = horizonY - 30 - rnd() * amp;
+      ctx.lineTo(px, py); peaks.push([px, py]);
+      const vx = px + 60 + rnd() * 110;
+      ctx.lineTo(vx, horizonY - 8 - rnd() * amp * 0.3);
+      x = vx;
+    }
+    ctx.lineTo(W + 20, horizonY + 4); ctx.closePath(); ctx.fill();
+    if (snowCaps) {
+      ctx.fillStyle = 'rgba(240,249,255,0.85)';
+      peaks.forEach(p => {
+        if (p[1] > horizonY - amp * 0.55) return;
+        ctx.beginPath();
+        ctx.moveTo(p[0] - 26, p[1] + 34);
+        ctx.lineTo(p[0], p[1]);
+        ctx.lineTo(p[0] + 26, p[1] + 34);
+        ctx.lineTo(p[0] + 10, p[1] + 24);
+        ctx.lineTo(p[0], p[1] + 32);
+        ctx.lineTo(p[0] - 10, p[1] + 24);
+        ctx.closePath(); ctx.fill();
+      });
+    }
+    ctx.restore();
+  });
+}
+/* 遠景：海（水平線・波のきらめき・天体の反射の道） */
+function palaceFarSea(ctx, W, H, horizonY, pal, rnd, reflectX) {
+  const g = ctx.createLinearGradient(0, horizonY, 0, H);
+  g.addColorStop(0, pal.far); g.addColorStop(0.5, pal.mid); g.addColorStop(1, pal.near);
+  ctx.fillStyle = g; ctx.fillRect(0, horizonY, W, H - horizonY);
+  ctx.fillStyle = palaceRgba(pal.accent, 0.35);
+  ctx.fillRect(0, horizonY, W, 2);
+  for (let i = 0; i < 130; i++) {
+    const y = horizonY + 8 + Math.pow(rnd(), 1.6) * (H - horizonY - 30);
+    const len = 14 + rnd() * 60 * ((y - horizonY) / (H - horizonY) + 0.3);
+    ctx.fillStyle = palaceRgba(pal.accent, 0.05 + rnd() * 0.16);
+    ctx.fillRect(rnd() * W, y, len, 2);
+  }
+  if (reflectX != null) {
+    for (let i = 0; i < 46; i++) {
+      const t = i / 46;
+      const y = horizonY + 10 + t * (H - horizonY - 60);
+      const len = 16 + t * 130 * (0.5 + rnd() * 0.8);
+      ctx.fillStyle = palaceRgba(pal.gold, 0.30 * (1 - t) + 0.05);
+      ctx.fillRect(reflectX - len / 2 + (rnd() - 0.5) * 26, y, len, 3);
+    }
+  }
+}
+/* 遠景：森の稜線 */
+function palaceFarForest(ctx, W, horizonY, pal, rnd) {
+  ctx.fillStyle = pal.far;
+  ctx.fillRect(0, horizonY - 26, W, 30);
+  let x = -10;
+  while (x < W + 10) {
+    const h = 90 + rnd() * 130;
+    palacePine(ctx, x, horizonY + 4, h, pal.far);
+    x += 34 + rnd() * 40;
+  }
+  x = 6;
+  while (x < W) {
+    const h = 60 + rnd() * 90;
+    palacePine(ctx, x, horizonY + 26, h, pal.mid);
+    x += 46 + rnd() * 54;
+  }
+}
+/* 天体：月（三日月〜満月） */
+function palaceMoon(ctx, x, y, r, pal, crescent) {
+  palaceGlowDot(ctx, x, y, r * 3.4, pal.accent, 0.30);
+  palaceGlowDot(ctx, x, y, r * 1.9, pal.gold, 0.22);
+  const g = ctx.createRadialGradient(x - r * 0.35, y - r * 0.35, r * 0.1, x, y, r);
+  g.addColorStop(0, '#fffdf2'); g.addColorStop(0.75, '#f7ead0'); g.addColorStop(1, '#e8d5ae');
+  ctx.fillStyle = g;
+  if (crescent) {
+    /* 三日月：外周の弧＋内側の曲線で描く（空を消さない） */
+    ctx.beginPath();
+    ctx.arc(x, y, r, -Math.PI / 2, Math.PI / 2, true);
+    ctx.quadraticCurveTo(x - r * 0.68, y, x, y - r);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = palaceRgba(pal.accent, 0.35); ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(x, y, r, Math.PI * 0.55, Math.PI * 1.45); ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(190,165,120,0.35)';
+    [[-0.3, -0.15, 0.16], [0.25, 0.3, 0.12], [0.4, -0.35, 0.09], [-0.45, 0.35, 0.10]].forEach(c => {
+      ctx.beginPath(); ctx.arc(x + c[0] * r, y + c[1] * r, c[2] * r, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+}
+/* 天体：太陽（光線つき） */
+function palaceSun(ctx, x, y, r, pal, rnd, rays) {
+  palaceGlowDot(ctx, x, y, r * 3.8, pal.gold, 0.42);
+  palaceGlowDot(ctx, x, y, r * 2.0, pal.glow, 0.30);
+  if (rays) {
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(rnd() * Math.PI);
+    ctx.fillStyle = palaceRgba(pal.gold, 0.5);
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      const long = i % 2 === 0;
+      const r1 = r * 1.18, r2 = r * (long ? 1.95 : 1.55), half = 0.10;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a - half) * r1, Math.sin(a - half) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.lineTo(Math.cos(a + half) * r1, Math.sin(a + half) * r1);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+  const g = ctx.createRadialGradient(x - r * 0.3, y - r * 0.3, r * 0.1, x, y, r);
+  g.addColorStop(0, '#fffbe8'); g.addColorStop(0.6, '#fde68a'); g.addColorStop(1, '#f59e0b');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+/* ---------- プロシージャル描画：主役モチーフ ---------- */
+/* env: {cx, cy, s(主役の大きさ), groundY, pal, rnd, theme, W, H} */
+function palaceHeroCat(ctx, e) {
+  const pal = e.pal, s = e.s, cx = e.cx, base = e.groundY;
+  palaceGlowDot(ctx, cx, base - s * 0.52, s * 0.85, pal.glow, 0.30);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.6); ctx.shadowBlur = 22;
+  ctx.fillStyle = pal.near;
+  /* 尻尾（体の前を巻く） */
+  ctx.strokeStyle = pal.near; ctx.lineCap = 'round'; ctx.lineWidth = s * 0.075;
+  ctx.beginPath();
+  ctx.moveTo(cx + s * 0.30, base - s * 0.06);
+  ctx.bezierCurveTo(cx + s * 0.52, base - s * 0.02, cx + s * 0.40, base + s * 0.015, cx + s * 0.05, base + s * 0.01);
+  ctx.bezierCurveTo(cx - s * 0.30, base + s * 0.005, cx - s * 0.48, base - s * 0.03, cx - s * 0.46, base - s * 0.16);
+  ctx.stroke();
+  /* 体（洋梨型） */
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.15, base - s * 0.64);
+  ctx.bezierCurveTo(cx - s * 0.36, base - s * 0.52, cx - s * 0.40, base - s * 0.22, cx - s * 0.36, base);
+  ctx.lineTo(cx + s * 0.36, base);
+  ctx.bezierCurveTo(cx + s * 0.40, base - s * 0.22, cx + s * 0.36, base - s * 0.52, cx + s * 0.15, base - s * 0.64);
+  ctx.quadraticCurveTo(cx, base - s * 0.58, cx - s * 0.15, base - s * 0.64);
+  ctx.closePath(); ctx.fill();
+  /* 頭と耳 */
+  const hy = base - s * 0.80, hr = s * 0.205;
+  [[-1], [1]].forEach(side => {
+    const d = side[0];
+    ctx.beginPath();
+    ctx.moveTo(cx + d * hr * 0.92, hy - hr * 0.55);
+    ctx.lineTo(cx + d * hr * 0.78, hy - hr * 1.55);
+    ctx.lineTo(cx + d * hr * 0.12, hy - hr * 0.92);
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.beginPath(); ctx.arc(cx, hy, hr, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 内耳 */
+  ctx.fillStyle = palaceRgba(pal.glow, 0.75);
+  [[-1], [1]].forEach(side => {
+    const d = side[0];
+    ctx.beginPath();
+    ctx.moveTo(cx + d * hr * 0.72, hy - hr * 0.72);
+    ctx.lineTo(cx + d * hr * 0.68, hy - hr * 1.28);
+    ctx.lineTo(cx + d * hr * 0.30, hy - hr * 0.88);
+    ctx.closePath(); ctx.fill();
+  });
+  /* 胸の白毛と前脚の線 */
+  ctx.fillStyle = palaceRgba(pal.accent, 0.20);
+  ctx.beginPath(); ctx.ellipse(cx, base - s * 0.44, s * 0.10, s * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.4); ctx.lineWidth = 3; ctx.lineCap = 'round';
+  [[-1], [1]].forEach(side => {
+    const d = side[0];
+    ctx.beginPath();
+    ctx.moveTo(cx + d * s * 0.085, base - s * 0.34);
+    ctx.lineTo(cx + d * s * 0.085, base - s * 0.045);
+    ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(cx + d * s * 0.085, base - s * 0.02, s * 0.075, s * 0.028, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  /* 尻尾の縞 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.45); ctx.lineWidth = s * 0.02;
+  [[-0.44, -0.10], [-0.40, -0.045]].forEach(p => {
+    ctx.beginPath();
+    ctx.moveTo(cx + s * (p[0] - 0.02), base + s * p[1]);
+    ctx.lineTo(cx + s * (p[0] + 0.035), base + s * (p[1] + 0.045));
+    ctx.stroke();
+  });
+  /* 目（金に光る）と鼻・ひげ */
+  [[-1], [1]].forEach(side => {
+    const d = side[0];
+    palaceGlowDot(ctx, cx + d * hr * 0.42, hy - hr * 0.05, hr * 0.34, pal.gold, 0.55);
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath(); ctx.ellipse(cx + d * hr * 0.42, hy - hr * 0.05, hr * 0.13, hr * 0.17, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = pal.near;
+    ctx.beginPath(); ctx.ellipse(cx + d * hr * 0.42, hy - hr * 0.05, hr * 0.045, hr * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.fillStyle = palaceRgba(pal.glow, 0.9);
+  ctx.beginPath();
+  ctx.moveTo(cx - hr * 0.09, hy + hr * 0.34);
+  ctx.lineTo(cx + hr * 0.09, hy + hr * 0.34);
+  ctx.lineTo(cx, hy + hr * 0.48);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.55); ctx.lineWidth = 2;
+  [[-1], [1]].forEach(side => {
+    const d = side[0];
+    for (let i = 0; i < 3; i++) {
+      ctx.beginPath();
+      ctx.moveTo(cx + d * hr * 0.55, hy + hr * (0.30 + i * 0.12));
+      ctx.quadraticCurveTo(cx + d * hr * 1.15, hy + hr * (0.22 + i * 0.16), cx + d * hr * 1.55, hy + hr * (0.16 + i * 0.20));
+      ctx.stroke();
+    }
+  });
+  /* 首輪と鈴 */
+  ctx.strokeStyle = palaceRgba(pal.glow, 0.9); ctx.lineWidth = s * 0.028;
+  ctx.beginPath(); ctx.arc(cx, hy + hr * 0.72, hr * 0.92, Math.PI * 0.18, Math.PI * 0.82); ctx.stroke();
+  palaceGlowDot(ctx, cx, hy + hr * 1.62, s * 0.07, pal.gold, 0.6);
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx, hy + hr * 1.62, s * 0.032, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function palaceHeroDragon(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, W = e.W;
+  const pts = [
+    [W * 0.24, e.cy + 40], [W * 0.40, e.cy - 150], [W * 0.58, e.cy - 60],
+    [W * 0.72, e.cy + 110], [W * 0.84, e.cy - 30], [W * 0.80, e.cy - 170]
+  ];
+  palaceGlowDot(ctx, W * 0.52, e.cy - 30, 360, pal.glow, 0.26);
+  ctx.save();
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  /* 体：頭側から尾へ細くなる蛇行 */
+  const spine = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    for (let t = 0; t < 1; t += 0.08) {
+      const p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const t2 = t * t, t3 = t2 * t;
+      spine.push([
+        0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+        0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3)
+      ]);
+    }
+  }
+  spine.push(pts[pts.length - 1]);
+  ctx.shadowColor = palaceRgba(pal.glow, 0.55); ctx.shadowBlur = 20;
+  for (let i = 0; i < spine.length - 1; i++) {
+    const f = i / (spine.length - 1);
+    ctx.strokeStyle = pal.near;
+    ctx.lineWidth = 54 * (1 - f * 0.82) + 4;
+    ctx.beginPath(); ctx.moveTo(spine[i][0], spine[i][1]); ctx.lineTo(spine[i + 1][0], spine[i + 1][1]); ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  /* 腹の光の線と背びれ */
+  for (let i = 2; i < spine.length - 2; i += 2) {
+    const f = i / (spine.length - 1);
+    const wdt = 54 * (1 - f * 0.82) + 4;
+    const dx = spine[i + 1][0] - spine[i - 1][0], dy = spine[i + 1][1] - spine[i - 1][1];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len, ny = dx / len;
+    ctx.fillStyle = palaceRgba(pal.glow, 0.75);
+    ctx.beginPath();
+    ctx.moveTo(spine[i][0] - nx * wdt * 0.42, spine[i][1] - ny * wdt * 0.42);
+    ctx.lineTo(spine[i][0] - nx * (wdt * 0.42 + 26 * (1 - f)), spine[i][1] - ny * (wdt * 0.42 + 26 * (1 - f)));
+    ctx.lineTo(spine[i][0] - nx * wdt * 0.42 + dx / len * 16, spine[i][1] - ny * wdt * 0.42 + dy / len * 16);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = palaceRgba(pal.accent, 0.5); ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(spine[i][0] + nx * wdt * 0.30, spine[i][1] + ny * wdt * 0.30);
+    ctx.lineTo(spine[i + 1][0] + nx * wdt * 0.30, spine[i + 1][1] + ny * wdt * 0.30);
     ctx.stroke();
   }
-  ctx.globalAlpha = 1;
-  ctx.font = 'bold 120px serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillStyle = pal[3];
-  ctx.shadowColor = pal[2]; ctx.shadowBlur = 30;
-  ctx.fillText(S.persona === 'numenos' ? '✦' : '♛', size / 2, size / 2);
+  /* 翼（中腹から大きく） */
+  const wx = W * 0.56, wy = e.cy - 70;
+  ctx.fillStyle = palaceRgba(pal.mid, 0.95);
+  ctx.strokeStyle = palaceRgba(pal.glow, 0.8); ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(wx, wy);
+  ctx.quadraticCurveTo(wx + 60, wy - 210, wx + 230, wy - 260);
+  ctx.quadraticCurveTo(wx + 170, wy - 170, wx + 215, wy - 105);
+  ctx.quadraticCurveTo(wx + 140, wy - 120, wx + 150, wy - 45);
+  ctx.quadraticCurveTo(wx + 80, wy - 70, wx, wy);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  /* 頭 */
+  const hx = pts[0][0], hy = pts[0][1];
+  ctx.save();
+  ctx.translate(hx, hy); ctx.scale(1.32, 1.32); ctx.translate(-hx, -hy);
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(hx + 46, hy - 34);
+  ctx.quadraticCurveTo(hx - 30, hy - 52, hx - 78, hy - 18);
+  ctx.quadraticCurveTo(hx - 104, hy + 2, hx - 82, hy + 16);
+  ctx.quadraticCurveTo(hx - 40, hy + 30, hx + 10, hy + 34);
+  ctx.quadraticCurveTo(hx + 52, hy + 26, hx + 46, hy - 34);
+  ctx.closePath(); ctx.fill();
+  /* 角とたてがみ */
+  ctx.strokeStyle = pal.gold; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  [[0, 0], [26, 10]].forEach(off => {
+    ctx.beginPath();
+    ctx.moveTo(hx + 18 + off[0], hy - 40 + off[1]);
+    ctx.quadraticCurveTo(hx + 66 + off[0], hy - 92 + off[1], hx + 118 + off[0], hy - 96 + off[1]);
+    ctx.stroke();
+  });
+  ctx.fillStyle = palaceRgba(pal.glow, 0.85);
+  for (let i = 0; i < 5; i++) {
+    const mx = hx + 30 + i * 20, my = hy - 34 + i * 14;
+    ctx.beginPath();
+    ctx.moveTo(mx, my); ctx.lineTo(mx + 34, my - 26 + i * 4); ctx.lineTo(mx + 12, my + 14);
+    ctx.closePath(); ctx.fill();
+  }
+  /* ひげ・目・牙 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.9); ctx.lineWidth = 3.5;
+  [[-6, 6, -120, 40], [-2, 16, -104, 74]].forEach(wk => {
+    ctx.beginPath();
+    ctx.moveTo(hx - 84 + wk[0], hy + wk[1]);
+    ctx.quadraticCurveTo(hx + wk[2] * 0.6, hy + wk[3] * 0.4, hx + wk[2], hy + wk[3]);
+    ctx.stroke();
+  });
+  palaceGlowDot(ctx, hx - 34, hy - 16, 26, pal.gold, 0.7);
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(hx - 34, hy - 16, 7, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  [[-78, 14], [-58, 20]].forEach(tk => {
+    ctx.beginPath();
+    ctx.moveTo(hx + tk[0], hy + tk[1]); ctx.lineTo(hx + tk[0] + 9, hy + tk[1]); ctx.lineTo(hx + tk[0] + 4, hy + tk[1] + 15);
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+  /* 宝珠 */
+  const px = hx - 130, py = hy + 118;
+  palaceGlowDot(ctx, px, py, 92, pal.gold, 0.55);
+  const pg = ctx.createRadialGradient(px - 12, py - 12, 4, px, py, 40);
+  pg.addColorStop(0, '#fffbe8'); pg.addColorStop(0.6, pal.gold); pg.addColorStop(1, pal.glow);
+  ctx.fillStyle = pg;
+  ctx.beginPath(); ctx.arc(px, py, 38, 0, Math.PI * 2); ctx.fill();
+  palaceSparkle(ctx, px + 30, py - 34, 22, '#ffffff', 0.9);
+  /* 尾の房 */
+  const tp = pts[pts.length - 1];
+  ctx.fillStyle = palaceRgba(pal.glow, 0.85);
+  for (let i = 0; i < 4; i++) {
+    const a = -0.6 + i * 0.42;
+    ctx.beginPath();
+    ctx.moveTo(tp[0], tp[1]);
+    ctx.lineTo(tp[0] + Math.cos(a) * 64, tp[1] + Math.sin(a) * 64 - 18);
+    ctx.lineTo(tp[0] + 14, tp[1] + 12);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceHeroWave(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, W = e.W, base = e.groundY + 90;
+  palaceGlowDot(ctx, W * 0.42, e.cy - 60, 380, pal.glow, 0.28);
+  const g = ctx.createLinearGradient(0, e.cy - 260, 0, base);
+  g.addColorStop(0, pal.sky[3]); g.addColorStop(0.45, pal.far); g.addColorStop(1, pal.mid);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 24;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.06, base);
+  ctx.bezierCurveTo(W * 0.10, e.cy + 60, W * 0.20, e.cy - 230, W * 0.42, e.cy - 268);
+  ctx.bezierCurveTo(W * 0.62, e.cy - 300, W * 0.78, e.cy - 210, W * 0.74, e.cy - 110);
+  ctx.bezierCurveTo(W * 0.71, e.cy - 30, W * 0.58, e.cy + 6, W * 0.50, e.cy - 44);
+  ctx.bezierCurveTo(W * 0.44, e.cy - 82, W * 0.52, e.cy - 128, W * 0.60, e.cy - 118);
+  ctx.bezierCurveTo(W * 0.66, e.cy - 60, W * 0.80, e.cy + 60, W * 0.88, base);
+  ctx.closePath(); ctx.fill();
   ctx.shadowBlur = 0;
-  ctx.font = '16px sans-serif'; ctx.fillStyle = 'rgba(255,255,255,.85)';
-  const label = theme.length > 22 ? theme.slice(0, 22) + '…' : theme;
-  ctx.fillText('『' + label + '』', size / 2, size - 34);
-  return cv.toDataURL('image/png');
+  /* 波の筋 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.4); ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const t = i / 6;
+    ctx.beginPath();
+    ctx.moveTo(W * (0.14 + t * 0.10), base - 30 - t * 60);
+    ctx.bezierCurveTo(W * (0.20 + t * 0.08), e.cy + 40 - t * 130, W * (0.30 + t * 0.10), e.cy - 150 - t * 60, W * (0.46 + t * 0.10), e.cy - 205 - t * 34);
+    ctx.stroke();
+  }
+  /* 泡立つ波頭（白い爪） */
+  const crest = [];
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14;
+    const x = W * (0.30 + t * 0.46);
+    const y = e.cy - 252 + Math.sin(t * Math.PI) * -34 + t * t * 130;
+    crest.push([x, y]);
+  }
+  ctx.fillStyle = 'rgba(248,252,255,0.95)';
+  crest.forEach((p, i) => {
+    const r = 15 + Math.sin(i * 1.7) * 7 + rnd() * 9;
+    ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(p[0] + r * 0.9, p[1] + r * 0.75, r * 0.55, 0, Math.PI * 2); ctx.fill();
+  });
+  /* 巻き込む内側の泡 */
+  ctx.fillStyle = 'rgba(240,250,255,0.9)';
+  for (let i = 0; i < 12; i++) {
+    const a = Math.PI * (0.15 + i * 0.11);
+    const rr = 92 - i * 4.5;
+    ctx.beginPath();
+    ctx.arc(W * 0.575 + Math.cos(a) * rr, e.cy - 88 + Math.sin(a) * rr * 0.82, 11 - i * 0.55, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  /* しぶき */
+  for (let i = 0; i < 70; i++) {
+    const p = crest[Math.floor(rnd() * crest.length)];
+    const x = p[0] + (rnd() - 0.3) * 150, y = p[1] - rnd() * 90 + 20;
+    ctx.fillStyle = 'rgba(240,250,255,' + (0.35 + rnd() * 0.6) + ')';
+    ctx.beginPath(); ctx.arc(x, y, 1.6 + rnd() * 4.2, 0, Math.PI * 2); ctx.fill();
+  }
+  /* 小さな副波 */
+  ctx.fillStyle = pal.mid;
+  ctx.beginPath();
+  ctx.moveTo(W * 0.62, base);
+  ctx.quadraticCurveTo(W * 0.76, base - 120, W * 0.92, base - 66);
+  ctx.quadraticCurveTo(W * 0.98, base - 40, W * 1.0, base);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(248,252,255,0.9)';
+  for (let i = 0; i < 7; i++) {
+    ctx.beginPath(); ctx.arc(W * (0.72 + i * 0.035), base - 96 + Math.abs(i - 3) * 9, 9 + rnd() * 6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceHeroShip(ctx, e) {
+  const pal = e.pal, cx = e.cx, waterY = e.groundY + 60, s = e.s;
+  palaceGlowDot(ctx, cx, waterY - s * 0.45, s * 0.8, pal.glow, 0.28);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 18;
+  /* 帆（後ろのマストから） */
+  const sail = (mx, topY, w, h, flip, shade) => {
+    const g = ctx.createLinearGradient(mx, topY, mx + flip * w, topY + h);
+    g.addColorStop(0, palaceRgba(shade ? pal.glow : pal.accent, 0.96));
+    g.addColorStop(1, palaceRgba(shade ? pal.far : pal.glow, 0.88));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(mx, topY);
+    ctx.quadraticCurveTo(mx + flip * w * 1.15, topY + h * 0.45, mx + flip * w * 0.82, topY + h);
+    ctx.lineTo(mx, topY + h * 0.92);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = palaceRgba(pal.near, 0.30); ctx.lineWidth = 2.5;
+    [0.34, 0.62].forEach(t => {
+      ctx.beginPath();
+      ctx.moveTo(mx, topY + h * t);
+      ctx.quadraticCurveTo(mx + flip * w * 0.62, topY + h * (t + 0.05), mx + flip * w * (0.98 - t * 0.28), topY + h * (t + 0.10));
+      ctx.stroke();
+    });
+  };
+  sail(cx + s * 0.24, waterY - s * 0.86, s * 0.26, s * 0.44, 1, true);
+  sail(cx - s * 0.02, waterY - s * 1.02, s * 0.34, s * 0.56, 1, false);
+  sail(cx - s * 0.02, waterY - s * 1.02, s * 0.20, s * 0.50, -1, true);
+  ctx.shadowBlur = 0;
+  /* マストと索具 */
+  ctx.strokeStyle = pal.near; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  [[cx - s * 0.02, waterY - s * 1.06], [cx + s * 0.24, waterY - s * 0.90]].forEach(m => {
+    ctx.beginPath(); ctx.moveTo(m[0], waterY - s * 0.16); ctx.lineTo(m[0], m[1]); ctx.stroke();
+  });
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.55); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx - s * 0.02, waterY - s * 1.04); ctx.lineTo(cx - s * 0.46, waterY - s * 0.20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + s * 0.24, waterY - s * 0.88); ctx.lineTo(cx + s * 0.48, waterY - s * 0.22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx - s * 0.02, waterY - s * 1.04); ctx.lineTo(cx + s * 0.24, waterY - s * 0.88); ctx.stroke();
+  /* 旗 */
+  ctx.fillStyle = pal.glow;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.02, waterY - s * 1.06);
+  ctx.quadraticCurveTo(cx + s * 0.10, waterY - s * 1.03, cx + s * 0.17, waterY - s * 0.99);
+  ctx.quadraticCurveTo(cx + s * 0.08, waterY - s * 0.96, cx - s * 0.02, waterY - s * 0.96);
+  ctx.closePath(); ctx.fill();
+  /* 船体 */
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.50, waterY - s * 0.24);
+  ctx.quadraticCurveTo(cx - s * 0.44, waterY - s * 0.02, cx - s * 0.28, waterY + s * 0.03);
+  ctx.lineTo(cx + s * 0.34, waterY + s * 0.03);
+  ctx.quadraticCurveTo(cx + s * 0.50, waterY - s * 0.06, cx + s * 0.54, waterY - s * 0.30);
+  ctx.quadraticCurveTo(cx + s * 0.30, waterY - s * 0.20, cx, waterY - s * 0.19);
+  ctx.quadraticCurveTo(cx - s * 0.32, waterY - s * 0.20, cx - s * 0.50, waterY - s * 0.24);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = pal.gold; ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.48, waterY - s * 0.20);
+  ctx.quadraticCurveTo(cx, waterY - s * 0.13, cx + s * 0.52, waterY - s * 0.26);
+  ctx.stroke();
+  /* 船窓とランタン */
+  for (let i = 0; i < 5; i++) {
+    const x = cx - s * 0.30 + i * s * 0.15;
+    palaceGlowDot(ctx, x, waterY - s * 0.08, 20, pal.gold, 0.5);
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath(); ctx.arc(x, waterY - s * 0.08, 6, 0, Math.PI * 2); ctx.fill();
+  }
+  palaceGlowDot(ctx, cx + s * 0.52, waterY - s * 0.34, 44, pal.gold, 0.65);
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx + s * 0.52, waterY - s * 0.34, 9, 0, Math.PI * 2); ctx.fill();
+  /* 波しぶき */
+  ctx.fillStyle = 'rgba(240,250,255,0.85)';
+  for (let i = 0; i < 16; i++) {
+    const x = cx - s * 0.52 + e.rnd() * s * 1.1;
+    ctx.beginPath(); ctx.arc(x, waterY + s * 0.045 + e.rnd() * 8, 4 + e.rnd() * 8, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+
+function palaceBlossom(ctx, x, y, r, color, center) {
+  ctx.fillStyle = color;
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+    ctx.beginPath();
+    ctx.ellipse(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62, r * 0.58, r * 0.42, a, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = center;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.26, 0, Math.PI * 2); ctx.fill();
+}
+function palaceHeroSakura(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, W = e.W;
+  palaceGlowDot(ctx, W * 0.62, e.cy - 120, 360, '#f9a8d4', 0.30);
+  ctx.save();
+  ctx.lineCap = 'round';
+  /* 枝（右上から画面を横切る） */
+  const branch = (x1, y1, x2, y2, wdt, bend) => {
+    ctx.strokeStyle = pal.near; ctx.lineWidth = wdt;
+    ctx.beginPath(); ctx.moveTo(x1, y1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, (y1 + y2) / 2 + bend, x2, y2);
+    ctx.stroke();
+  };
+  branch(W * 1.02, e.cy - 330, W * 0.30, e.cy - 130, 34, 60);
+  branch(W * 0.78, e.cy - 252, W * 0.52, e.cy - 330, 18, -30);
+  branch(W * 0.56, e.cy - 196, W * 0.34, e.cy - 300, 14, -24);
+  branch(W * 0.40, e.cy - 158, W * 0.16, e.cy - 210, 11, -14);
+  branch(W * 0.88, e.cy - 288, W * 0.72, e.cy - 150, 13, 26);
+  /* 花の房 */
+  const pinks = ['#fbcfe8', '#f9a8d4', '#f472b6', '#fdf2f8'];
+  const clusters = [
+    [0.94, -300], [0.82, -262], [0.70, -228], [0.58, -196], [0.46, -172], [0.34, -148],
+    [0.60, -318], [0.50, -292], [0.40, -282], [0.24, -204], [0.76, -168], [0.88, -196]
+  ];
+  clusters.forEach(c => {
+    const bx = W * c[0], by = e.cy + c[1];
+    for (let i = 0; i < 9; i++) {
+      const x = bx + (rnd() - 0.5) * 120, y = by + (rnd() - 0.5) * 84;
+      palaceBlossom(ctx, x, y, 17 + rnd() * 20, pinks[Math.floor(rnd() * pinks.length)], pal.gold);
+    }
+  });
+  ctx.restore();
+}
+function palaceHeroFlower(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 70, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.85, pal.glow, 0.32);
+  ctx.save();
+  /* 茎と葉 */
+  ctx.strokeStyle = pal.mid; ctx.lineWidth = 13; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy + s * 0.18);
+  ctx.quadraticCurveTo(cx - 26, cy + s * 0.55, cx + 8, e.groundY + 30); ctx.stroke();
+  [[-1, 0.52], [1, 0.66]].forEach(lf => {
+    const d = lf[0], ly = cy + s * lf[1];
+    ctx.fillStyle = pal.mid;
+    ctx.beginPath();
+    ctx.moveTo(cx, ly);
+    ctx.quadraticCurveTo(cx + d * s * 0.34, ly - s * 0.16, cx + d * s * 0.44, ly + s * 0.02);
+    ctx.quadraticCurveTo(cx + d * s * 0.20, ly + s * 0.10, cx, ly + s * 0.06);
+    ctx.closePath(); ctx.fill();
+  });
+  /* 花びら（外→内） */
+  const petalLayer = (n, len, wid, colA, colB, rot) => {
+    for (let i = 0; i < n; i++) {
+      const a = rot + (i / n) * Math.PI * 2;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+      const g = ctx.createLinearGradient(0, 0, 0, -len);
+      g.addColorStop(0, colA); g.addColorStop(1, colB);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-wid, -len * 0.35, -wid * 0.7, -len * 0.85, 0, -len);
+      ctx.bezierCurveTo(wid * 0.7, -len * 0.85, wid, -len * 0.35, 0, 0);
+      ctx.fill();
+      ctx.strokeStyle = palaceRgba(pal.accent, 0.35); ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(0, -len * 0.12); ctx.lineTo(0, -len * 0.9); ctx.stroke();
+      ctx.restore();
+    }
+  };
+  petalLayer(9, s * 0.52, s * 0.17, pal.glow, pal.accent, rnd() * 0.4);
+  petalLayer(7, s * 0.38, s * 0.14, pal.accent, '#ffffff', 0.35 + rnd() * 0.3);
+  /* 花芯 */
+  const cg = ctx.createRadialGradient(cx - 14, cy - 14, 6, cx, cy, s * 0.15);
+  cg.addColorStop(0, '#fff7d6'); cg.addColorStop(1, pal.gold);
+  ctx.fillStyle = cg;
+  ctx.beginPath(); ctx.arc(cx, cy, s * 0.145, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = palaceRgba(pal.near, 0.35);
+  for (let i = 0; i < 26; i++) {
+    const a = rnd() * Math.PI * 2, r = rnd() * s * 0.11;
+    ctx.beginPath(); ctx.arc(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3.4, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceSnowflake(ctx, x, y, r, color, alpha) {
+  ctx.save();
+  ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate((i / 6) * Math.PI * 2);
+    ctx.lineWidth = Math.max(2, r * 0.055);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -r); ctx.stroke();
+    [0.38, 0.62, 0.84].forEach(t => {
+      const bl = r * 0.30 * (1 - t * 0.55);
+      ctx.lineWidth = Math.max(1.6, r * 0.04);
+      ctx.beginPath();
+      ctx.moveTo(0, -r * t); ctx.lineTo(-bl * 0.7, -r * t - bl * 0.7);
+      ctx.moveTo(0, -r * t); ctx.lineTo(bl * 0.7, -r * t - bl * 0.7);
+      ctx.stroke();
+    });
+    ctx.restore();
+  }
+  ctx.fillStyle = color;
+  ctx.beginPath(); ctx.arc(x, y, r * 0.09, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function palaceHeroSnow(ctx, e) {
+  const pal = e.pal, rnd = e.rnd;
+  if (/だるま/.test(e.theme)) {
+    const cx = e.cx, base = e.groundY + 40, s = e.s;
+    palaceGlowDot(ctx, cx, base - s * 0.5, s * 0.8, '#bae6fd', 0.35);
+    ctx.save();
+    ctx.shadowColor = 'rgba(186,230,253,0.7)'; ctx.shadowBlur = 24;
+    const snowGrad = (y, r) => {
+      const g = ctx.createRadialGradient(cx - r * 0.35, y - r * 0.35, r * 0.15, cx, y, r);
+      g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c7d8ee');
+      return g;
+    };
+    ctx.fillStyle = snowGrad(base - s * 0.26, s * 0.34);
+    ctx.beginPath(); ctx.arc(cx, base - s * 0.26, s * 0.34, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = snowGrad(base - s * 0.72, s * 0.24);
+    ctx.beginPath(); ctx.arc(cx, base - s * 0.72, s * 0.24, 0, Math.PI * 2); ctx.fill();
+    ctx.shadowBlur = 0;
+    /* 枝の腕 */
+    ctx.strokeStyle = pal.near; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    [[-1], [1]].forEach(sd => {
+      const d = sd[0];
+      ctx.beginPath(); ctx.moveTo(cx + d * s * 0.26, base - s * 0.48);
+      ctx.lineTo(cx + d * s * 0.52, base - s * 0.68); ctx.stroke();
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(cx + d * s * 0.44, base - s * 0.61);
+      ctx.lineTo(cx + d * s * 0.56, base - s * 0.58); ctx.stroke();
+      ctx.lineWidth = 9;
+    });
+    /* 顔・マフラー・ボタン */
+    ctx.fillStyle = pal.near;
+    [[-0.085], [0.085]].forEach(off => {
+      ctx.beginPath(); ctx.arc(cx + s * off[0], base - s * 0.77, 8, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = '#f59e0b';
+    ctx.beginPath();
+    ctx.moveTo(cx, base - s * 0.72); ctx.lineTo(cx + s * 0.20, base - s * 0.69); ctx.lineTo(cx, base - s * 0.66);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = pal.glow;
+    ctx.beginPath(); ctx.ellipse(cx, base - s * 0.53, s * 0.20, s * 0.055, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(cx + s * 0.10, base - s * 0.53, s * 0.09, s * 0.22);
+    ctx.fillStyle = pal.near;
+    [0.40, 0.27, 0.14].forEach(t => {
+      ctx.beginPath(); ctx.arc(cx, base - s * t, 7.5, 0, Math.PI * 2); ctx.fill();
+    });
+    /* 帽子 */
+    ctx.fillStyle = pal.near;
+    ctx.beginPath(); ctx.ellipse(cx, base - s * 0.93, s * 0.21, s * 0.045, -0.06, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(cx - s * 0.13, base - s * 1.12, s * 0.26, s * 0.20);
+    ctx.fillStyle = pal.glow;
+    ctx.fillRect(cx - s * 0.13, base - s * 0.97, s * 0.26, s * 0.05);
+    ctx.restore();
+    palaceSnowflake(ctx, e.W * 0.20, e.cy - 210, 62, '#e0f2fe', 0.9);
+    palaceSnowflake(ctx, e.W * 0.82, e.cy - 150, 46, '#e0f2fe', 0.8);
+    return;
+  }
+  palaceGlowDot(ctx, e.cx, e.cy - 90, 340, '#bae6fd', 0.38);
+  palaceSnowflake(ctx, e.cx, e.cy - 90, 215, '#f0f9ff', 0.98);
+  palaceSnowflake(ctx, e.W * 0.18, e.cy - 250, 74, '#e0f2fe', 0.85);
+  palaceSnowflake(ctx, e.W * 0.84, e.cy - 190, 56, '#e0f2fe', 0.8);
+  palaceSnowflake(ctx, e.W * 0.76, e.cy + 60, 40, '#e0f2fe', 0.7);
+  palaceSnowflake(ctx, e.W * 0.24, e.cy + 90, 34, '#e0f2fe', 0.65);
+}
+function palaceHeroRain(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 40, s = e.s;
+  palaceGlowDot(ctx, cx, cy - s * 0.2, s * 0.85, pal.glow, 0.30);
+  ctx.save();
+  /* 傘 */
+  const uw = s * 0.62, uy = cy - s * 0.18;
+  const g = ctx.createLinearGradient(cx - uw, uy - s * 0.4, cx + uw, uy);
+  g.addColorStop(0, pal.glow); g.addColorStop(0.5, pal.accent); g.addColorStop(1, pal.glow);
+  ctx.shadowColor = palaceRgba(pal.glow, 0.55); ctx.shadowBlur = 22;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(cx - uw, uy);
+  ctx.bezierCurveTo(cx - uw * 0.92, uy - s * 0.46, cx - uw * 0.4, uy - s * 0.58, cx, uy - s * 0.58);
+  ctx.bezierCurveTo(cx + uw * 0.4, uy - s * 0.58, cx + uw * 0.92, uy - s * 0.46, cx + uw, uy);
+  const scallops = 6;
+  for (let i = 0; i < scallops; i++) {
+    const x1 = cx + uw - (2 * uw / scallops) * i;
+    const x2 = cx + uw - (2 * uw / scallops) * (i + 1);
+    ctx.quadraticCurveTo((x1 + x2) / 2, uy - s * 0.075, x2, uy);
+  }
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 傘の骨 */
+  ctx.strokeStyle = palaceRgba(pal.near, 0.35); ctx.lineWidth = 3;
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath(); ctx.moveTo(cx, uy - s * 0.57);
+    ctx.quadraticCurveTo(cx + i * uw * 0.30, uy - s * 0.40, cx + i * uw * 0.42, uy - s * 0.02);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = pal.gold; ctx.lineWidth = 6; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, uy - s * 0.58); ctx.lineTo(cx, uy - s * 0.68); ctx.stroke();
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx, uy - s * 0.70, 8, 0, Math.PI * 2); ctx.fill();
+  /* 柄 */
+  ctx.strokeStyle = pal.near; ctx.lineWidth = 10;
+  ctx.beginPath(); ctx.moveTo(cx, uy - s * 0.10); ctx.lineTo(cx, e.groundY - s * 0.10); ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx + s * 0.055, e.groundY - s * 0.10, s * 0.055, Math.PI, Math.PI * 2.15); ctx.stroke();
+  /* 縁から落ちる雫 */
+  ctx.fillStyle = palaceRgba(pal.accent, 0.9);
+  for (let i = 0; i < 22; i++) {
+    const x = cx - uw + rnd() * uw * 2;
+    const y = uy + 14 + rnd() * s * 0.30;
+    ctx.beginPath(); ctx.ellipse(x, y, 3.2, 6.5, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  /* 水たまりの波紋 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.55); ctx.lineWidth = 2.5;
+  for (let i = 0; i < 7; i++) {
+    const x = cx + (rnd() - 0.5) * s * 1.5, y = e.groundY + 26 + rnd() * 60;
+    const r = 22 + rnd() * 46;
+    ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.26, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.ellipse(x, y, r * 0.55, r * 0.15, 0, 0, Math.PI * 2); ctx.stroke();
+  }
+  ctx.restore();
+}
+function palaceHeroRainbow(ctx, e) {
+  const pal = e.pal, cx = e.cx, baseY = e.groundY + 30;
+  const cols = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#38bdf8', '#818cf8', '#e879f9'];
+  ctx.save();
+  cols.forEach((c, i) => {
+    ctx.strokeStyle = palaceRgba(c, 0.78);
+    ctx.lineWidth = 30;
+    ctx.beginPath(); ctx.arc(cx, baseY, 400 - i * 31, Math.PI, Math.PI * 2); ctx.stroke();
+  });
+  /* 両端の雲 */
+  const cloud = (x, y, s) => {
+    ctx.fillStyle = 'rgba(248,250,255,0.92)';
+    [[0, 0, 1], [-0.75, 0.18, 0.72], [0.75, 0.18, 0.78], [-0.35, -0.28, 0.66], [0.38, -0.3, 0.7]].forEach(p => {
+      ctx.beginPath(); ctx.arc(x + p[0] * s, y + p[1] * s, s * 0.52 * p[2], 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillRect(x - s * 1.05, y, s * 2.1, s * 0.42);
+  };
+  cloud(cx - 400, baseY - 16, 74);
+  cloud(cx + 400, baseY - 16, 80);
+  ctx.restore();
+}
+function palaceHeroFlame(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, base = e.groundY + 30, s = e.s;
+  palaceGlowDot(ctx, cx, base - s * 0.45, s * 0.95, '#fb923c', 0.45);
+  ctx.save();
+  const flame = (w, h, sway, colA, colB) => {
+    const g = ctx.createLinearGradient(0, base, 0, base - h);
+    g.addColorStop(0, colA); g.addColorStop(1, colB);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(cx - w / 2, base);
+    ctx.bezierCurveTo(cx - w * 0.62, base - h * 0.38, cx - w * 0.16 + sway, base - h * 0.62, cx + sway * 1.6, base - h);
+    ctx.bezierCurveTo(cx + w * 0.30 + sway, base - h * 0.66, cx + w * 0.62, base - h * 0.36, cx + w / 2, base);
+    ctx.quadraticCurveTo(cx, base + h * 0.06, cx - w / 2, base);
+    ctx.closePath(); ctx.fill();
+  };
+  ctx.shadowColor = 'rgba(251,146,60,0.8)'; ctx.shadowBlur = 34;
+  flame(s * 0.78, s * 1.06, 26, '#dc2626', '#f97316');
+  flame(s * 0.56, s * 0.84, -14, '#f97316', '#fbbf24');
+  flame(s * 0.34, s * 0.58, 10, '#fbbf24', '#fef3c7');
+  ctx.shadowBlur = 0;
+  /* 薪と火の粉 */
+  ctx.strokeStyle = pal.near; ctx.lineWidth = 17; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - s * 0.30, base + 16); ctx.lineTo(cx + s * 0.24, base - 6); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx + s * 0.30, base + 16); ctx.lineTo(cx - s * 0.22, base - 8); ctx.stroke();
+  for (let i = 0; i < 46; i++) {
+    const x = cx + (rnd() - 0.5) * s * 0.9;
+    const y = base - rnd() * s * 1.25;
+    ctx.fillStyle = 'rgba(253,224,171,' + (0.4 + rnd() * 0.6) + ')';
+    ctx.beginPath(); ctx.arc(x, y, 1.8 + rnd() * 3.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceHeroCrystal(ctx, e) {
+  const pal = e.pal, cx = e.cx, base = e.groundY + 40, s = e.s;
+  palaceGlowDot(ctx, cx, base - s * 0.5, s * 0.9, pal.glow, 0.4);
+  ctx.save();
+  const shard = (x, h, w, lean) => {
+    const tipX = x + lean, tipY = base - h;
+    const facets = [
+      [[x - w / 2, base], [tipX, tipY], [x, base - h * 0.30], palaceRgba(pal.accent, 0.92)],
+      [[x + w / 2, base], [tipX, tipY], [x, base - h * 0.30], palaceRgba(pal.glow, 0.85)],
+      [[x - w / 2, base], [x, base - h * 0.30], [x, base], palaceRgba(pal.far, 0.95)],
+      [[x + w / 2, base], [x, base - h * 0.30], [x, base], palaceRgba(pal.mid, 0.95)]
+    ];
+    ctx.shadowColor = palaceRgba(pal.glow, 0.65); ctx.shadowBlur = 20;
+    facets.forEach(f => {
+      ctx.fillStyle = f[3];
+      ctx.beginPath();
+      ctx.moveTo(f[0][0], f[0][1]); ctx.lineTo(f[1][0], f[1][1]); ctx.lineTo(f[2][0], f[2][1]);
+      ctx.closePath(); ctx.fill();
+    });
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = palaceRgba('#ffffff', 0.75); ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(x, base - h * 0.30); ctx.stroke();
+  };
+  shard(cx - s * 0.34, s * 0.62, s * 0.30, -s * 0.10);
+  shard(cx + s * 0.36, s * 0.74, s * 0.34, s * 0.12);
+  shard(cx, s * 1.08, s * 0.46, s * 0.03);
+  shard(cx - s * 0.58, s * 0.36, s * 0.20, -s * 0.08);
+  shard(cx + s * 0.60, s * 0.30, s * 0.18, s * 0.07);
+  palaceSparkle(ctx, cx + s * 0.05, base - s * 1.02, 30, '#ffffff', 0.95);
+  palaceSparkle(ctx, cx - s * 0.42, base - s * 0.66, 18, pal.accent, 0.9);
+  palaceSparkle(ctx, cx + s * 0.50, base - s * 0.80, 15, '#ffffff', 0.85);
+  ctx.restore();
+}
+
+function palaceHeroKey(ctx, e) {
+  const pal = e.pal, cx = e.cx, cy = e.cy - 30, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.85, pal.gold, 0.38);
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(-0.62);
+  const goldGrad = ctx.createLinearGradient(-s * 0.5, -s * 0.3, s * 0.5, s * 0.3);
+  goldGrad.addColorStop(0, '#fef3c7'); goldGrad.addColorStop(0.45, pal.gold); goldGrad.addColorStop(1, '#b45309');
+  ctx.shadowColor = palaceRgba(pal.gold, 0.7); ctx.shadowBlur = 26;
+  /* 持ち手（輪） */
+  ctx.strokeStyle = goldGrad; ctx.lineWidth = s * 0.085;
+  ctx.beginPath(); ctx.arc(-s * 0.34, 0, s * 0.21, 0, Math.PI * 2); ctx.stroke();
+  ctx.lineWidth = s * 0.035;
+  ctx.beginPath(); ctx.arc(-s * 0.34, 0, s * 0.115, 0, Math.PI * 2); ctx.stroke();
+  /* 輪の飾り玉 */
+  ctx.fillStyle = pal.glow;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    ctx.beginPath();
+    ctx.arc(-s * 0.34 + Math.cos(a) * s * 0.21, Math.sin(a) * s * 0.21, s * 0.035, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  /* 軸 */
+  ctx.fillStyle = goldGrad;
+  ctx.fillRect(-s * 0.16, -s * 0.038, s * 0.68, s * 0.076);
+  /* つば（襟） */
+  ctx.fillRect(s * 0.02, -s * 0.085, s * 0.055, s * 0.17);
+  ctx.fillRect(s * 0.30, -s * 0.075, s * 0.045, s * 0.15);
+  /* 歯 */
+  ctx.fillRect(s * 0.40, s * 0.03, s * 0.075, s * 0.17);
+  ctx.fillRect(s * 0.50, s * 0.03, s * 0.06, s * 0.12);
+  ctx.shadowBlur = 0;
+  /* 軸の光沢 */
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  ctx.fillRect(-s * 0.16, -s * 0.038, s * 0.68, s * 0.022);
+  ctx.restore();
+  palaceSparkle(ctx, cx - s * 0.30, cy - s * 0.42, 26, '#ffffff', 0.95);
+  palaceSparkle(ctx, cx + s * 0.44, cy + s * 0.30, 18, pal.gold, 0.9);
+  palaceSparkle(ctx, cx + s * 0.10, cy - s * 0.52, 14, pal.accent, 0.85);
+}
+function palaceHeroDoor(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, base = e.groundY + 46, s = e.s;
+  palaceGlowDot(ctx, cx, base - s * 0.5, s * 0.95, pal.gold, 0.42);
+  ctx.save();
+  const dw = s * 0.52, dh = s * 1.02;
+  /* 石の門枠 */
+  ctx.fillStyle = pal.mid;
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.moveTo(cx - dw * 0.72, base);
+  ctx.lineTo(cx - dw * 0.72, base - dh * 0.66);
+  ctx.arc(cx, base - dh * 0.66, dw * 0.72, Math.PI, 0);
+  ctx.lineTo(cx + dw * 0.72, base);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 枠の石目 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.28); ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const y = base - dh * (0.18 + i * 0.17);
+    ctx.beginPath(); ctx.moveTo(cx - dw * 0.72, y); ctx.lineTo(cx - dw * 0.50, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(cx + dw * 0.50, y); ctx.lineTo(cx + dw * 0.72, y); ctx.stroke();
+  }
+  /* 扉の向こうの光 */
+  const lg = ctx.createLinearGradient(0, base - dh, 0, base);
+  lg.addColorStop(0, '#fffbe8'); lg.addColorStop(0.55, pal.gold); lg.addColorStop(1, pal.glow);
+  ctx.fillStyle = lg;
+  ctx.beginPath();
+  ctx.moveTo(cx - dw / 2, base);
+  ctx.lineTo(cx - dw / 2, base - dh * 0.66);
+  ctx.arc(cx, base - dh * 0.66, dw / 2, Math.PI, 0);
+  ctx.lineTo(cx + dw / 2, base);
+  ctx.closePath(); ctx.fill();
+  /* 半開きの扉板（右） */
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(cx + dw * 0.10, base);
+  ctx.lineTo(cx + dw * 0.10, base - dh * 0.80);
+  ctx.quadraticCurveTo(cx + dw * 0.34, base - dh * 0.86, cx + dw / 2, base - dh * 0.66);
+  ctx.lineTo(cx + dw / 2, base);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = palaceRgba(pal.gold, 0.7); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx + dw * 0.10, base); ctx.lineTo(cx + dw * 0.10, base - dh * 0.80); ctx.stroke();
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx + dw * 0.19, base - dh * 0.42, 9, 0, Math.PI * 2); ctx.fill();
+  /* 光の道（地面へこぼれる） */
+  const spill = ctx.createLinearGradient(0, base, 0, base + 150);
+  spill.addColorStop(0, palaceRgba(pal.gold, 0.5));
+  spill.addColorStop(1, palaceRgba(pal.gold, 0));
+  ctx.fillStyle = spill;
+  ctx.beginPath();
+  ctx.moveTo(cx - dw / 2, base); ctx.lineTo(cx + dw * 0.10, base);
+  ctx.lineTo(cx + dw * 0.55, base + 150); ctx.lineTo(cx - dw * 0.95, base + 150);
+  ctx.closePath(); ctx.fill();
+  /* 門の上の星と蔦 */
+  palaceSparkle(ctx, cx, base - dh - 34, 30, pal.gold, 0.95);
+  ctx.fillStyle = palaceRgba(pal.glow, 0.8);
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = cx + side * dw * (0.62 + rnd() * 0.16);
+    const y = base - rnd() * dh * 0.95;
+    ctx.beginPath(); ctx.ellipse(x, y, 10 + rnd() * 8, 6 + rnd() * 5, rnd() * 3, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceHeroMirror(ctx, e) {
+  const pal = e.pal, cx = e.cx, cy = e.cy - 60, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.85, pal.glow, 0.36);
+  ctx.save();
+  /* 台座 */
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.30, e.groundY + 40);
+  ctx.lineTo(cx - s * 0.10, cy + s * 0.52);
+  ctx.lineTo(cx + s * 0.10, cy + s * 0.52);
+  ctx.lineTo(cx + s * 0.30, e.groundY + 40);
+  ctx.closePath(); ctx.fill();
+  ctx.fillRect(cx - s * 0.38, e.groundY + 34, s * 0.76, 14);
+  /* 枠 */
+  const fg = ctx.createLinearGradient(cx - s * 0.4, cy - s * 0.55, cx + s * 0.4, cy + s * 0.55);
+  fg.addColorStop(0, '#fef3c7'); fg.addColorStop(0.5, pal.gold); fg.addColorStop(1, '#b45309');
+  ctx.shadowColor = palaceRgba(pal.gold, 0.65); ctx.shadowBlur = 26;
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.ellipse(cx, cy, s * 0.40, s * 0.56, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 鏡面（夜空を映す） */
+  const mg = ctx.createLinearGradient(0, cy - s * 0.5, 0, cy + s * 0.5);
+  mg.addColorStop(0, pal.sky[1]); mg.addColorStop(0.6, pal.sky[2]); mg.addColorStop(1, pal.sky[3]);
+  ctx.fillStyle = mg;
+  ctx.beginPath(); ctx.ellipse(cx, cy, s * 0.335, s * 0.49, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.save();
+  ctx.beginPath(); ctx.ellipse(cx, cy, s * 0.335, s * 0.49, 0, 0, Math.PI * 2); ctx.clip();
+  palaceMoon(ctx, cx + s * 0.13, cy - s * 0.22, s * 0.11, pal, true);
+  for (let i = 0; i < 40; i++) {
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.3 + e.rnd() * 0.7) + ')';
+    ctx.beginPath();
+    ctx.arc(cx + (e.rnd() - 0.5) * s * 0.6, cy + (e.rnd() - 0.5) * s * 0.9, 1.4 + e.rnd() * 2.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  /* 斜めの光沢 */
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.30, cy + s * 0.42);
+  ctx.lineTo(cx - s * 0.02, cy - s * 0.50);
+  ctx.lineTo(cx + s * 0.16, cy - s * 0.50);
+  ctx.lineTo(cx - s * 0.12, cy + s * 0.42);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+  /* 枠の飾り玉と頂部の星 */
+  ctx.fillStyle = pal.glow;
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * s * 0.40, cy + Math.sin(a) * s * 0.56, 7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  palaceSparkle(ctx, cx, cy - s * 0.66, 30, pal.gold, 0.95);
+  ctx.restore();
+}
+function palaceHeroClock(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 80, r = e.s * 0.46;
+  palaceGlowDot(ctx, cx, cy, r * 2.1, pal.gold, 0.36);
+  ctx.save();
+  /* 塔 */
+  ctx.fillStyle = pal.near;
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 18;
+  ctx.fillRect(cx - r * 0.78, cy + r * 0.55, r * 1.56, e.groundY + 46 - (cy + r * 0.55));
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.95, cy - r * 0.92);
+  ctx.lineTo(cx, cy - r * 1.62);
+  ctx.lineTo(cx + r * 0.95, cy - r * 0.92);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = pal.gold; ctx.lineWidth = 5; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx, cy - r * 1.62); ctx.lineTo(cx, cy - r * 1.86); ctx.stroke();
+  ctx.fillStyle = pal.glow;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - r * 1.86);
+  ctx.quadraticCurveTo(cx + r * 0.22, cy - r * 1.80, cx + r * 0.34, cy - r * 1.72);
+  ctx.quadraticCurveTo(cx + r * 0.16, cy - r * 1.66, cx, cy - r * 1.64);
+  ctx.closePath(); ctx.fill();
+  /* 塔の窓 */
+  ctx.fillStyle = palaceRgba(pal.gold, 0.92);
+  [0.95, 1.45].forEach(t => {
+    const wy = cy + r * t;
+    if (wy > e.groundY + 20) return;
+    ctx.beginPath();
+    ctx.moveTo(cx - 13, wy); ctx.lineTo(cx - 13, wy - 30);
+    ctx.arc(cx, wy - 30, 13, Math.PI, 0);
+    ctx.lineTo(cx + 13, wy); ctx.closePath(); ctx.fill();
+  });
+  /* 文字盤 */
+  const fg = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.3, r * 0.15, cx, cy, r);
+  fg.addColorStop(0, '#fffdf4'); fg.addColorStop(1, '#e9dcbc');
+  ctx.shadowColor = palaceRgba(pal.gold, 0.7); ctx.shadowBlur = 24;
+  ctx.fillStyle = fg;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = pal.gold; ctx.lineWidth = r * 0.07;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.97, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = palaceRgba(pal.near, 0.55); ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(cx, cy, r * 0.84, 0, Math.PI * 2); ctx.stroke();
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    const big = i % 3 === 0;
+    ctx.strokeStyle = pal.near; ctx.lineWidth = big ? 8 : 4; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.sin(a) * r * 0.74, cy - Math.cos(a) * r * 0.74);
+    ctx.lineTo(cx + Math.sin(a) * r * 0.86, cy - Math.cos(a) * r * 0.86);
+    ctx.stroke();
+  }
+  /* 針（毎回違う時刻） */
+  const hourA = rnd() * Math.PI * 2, minA = rnd() * Math.PI * 2;
+  ctx.strokeStyle = pal.near; ctx.lineCap = 'round';
+  ctx.lineWidth = 13;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.sin(hourA) * r * 0.48, cy - Math.cos(hourA) * r * 0.48); ctx.stroke();
+  ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.sin(minA) * r * 0.72, cy - Math.cos(minA) * r * 0.72); ctx.stroke();
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx, cy, 13, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function palaceHeroCrown(ctx, e) {
+  const pal = e.pal, cx = e.cx, cy = e.cy - 20, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.9, pal.gold, 0.42);
+  /* 後光の放射 */
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = palaceRgba(pal.gold, 0.13);
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(a - 0.07) * s * 0.30, Math.sin(a - 0.07) * s * 0.30);
+    ctx.lineTo(Math.cos(a) * s * 0.78, Math.sin(a) * s * 0.78);
+    ctx.lineTo(Math.cos(a + 0.07) * s * 0.30, Math.sin(a + 0.07) * s * 0.30);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.save();
+  const g = ctx.createLinearGradient(cx - s * 0.5, cy - s * 0.4, cx + s * 0.5, cy + s * 0.35);
+  g.addColorStop(0, '#fef3c7'); g.addColorStop(0.45, pal.gold); g.addColorStop(1, '#b45309');
+  ctx.shadowColor = palaceRgba(pal.gold, 0.75); ctx.shadowBlur = 30;
+  ctx.fillStyle = g;
+  const bw = s * 0.52, bandY = cy + s * 0.30;
+  ctx.beginPath();
+  ctx.moveTo(cx - bw, bandY);
+  ctx.lineTo(cx - bw * 1.04, cy - s * 0.26);
+  ctx.lineTo(cx - bw * 0.52, cy + s * 0.02);
+  ctx.lineTo(cx, cy - s * 0.44);
+  ctx.lineTo(cx + bw * 0.52, cy + s * 0.02);
+  ctx.lineTo(cx + bw * 1.04, cy - s * 0.26);
+  ctx.lineTo(cx + bw, bandY);
+  ctx.quadraticCurveTo(cx, bandY + s * 0.10, cx - bw, bandY);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 台座の帯 */
+  ctx.fillStyle = palaceRgba('#92400e', 0.85);
+  ctx.beginPath();
+  ctx.moveTo(cx - bw, bandY - s * 0.02);
+  ctx.quadraticCurveTo(cx, bandY + s * 0.08, cx + bw, bandY - s * 0.02);
+  ctx.lineTo(cx + bw, bandY + s * 0.07);
+  ctx.quadraticCurveTo(cx, bandY + s * 0.17, cx - bw, bandY + s * 0.07);
+  ctx.closePath(); ctx.fill();
+  /* 先端の玉と宝石 */
+  [[-1.04, -0.30], [0, -0.50], [1.04, -0.30]].forEach(p => {
+    palaceGlowDot(ctx, cx + bw * p[0], cy + s * p[1], 34, pal.gold, 0.6);
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath(); ctx.arc(cx + bw * p[0], cy + s * p[1], s * 0.045, 0, Math.PI * 2); ctx.fill();
+  });
+  const gems = [pal.glow, '#f43f5e', '#38bdf8', pal.glow, '#a78bfa'];
+  gems.forEach((c, i) => {
+    const x = cx + (i - 2) * bw * 0.40, y = bandY + s * 0.015;
+    palaceGlowDot(ctx, x, y, 30, c, 0.55);
+    ctx.fillStyle = c;
+    ctx.beginPath();
+    ctx.moveTo(x, y - s * 0.05); ctx.lineTo(x + s * 0.04, y); ctx.lineTo(x, y + s * 0.05); ctx.lineTo(x - s * 0.04, y);
+    ctx.closePath(); ctx.fill();
+  });
+  ctx.restore();
+  palaceSparkle(ctx, cx - s * 0.55, cy - s * 0.45, 24, '#ffffff', 0.95);
+  palaceSparkle(ctx, cx + s * 0.60, cy - s * 0.30, 18, pal.gold, 0.9);
+}
+function palaceHeroButterfly(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 70, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.85, pal.glow, 0.34);
+  ctx.save();
+  const wing = (d, upper) => {
+    const g = ctx.createRadialGradient(cx, cy, 10, cx + d * s * 0.55, cy + (upper ? -s * 0.3 : s * 0.3), s * 0.62);
+    g.addColorStop(0, pal.accent); g.addColorStop(0.6, pal.glow); g.addColorStop(1, pal.mid);
+    ctx.fillStyle = g;
+    ctx.shadowColor = palaceRgba(pal.glow, 0.6); ctx.shadowBlur = 20;
+    ctx.beginPath();
+    if (upper) {
+      ctx.moveTo(cx, cy - s * 0.06);
+      ctx.bezierCurveTo(cx + d * s * 0.30, cy - s * 0.52, cx + d * s * 0.66, cy - s * 0.50, cx + d * s * 0.62, cy - s * 0.22);
+      ctx.bezierCurveTo(cx + d * s * 0.58, cy - s * 0.02, cx + d * s * 0.28, cy + s * 0.04, cx, cy + s * 0.02);
+    } else {
+      ctx.moveTo(cx, cy + s * 0.04);
+      ctx.bezierCurveTo(cx + d * s * 0.34, cy + s * 0.02, cx + d * s * 0.52, cy + s * 0.20, cx + d * s * 0.44, cy + s * 0.40);
+      ctx.bezierCurveTo(cx + d * s * 0.36, cy + s * 0.56, cx + d * s * 0.10, cy + s * 0.44, cx, cy + s * 0.20);
+    }
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+    /* 翅の模様 */
+    ctx.fillStyle = palaceRgba('#ffffff', 0.75);
+    const spots = upper
+      ? [[0.30, -0.30, 0.055], [0.48, -0.24, 0.04], [0.20, -0.16, 0.035]]
+      : [[0.28, 0.24, 0.045], [0.16, 0.34, 0.03]];
+    spots.forEach(sp => {
+      ctx.beginPath();
+      ctx.arc(cx + d * s * sp[0], cy + s * sp[1], s * sp[2], 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.fillStyle = palaceRgba(pal.gold, 0.9);
+    ctx.beginPath();
+    ctx.arc(cx + d * s * (upper ? 0.40 : 0.24), cy + s * (upper ? -0.36 : 0.14), s * 0.032, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  wing(-1, true); wing(1, true); wing(-1, false); wing(1, false);
+  /* 体と触角 */
+  ctx.fillStyle = pal.near;
+  ctx.beginPath(); ctx.ellipse(cx, cy + s * 0.08, s * 0.045, s * 0.30, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(cx, cy - s * 0.24, s * 0.06, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = pal.near; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+  [[-1], [1]].forEach(sd => {
+    const d = sd[0];
+    ctx.beginPath(); ctx.moveTo(cx + d * s * 0.03, cy - s * 0.28);
+    ctx.quadraticCurveTo(cx + d * s * 0.16, cy - s * 0.46, cx + d * s * 0.26, cy - s * 0.44);
+    ctx.stroke();
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath(); ctx.arc(cx + d * s * 0.27, cy - s * 0.44, 7, 0, Math.PI * 2); ctx.fill();
+  });
+  /* 小さな仲間 */
+  [[-0.38, 0.34, 0.16], [0.40, 0.42, 0.13]].forEach(m => {
+    const mx = cx + s * m[0] * 1.6, my = cy + s * m[1], ms = s * m[2];
+    ctx.fillStyle = palaceRgba(pal.accent, 0.85);
+    [[-1], [1]].forEach(sd => {
+      const d = sd[0];
+      ctx.beginPath(); ctx.ellipse(mx + d * ms * 0.5, my - ms * 0.2, ms * 0.55, ms * 0.36, d * -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(mx + d * ms * 0.42, my + ms * 0.28, ms * 0.44, ms * 0.3, d * 0.5, 0, Math.PI * 2); ctx.fill();
+    });
+    ctx.fillStyle = pal.near;
+    ctx.beginPath(); ctx.ellipse(mx, my, ms * 0.12, ms * 0.5, 0, 0, Math.PI * 2); ctx.fill();
+  });
+  ctx.restore();
+}
+function palaceHeroBird(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 90, s = e.s;
+  palaceGlowDot(ctx, cx, cy, s * 0.85, pal.glow, 0.30);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.55); ctx.shadowBlur = 20;
+  ctx.fillStyle = pal.near;
+  /* 尾羽 */
+  for (let i = 0; i < 4; i++) {
+    const a = 0.5 + i * 0.16;
+    ctx.save(); ctx.translate(cx - s * 0.30, cy + s * 0.10); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(-s * 0.20, 0, s * 0.22, s * 0.045, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+  /* 体 */
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.34, cy + s * 0.14);
+  ctx.bezierCurveTo(cx - s * 0.10, cy - s * 0.16, cx + s * 0.22, cy - s * 0.20, cx + s * 0.40, cy - s * 0.08);
+  ctx.bezierCurveTo(cx + s * 0.30, cy + s * 0.16, cx - s * 0.02, cy + s * 0.26, cx - s * 0.34, cy + s * 0.14);
+  ctx.closePath(); ctx.fill();
+  /* 頭とくちばし */
+  ctx.beginPath(); ctx.arc(cx + s * 0.42, cy - s * 0.14, s * 0.115, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath();
+  ctx.moveTo(cx + s * 0.52, cy - s * 0.17);
+  ctx.lineTo(cx + s * 0.68, cy - s * 0.11);
+  ctx.lineTo(cx + s * 0.52, cy - s * 0.06);
+  ctx.closePath(); ctx.fill();
+  /* 冠羽 */
+  ctx.strokeStyle = pal.near; ctx.lineWidth = 7; ctx.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + s * (0.38 + i * 0.03), cy - s * 0.23);
+    ctx.quadraticCurveTo(cx + s * (0.30 + i * 0.02), cy - s * 0.36, cx + s * (0.20 + i * 0.05), cy - s * 0.40);
+    ctx.stroke();
+  }
+  /* 翼（大きく羽ばたく） */
+  const wg = ctx.createLinearGradient(cx, cy, cx - s * 0.2, cy - s * 0.75);
+  wg.addColorStop(0, pal.mid); wg.addColorStop(1, pal.glow);
+  ctx.fillStyle = wg;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.05, cy + s * 0.02);
+  ctx.bezierCurveTo(cx - s * 0.30, cy - s * 0.42, cx - s * 0.18, cy - s * 0.72, cx + s * 0.10, cy - s * 0.80);
+  ctx.bezierCurveTo(cx + s * 0.06, cy - s * 0.58, cx + s * 0.16, cy - s * 0.50, cx + s * 0.13, cy - s * 0.34);
+  ctx.bezierCurveTo(cx + s * 0.24, cy - s * 0.30, cx + s * 0.22, cy - s * 0.16, cx + s * 0.14, cy - s * 0.06);
+  ctx.quadraticCurveTo(cx + s * 0.04, cy + s * 0.04, cx - s * 0.05, cy + s * 0.02);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.5); ctx.lineWidth = 3;
+  for (let i = 0; i < 3; i++) {
+    ctx.beginPath();
+    ctx.moveTo(cx + s * 0.02, cy - s * 0.02);
+    ctx.quadraticCurveTo(cx - s * (0.08 + i * 0.05), cy - s * (0.34 + i * 0.1), cx + s * (0.02 + i * 0.03), cy - s * (0.62 + i * 0.05));
+    ctx.stroke();
+  }
+  /* 胸の光と目 */
+  ctx.fillStyle = palaceRgba(pal.accent, 0.35);
+  ctx.beginPath(); ctx.ellipse(cx + s * 0.26, cy + s * 0.05, s * 0.13, s * 0.10, -0.4, 0, Math.PI * 2); ctx.fill();
+  palaceGlowDot(ctx, cx + s * 0.46, cy - s * 0.17, 20, pal.gold, 0.7);
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(cx + s * 0.46, cy - s * 0.17, 5.5, 0, Math.PI * 2); ctx.fill();
+  /* 遠くの群れ */
+  ctx.strokeStyle = palaceRgba(pal.near, 0.85); ctx.lineWidth = 4; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const bx = e.W * (0.14 + rnd() * 0.72), by = e.cy - 300 + rnd() * 130, bs = 15 + rnd() * 13;
+    if (Math.abs(bx - cx) < 190 && Math.abs(by - cy) < 150) continue;
+    ctx.beginPath();
+    ctx.moveTo(bx - bs, by);
+    ctx.quadraticCurveTo(bx - bs * 0.4, by - bs * 0.55, bx, by);
+    ctx.quadraticCurveTo(bx + bs * 0.4, by - bs * 0.55, bx + bs, by);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function palaceHeroMountain(ctx, e) {
+  const pal = e.pal, cx = e.cx, base = e.groundY + 60, s = e.s;
+  palaceGlowDot(ctx, cx, base - s * 0.85, s * 0.8, pal.glow, 0.3);
+  ctx.save();
+  /* 主峰 */
+  const peakY = base - s * 1.12;
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 20;
+  ctx.fillStyle = pal.mid;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.72, base);
+  ctx.lineTo(cx - s * 0.34, base - s * 0.52);
+  ctx.lineTo(cx - s * 0.12, base - s * 0.78);
+  ctx.lineTo(cx, peakY);
+  ctx.lineTo(cx + s * 0.20, base - s * 0.72);
+  ctx.lineTo(cx + s * 0.44, base - s * 0.40);
+  ctx.lineTo(cx + s * 0.74, base);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 陰影の面 */
+  ctx.fillStyle = palaceRgba(pal.near, 0.55);
+  ctx.beginPath();
+  ctx.moveTo(cx, peakY);
+  ctx.lineTo(cx + s * 0.20, base - s * 0.72);
+  ctx.lineTo(cx + s * 0.44, base - s * 0.40);
+  ctx.lineTo(cx + s * 0.74, base);
+  ctx.lineTo(cx + s * 0.08, base);
+  ctx.closePath(); ctx.fill();
+  /* 雪冠 */
+  ctx.fillStyle = 'rgba(248,252,255,0.95)';
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.155, base - s * 0.86);
+  ctx.lineTo(cx, peakY);
+  ctx.lineTo(cx + s * 0.165, base - s * 0.84);
+  ctx.lineTo(cx + s * 0.07, base - s * 0.90);
+  ctx.lineTo(cx + s * 0.01, base - s * 0.82);
+  ctx.lineTo(cx - s * 0.06, base - s * 0.91);
+  ctx.closePath(); ctx.fill();
+  /* 稜線の光 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.55); ctx.lineWidth = 3.5; ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.34, base - s * 0.52);
+  ctx.lineTo(cx - s * 0.12, base - s * 0.78);
+  ctx.lineTo(cx, peakY);
+  ctx.stroke();
+  /* 雲の帯 */
+  ctx.fillStyle = 'rgba(248,250,255,0.20)';
+  [[-0.42, 0.62, 0.34], [0.38, 0.55, 0.30], [0, 0.44, 0.40]].forEach(c => {
+    ctx.beginPath();
+    ctx.ellipse(cx + s * c[0], base - s * c[1], s * c[2], s * 0.055, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+}
+function palaceHeroForest(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, base = e.groundY + 50, s = e.s;
+  palaceGlowDot(ctx, cx, base - s * 0.55, s * 0.85, pal.glow, 0.32);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.glow, 0.45); ctx.shadowBlur = 18;
+  palacePine(ctx, cx - s * 0.42, base, s * 0.78, pal.mid);
+  palacePine(ctx, cx + s * 0.44, base, s * 0.86, pal.mid);
+  palacePine(ctx, cx - s * 0.18, base + 6, s * 0.98, pal.near);
+  palacePine(ctx, cx + s * 0.20, base + 6, s * 1.04, pal.near);
+  palacePine(ctx, cx, base + 10, s * 1.22, pal.near);
+  ctx.shadowBlur = 0;
+  /* 梢の星飾りと蛍 */
+  palaceSparkle(ctx, cx, base - s * 1.24, 26, pal.gold, 0.95);
+  for (let i = 0; i < 42; i++) {
+    const x = cx + (rnd() - 0.5) * s * 1.5;
+    const y = base - rnd() * s * 0.95;
+    palaceGlowDot(ctx, x, y, 13, pal.gold, 0.5);
+    ctx.fillStyle = 'rgba(254,243,199,0.95)';
+    ctx.beginPath(); ctx.arc(x, y, 2.6, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+function palaceHeroIsland(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, waterY = e.groundY + 70, s = e.s;
+  palaceGlowDot(ctx, cx, waterY - s * 0.4, s * 0.85, pal.glow, 0.3);
+  ctx.save();
+  /* 島の丘 */
+  ctx.shadowColor = palaceRgba(pal.glow, 0.5); ctx.shadowBlur = 20;
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(cx - s * 0.72, waterY);
+  ctx.bezierCurveTo(cx - s * 0.55, waterY - s * 0.34, cx - s * 0.28, waterY - s * 0.44, cx, waterY - s * 0.44);
+  ctx.bezierCurveTo(cx + s * 0.30, waterY - s * 0.44, cx + s * 0.58, waterY - s * 0.32, cx + s * 0.74, waterY);
+  ctx.quadraticCurveTo(cx, waterY + s * 0.07, cx - s * 0.72, waterY);
+  ctx.closePath(); ctx.fill();
+  ctx.shadowBlur = 0;
+  /* 椰子と松 */
+  const palm = (x, y, h, lean) => {
+    ctx.strokeStyle = pal.near; ctx.lineWidth = 10; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(x, y);
+    ctx.quadraticCurveTo(x + lean * 0.4, y - h * 0.6, x + lean, y - h);
+    ctx.stroke();
+    ctx.lineWidth = 7;
+    for (let i = 0; i < 6; i++) {
+      const a = Math.PI * (0.08 + i * 0.17);
+      ctx.beginPath(); ctx.moveTo(x + lean, y - h);
+      ctx.quadraticCurveTo(
+        x + lean + Math.cos(a) * h * 0.42, y - h - Math.sin(a) * h * 0.30,
+        x + lean + Math.cos(a) * h * 0.62, y - h - Math.sin(a) * h * 0.30 + h * 0.20);
+      ctx.stroke();
+    }
+  };
+  palm(cx - s * 0.46, waterY - s * 0.26, s * 0.42, -s * 0.14);
+  palm(cx + s * 0.58, waterY - s * 0.20, s * 0.34, s * 0.12);
+  palacePine(ctx, cx - s * 0.36, waterY - s * 0.34, s * 0.32, pal.near);
+  /* 灯台（宮殿の脇に立つ） */
+  const lx = cx + s * 0.44, ly = waterY - s * 0.36;
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(lx - 20, ly); ctx.lineTo(lx - 13, ly - s * 0.34);
+  ctx.lineTo(lx + 13, ly - s * 0.34); ctx.lineTo(lx + 20, ly);
+  ctx.closePath(); ctx.fill();
+  ctx.fillStyle = palaceRgba(pal.accent, 0.85);
+  ctx.fillRect(lx - 16, ly - s * 0.20, 32, s * 0.07);
+  palaceGlowDot(ctx, lx, ly - s * 0.40, 66, pal.gold, 0.65);
+  ctx.fillStyle = pal.gold;
+  ctx.beginPath(); ctx.arc(lx, ly - s * 0.40, 11, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = pal.near;
+  ctx.beginPath();
+  ctx.moveTo(lx - 22, ly - s * 0.44); ctx.lineTo(lx, ly - s * 0.56); ctx.lineTo(lx + 22, ly - s * 0.44);
+  ctx.closePath(); ctx.fill();
+  /* 光の筋 */
+  ctx.fillStyle = palaceRgba(pal.gold, 0.14);
+  ctx.beginPath();
+  ctx.moveTo(lx, ly - s * 0.40);
+  ctx.lineTo(lx + s * 0.62, ly - s * 0.60);
+  ctx.lineTo(lx + s * 0.62, ly - s * 0.14);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+function palaceHeroMoon(ctx, e) {
+  const pal = e.pal, cx = e.cx, cy = e.cy - 110;
+  palaceMoon(ctx, cx, cy, 205, pal, e.rnd() < 0.55);
+  /* 吊り下がる星 */
+  const sx = cx + 150, sy = cy + 190;
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.6); ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(cx + 96, cy + 128); ctx.lineTo(sx, sy - 26); ctx.stroke();
+  palaceGlowDot(ctx, sx, sy, 60, pal.gold, 0.55);
+  palaceSparkle(ctx, sx, sy, 34, pal.gold, 0.98);
+  palaceSparkle(ctx, cx - 240, cy - 90, 22, pal.accent, 0.9);
+  palaceSparkle(ctx, cx + 265, cy - 150, 17, '#ffffff', 0.85);
+}
+function palaceHeroSun(ctx, e) {
+  palaceSun(ctx, e.cx, e.cy - 100, 168, e.pal, e.rnd, true);
+  palaceSparkle(ctx, e.cx - 270, e.cy - 210, 20, e.pal.gold, 0.9);
+  palaceSparkle(ctx, e.cx + 280, e.cy - 60, 16, '#ffffff', 0.85);
+}
+function palaceHeroStar(ctx, e) {
+  const pal = e.pal, cx = e.cx, cy = e.cy - 100;
+  palaceGlowDot(ctx, cx, cy, 380, pal.gold, 0.42);
+  /* 軌道リング */
+  ctx.save();
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.45); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.ellipse(cx, cy, 300, 104, -0.32, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = palaceRgba(pal.glow, 0.35);
+  ctx.beginPath(); ctx.ellipse(cx, cy, 340, 128, 0.24, 0, Math.PI * 2); ctx.stroke();
+  ctx.restore();
+  const g = ctx.createRadialGradient(cx - 40, cy - 40, 10, cx, cy, 240);
+  g.addColorStop(0, '#fffbe8'); g.addColorStop(0.55, pal.gold); g.addColorStop(1, pal.glow);
+  ctx.save();
+  ctx.shadowColor = palaceRgba(pal.gold, 0.8); ctx.shadowBlur = 36;
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy - 245);
+  ctx.quadraticCurveTo(cx, cy, cx + 245, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy + 245);
+  ctx.quadraticCurveTo(cx, cy, cx - 245, cy);
+  ctx.quadraticCurveTo(cx, cy, cx, cy - 245);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = 'rgba(255,255,255,0.9)';
+  ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  /* 軌道上の小星 */
+  [[-292, 62], [268, -88], [150, 108]].forEach(p => {
+    palaceGlowDot(ctx, cx + p[0], cy + p[1], 44, pal.accent, 0.5);
+    palaceSparkle(ctx, cx + p[0], cy + p[1], 24, pal.accent, 0.95);
+  });
+}
+function palaceHeroAbstract(ctx, e) {
+  const pal = e.pal, rnd = e.rnd, cx = e.cx, cy = e.cy - 70;
+  palaceGlowDot(ctx, cx, cy, 360, pal.glow, 0.38);
+  ctx.save();
+  /* 曼荼羅の花びら環 */
+  const ring = (n, dist, len, wid, color, rot) => {
+    ctx.fillStyle = color;
+    for (let i = 0; i < n; i++) {
+      const a = rot + (i / n) * Math.PI * 2;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(a);
+      ctx.beginPath();
+      ctx.moveTo(0, -dist);
+      ctx.bezierCurveTo(-wid, -dist - len * 0.4, -wid * 0.6, -dist - len * 0.85, 0, -dist - len);
+      ctx.bezierCurveTo(wid * 0.6, -dist - len * 0.85, wid, -dist - len * 0.4, 0, -dist);
+      ctx.fill();
+      ctx.restore();
+    }
+  };
+  ring(16, 168, 108, 40, palaceRgba(pal.glow, 0.5), rnd() * 0.4);
+  ring(12, 116, 86, 36, palaceRgba(pal.accent, 0.55), 0.26 + rnd() * 0.3);
+  ring(8, 66, 62, 30, palaceRgba(pal.gold, 0.6), rnd() * 0.5);
+  /* 環と中心の珠 */
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.6); ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, 282, 0, Math.PI * 2); ctx.stroke();
+  ctx.strokeStyle = palaceRgba(pal.gold, 0.5);
+  ctx.beginPath(); ctx.arc(cx, cy, 196, 0, Math.PI * 2); ctx.stroke();
+  const g = ctx.createRadialGradient(cx - 22, cy - 22, 6, cx, cy, 74);
+  g.addColorStop(0, '#ffffff'); g.addColorStop(0.55, pal.accent); g.addColorStop(1, pal.glow);
+  ctx.shadowColor = palaceRgba(pal.accent, 0.8); ctx.shadowBlur = 30;
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(cx, cy, 70, 0, Math.PI * 2); ctx.fill();
+  ctx.shadowBlur = 0;
+  palaceSparkle(ctx, cx, cy, 44, '#ffffff', 0.95);
+  /* 周回する小珠 */
+  for (let i = 0; i < 7; i++) {
+    const a = rnd() * Math.PI * 2;
+    const x = cx + Math.cos(a) * 282, y = cy + Math.sin(a) * 282;
+    palaceGlowDot(ctx, x, y, 30, pal.gold, 0.55);
+    ctx.fillStyle = pal.gold;
+    ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.restore();
+}
+const PALACE_HEROES = {
+  cat: palaceHeroCat, dragon: palaceHeroDragon, wave: palaceHeroWave, sea: palaceHeroWave,
+  ship: palaceHeroShip, sakura: palaceHeroSakura, flower: palaceHeroFlower,
+  snow: palaceHeroSnow, rain: palaceHeroRain, rainbow: palaceHeroRainbow,
+  flame: palaceHeroFlame, crystal: palaceHeroCrystal, key: palaceHeroKey,
+  door: palaceHeroDoor, mirror: palaceHeroMirror, clock: palaceHeroClock,
+  crown: palaceHeroCrown, butterfly: palaceHeroButterfly, bird: palaceHeroBird,
+  mountain: palaceHeroMountain, forest: palaceHeroForest, island: palaceHeroIsland,
+  moon: palaceHeroMoon, sun: palaceHeroSun, star: palaceHeroStar,
+  abstract: palaceHeroAbstract
+};
+/* 主役が風景そのもの（宮殿を中央に大きく置ける）モチーフ */
+const PALACE_SCENERY_HEROES = ['castle', 'rainbow', 'moon', 'sun', 'star', 'abstract', 'island', 'mountain', 'forest', 'sakura', 'dragon', 'wave', 'sea'];
+
+/* ---------- プロシージャル描画：層状構図の組み立て ---------- */
+function generatePalaceArtLocal(theme) {
+  const W = 1024, H = 1024;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  const rnd = seededRand(theme + S.persona + Date.now());
+  const isNumenos = S.persona === 'numenos';
+  const pals = isNumenos ? PALACE_PALETTES.numenos : PALACE_PALETTES.nuttan;
+  const pal = pals[Math.floor(rnd() * pals.length)];
+  const hits = palaceDetectMotifs(theme);
+  const heroId = hits.length ? hits[0].id : 'abstract';
+  const has = id => hits.some(h => h.id === id);
+  const groundY = 812;
+  const seaScene = has('sea') || has('wave') || has('ship') || has('island');
+  const horizonY = seaScene ? 698 : 716;
+
+  /* 1. 空のグラデーションと星雲の光 */
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, pal.sky[0]);
+  sky.addColorStop(0.42, pal.sky[1]);
+  sky.addColorStop(0.72, pal.sky[2]);
+  sky.addColorStop(1, pal.sky[3]);
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 3; i++) {
+    palaceGlowDot(ctx, rnd() * W, rnd() * H * 0.55, 260 + rnd() * 260,
+      i === 0 ? pal.glow : pal.accent, 0.16);
+  }
+  /* モチーフ由来の地平の色づき */
+  const horizonTint = has('sakura') || has('flower') ? '#f9a8d4'
+    : has('snow') ? '#bae6fd'
+    : seaScene ? '#67e8f9'
+    : has('flame') ? '#fb923c' : null;
+  if (horizonTint) palaceGlowDot(ctx, W / 2, horizonY, 560, horizonTint, 0.20);
+  ctx.restore();
+
+  /* 2. 星空 */
+  const starCount = isNumenos ? 190 : 110;
+  for (let i = 0; i < starCount; i++) {
+    const x = rnd() * W, y = Math.pow(rnd(), 1.35) * H * 0.72;
+    const r = 0.7 + rnd() * 2.1;
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + rnd() * 0.7) + ')';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    if (rnd() < 0.06) palaceSparkle(ctx, x, y, 9 + rnd() * 9, '#ffffff', 0.8);
+  }
+  if (has('star') && heroId !== 'star') {
+    /* 流れ星 */
+    const sx = W * (0.18 + rnd() * 0.5), sy = 90 + rnd() * 130;
+    const tail = ctx.createLinearGradient(sx, sy, sx + 230, sy - 92);
+    tail.addColorStop(0, 'rgba(255,255,255,0.95)');
+    tail.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.strokeStyle = tail; ctx.lineWidth = 4; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + 230, sy - 92); ctx.stroke();
+    palaceGlowDot(ctx, sx, sy, 34, '#ffffff', 0.8);
+  }
+
+  /* 3. 天体（主役が天体のときは主役側で大きく描く） */
+  let celestialX = null;
+  if (heroId !== 'moon' && heroId !== 'sun' && heroId !== 'star') {
+    const kind = has('moon') ? 'moon'
+      : has('sun') || heroId === 'rainbow' ? 'sun'
+      : isNumenos ? (rnd() < 0.72 ? 'moon' : 'sun')
+      : (rnd() < 0.6 ? 'sun' : 'moon');
+    celestialX = rnd() < 0.5 ? 178 + rnd() * 60 : W - 178 - rnd() * 60;
+    const cy2 = 168 + rnd() * 56;
+    if (kind === 'moon') palaceMoon(ctx, celestialX, cy2, 60, pal, rnd() < 0.5);
+    else palaceSun(ctx, celestialX, cy2, 56, pal, rnd, !isNumenos);
+  } else if (seaScene) {
+    celestialX = W / 2;
+  }
+
+  /* 4. 雲の帯 */
+  ctx.fillStyle = 'rgba(255,255,255,0.07)';
+  for (let i = 0; i < 5; i++) {
+    const x = rnd() * W, y = 120 + rnd() * 380, w = 190 + rnd() * 300;
+    ctx.beginPath(); ctx.ellipse(x, y, w / 2, 17 + rnd() * 15, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x + w * 0.22, y - 13, w / 3.4, 14 + rnd() * 11, 0, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /* 5. 遠景シルエット（山並み／海／森） */
+  if (seaScene) palaceFarSea(ctx, W, H, horizonY, pal, rnd, celestialX);
+  else if (has('forest')) palaceFarForest(ctx, W, horizonY, pal, rnd);
+  else palaceFarMountains(ctx, W, horizonY, pal, rnd, has('snow') || heroId === 'mountain');
+
+  /* 6. 前景の丘（海の場面では汀、島の場面では島そのものが陸） */
+  const hillY = x => {
+    const t = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, x / W))), 0.75);
+    return seaScene ? 952 - 60 * t : 884 - 84 * t;
+  };
+  if (heroId !== 'island') {
+    const hg = ctx.createLinearGradient(0, 780, 0, H);
+    hg.addColorStop(0, pal.near); hg.addColorStop(1, '#05030f');
+    ctx.fillStyle = hg;
+    ctx.beginPath(); ctx.moveTo(0, H);
+    for (let x = 0; x <= W; x += 32) ctx.lineTo(x, hillY(x));
+    ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+    /* 草と小さな花 */
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 130; i++) {
+      const x = rnd() * W, y = hillY(x) + 4 + rnd() * 46;
+      ctx.strokeStyle = palaceRgba(pal.glow, 0.35 + rnd() * 0.3);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(x + (rnd() - 0.5) * 10, y - 13, x + (rnd() - 0.5) * 18, y - 20 - rnd() * 12);
+      ctx.stroke();
+      if (rnd() < 0.16) {
+        ctx.fillStyle = palaceRgba(rnd() < 0.5 ? pal.accent : pal.gold, 0.9);
+        ctx.beginPath(); ctx.arc(x, y - 22, 3.6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+  }
+
+  /* 7. 宮殿の配置（主役が風景なら中央に大きく、そうでなければ脇に） */
+  const scenery = PALACE_SCENERY_HEROES.indexOf(heroId) >= 0;
+  let palaceX = W / 2, palaceW = 424, palaceBase = groundY;
+  if (heroId === 'castle') { palaceW = 572; }
+  else if (heroId === 'island') { palaceW = 302; palaceBase = groundY + 70 - 520 * 0.40; }
+  else if (heroId === 'mountain' || heroId === 'forest') { palaceW = 338; palaceBase = groundY + 16; }
+  else if (heroId === 'wave' || heroId === 'sea') { palaceX = 812; palaceW = 262; palaceBase = groundY - 14; }
+  else if (heroId === 'ship') { palaceX = 206; palaceW = 278; palaceBase = groundY - 18; }
+  else if (!scenery) {
+    palaceX = rnd() < 0.5 ? 228 : W - 228;
+    palaceW = 292; palaceBase = groundY - 12;
+  }
+  /* 海の場面で宮殿が中央のときは、汀の丘の上に据える */
+  if (seaScene && scenery && heroId !== 'island' && heroId !== 'wave' && heroId !== 'sea') {
+    palaceBase = 882;
+  }
+  /* 海の場面で宮殿が脇のときは、足元に岬の岩場を置く */
+  if (seaScene && heroId !== 'island' && !scenery) {
+    ctx.fillStyle = pal.near;
+    ctx.beginPath();
+    ctx.ellipse(palaceX, palaceBase + 30, palaceW * 0.72, 66, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = palaceRgba(pal.accent, 0.20);
+    ctx.beginPath();
+    ctx.ellipse(palaceX, palaceBase + 84, palaceW * 0.78, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const env = {
+    cx: heroId === 'ship'? 578: W / 2,
+    cy: heroId === 'dragon'? 455: heroId === 'sakura'? 525: heroId === 'bird'? 535: 500,
+    s: heroId === 'clock'? 442
+      : heroId === 'key' || heroId === 'butterfly'? 600
+      : heroId === 'crown'? 560
+      : heroId === 'bird'? 525
+      : heroId === 'cat'? 505: 520,
+    groundY: groundY, pal: pal, rnd: rnd, theme: theme, W: W, H: H
+  };
+  const behindPalace = ['moon', 'sun', 'star', 'rainbow', 'abstract', 'sakura', 'mountain', 'forest', 'island'];
+  const drawHero = () => {
+    const fn = PALACE_HEROES[heroId] || palaceHeroAbstract;
+    try { fn(ctx, env);} catch (err) { palaceHeroAbstract(ctx, env);}
+  };
+  if (heroId!== 'castle' && behindPalace.indexOf(heroId) >= 0) drawHero();
+
+/* 8. 宮殿シルエット */
+  palaceDrawPalace(ctx, palaceX, palaceBase, palaceW, pal, rnd, heroId === 'castle' || scenery);
+/* 宮殿へ続く光の小道 */
+  if (!seaScene) {
+    for (let i = 0; i < 6; i++) {
+      const t = i / 6;
+      const x = palaceX + (rnd() - 0.5) * 16;
+      const y = palaceBase + 16 + t * 96;
+      palaceGlowDot(ctx, x, y, 15 - t * 5, pal.gold, 0.4 - t * 0.22);
+    }
+  }
+
+/* 9. 主役モチーフ（前景） */
+  if (heroId!== 'castle' && behindPalace.indexOf(heroId) < 0) drawHero();
+
+/* 10. 粒子・光の粒・天候 */
+  for (let i = 0; i < 64; i++) {
+    const x = rnd() * W, y = H * 0.25 + rnd() * H * 0.68;
+    palaceGlowDot(ctx, x, y, 5 + rnd() * 13, rnd() < 0.5? pal.gold: pal.accent, 0.32);
+  }
+  for (let i = 0; i < 13; i++) {
+    palaceSparkle(ctx, rnd() * W, rnd() * H * 0.8, 7 + rnd() * 11,
+      rnd() < 0.5? pal.gold: '#ffffff', 0.55 + rnd() * 0.4);
+  }
+  if (!isNumenos) {
+  /* ぬったん：祝祭の紙吹雪 */
+    const confetti = [pal.gold, pal.glow, pal.accent, '#ffffff'];
+    for (let i = 0; i < 58; i++) {
+      ctx.save();
+      ctx.translate(rnd() * W, rnd() * H * 0.85);
+      ctx.rotate(rnd() * Math.PI);
+      ctx.fillStyle = palaceRgba(confetti[Math.floor(rnd() * confetti.length)], 0.75);
+      ctx.fillRect(-6, -3, 12, 6);
+      ctx.restore();
+    }
+  }
+  if (has('sakura') || has('flower')) {
+    for (let i = 0; i < 48; i++) {
+      const x = rnd() * W, y = rnd() * H * 0.92;
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rnd() * Math.PI * 2);
+      ctx.fillStyle = 'rgba(249,168,212,' + (0.45 + rnd() * 0.5) + ')';
+      ctx.beginPath(); ctx.ellipse(0, 0, 10 + rnd() * 7, 6 + rnd() * 4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if (has('snow')) {
+    for (let i = 0; i < 170; i++) {
+      ctx.fillStyle = 'rgba(240,249,255,' + (0.3 + rnd() * 0.65) + ')';
+      ctx.beginPath();
+      ctx.arc(rnd() * W, rnd() * H, 1.4 + rnd() * 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  if (has('rain')) {
+    ctx.strokeStyle = palaceRgba(pal.accent, 0.34); ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let i = 0; i < 140; i++) {
+      const x = rnd() * W, y = rnd() * H;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 13, y + 34 + rnd() * 22); ctx.stroke();
+    }
+  }
+
+/* 11. 下部の締め・ビネット・グレイン・額縁・題字 */
+  const bottomShade = ctx.createLinearGradient(0, H - 210, 0, H);
+  bottomShade.addColorStop(0, 'rgba(0,0,0,0)');
+  bottomShade.addColorStop(1, 'rgba(0,0,0,0.5)');
+  ctx.fillStyle = bottomShade; ctx.fillRect(0, H - 210, W, 210);
+  const vig = ctx.createRadialGradient(W / 2, H / 2, H * 0.36, W / 2, H / 2, H * 0.78);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.42)');
+  ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 4200; i++) {
+    ctx.fillStyle = rnd() < 0.5? 'rgba(255,255,255,0.05)': 'rgba(0,0,0,0.06)';
+    ctx.fillRect(rnd() * W, rnd() * H, 1.6, 1.6);
+  }
+  ctx.strokeStyle = palaceRgba(pal.gold, 0.55); ctx.lineWidth = 3;
+  ctx.strokeRect(26, 26, W - 52, H - 52);
+  ctx.strokeStyle = palaceRgba(pal.accent, 0.35); ctx.lineWidth = 1.5;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.fillStyle = palaceRgba(pal.gold, 0.9);
+  [[26, 26], [W - 26, 26], [26, H - 26], [W - 26, H - 26]].forEach(c => {
+      ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(Math.PI / 4);
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+    });
+  const label = theme.length > 22? theme.slice(0, 22) + '…': theme;
+  ctx.save();
+  ctx.font = '600 31px "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  try { ctx.letterSpacing = '3px';} catch (err) {}
+  const labelText = '『' + label + '』';
+  const labelW = ctx.measureText(labelText).width;
+  ctx.shadowColor = 'rgba(0,0,0,0.85)'; ctx.shadowBlur = 10;
+  ctx.fillStyle = palaceRgba(pal.accent, 0.96);
+  ctx.fillText(labelText, W / 2, H - 66);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = palaceRgba(pal.gold, 0.65); ctx.lineWidth = 2;
+  [[-1], [1]].forEach(sd => {
+      const d = sd[0];
+      const x1 = W / 2 + d * (labelW / 2 + 26), x2 = W / 2 + d * (labelW / 2 + 96);
+      ctx.beginPath(); ctx.moveTo(x1, H - 66); ctx.lineTo(x2, H - 66); ctx.stroke();
+      ctx.save(); ctx.translate(x2 + d * 12, H - 66); ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = palaceRgba(pal.gold, 0.9);
+      ctx.fillRect(-4.5, -4.5, 9, 9);
+      ctx.restore();
+    });
+  ctx.restore();
+  return cv.toDataURL('image/jpeg', 0.88);
+}
+
+/* ---------- 生成フロー ---------- */
+function palaceSetNote(text) {
+  const el = $('palaceNote');
+  if (el) el.textContent = text || '';
 }
 async function triggerPalaceCreation() {
   const theme = $('palaceInput').value.trim();
   if (!theme || S.palaceGenerating) return;
   S.palaceInput = theme; S.palaceGenerating = true; S.palaceImage = "";
   const stage = $('palaceStage');
-  stage.innerHTML = '<div style="text-align:center"><div class="palace-gen">🌌</div><div style="margin-top:12px;font-size:12.5px;color:#94a3b8">高次元波動が脳内ビジュアルを出力中...</div></div>';
+  stage.innerHTML = '<div style="text-align:center"><div class="palace-gen">🌌</div><div id="palaceGenSub" style="margin-top:12px;font-size:12.5px;color:#94a3b8">高次元波動が脳内ビジュアルを出力中...</div></div>';
   $('palaceSend').style.display = 'none';
   $('palaceCreate').textContent = '宮殿イメージ具現化中...';
+  palaceSetNote('');
+/* AI生成は時間がかかることがあるため、待機中だけ一言添える */
+  const patience = [
+    setTimeout(() => { const el = $('palaceGenSub'); if (el) el.textContent = '具現化には少し時間がかかることがあります…'; }, 14000),
+    setTimeout(() => { const el = $('palaceGenSub'); if (el) el.textContent = 'まだ描いています。もう少しだけお待ちください…'; }, 35000)
+  ];
   try {
-    await new Promise(r => setTimeout(r, 1100));
-    const img = generatePalaceArtLocal(theme);
+    const started = Date.now();
+    let img = '', note = '';
+    const ai = await generatePalaceArtGemini(theme);
+    if (ai.ok) {
+      img = ai.img;
+      note = 'Gemini画像生成で具現化しました。';
+    } else {
+      img = generatePalaceArtLocal(theme);
+      note = palaceFallbackNote(ai.reason);
+    }
+  /* 具現化の間（ま）を最低限保つ */
+    const wait = 900 - (Date.now() - started);
+    if (wait > 0) await new Promise(r => setTimeout(r, wait));
     S.palaceImage = img;
     stage.innerHTML = '';
     const el = document.createElement('img'); el.src = img; el.alt = '創作の宮殿で具現化されたイメージ：' + theme;
     stage.appendChild(el);
+    palaceSetNote(note);
     $('palaceSend').style.display = '';
-    if (S.persona === 'numenos') { addShield(10); addNu(15); }
-    else { damageShield(-10); S.nuttanTurnCount += 1; }
+    if (S.persona === 'numenos') { addShield(10); addNu(15);}
+    else { damageShield(-10); S.nuttanTurnCount += 1;}
   } catch (e) {
     stage.innerHTML = '<div style="color:#94a3b8;font-size:12.5px">具現化に失敗しました。</div>';
     pushMsg('system', "⚠️ 宮殿のイメージ具現化に失敗しました。エネルギー波動が乱れています。");
   } finally {
+    patience.forEach(t => clearTimeout(t));
     S.palaceGenerating = false;
     $('palaceCreate').textContent = 'イメージを創造する 🎨';
   }
@@ -9735,14 +11806,15 @@ async function triggerPalaceCreation() {
 async function sendPalaceToChat() {
   if (!S.palaceImage) return;
   const theme = S.palaceInput;
-  S.msgs.push({ id: 'palace-' + Date.now(), role: 'system', text: "🎭 【創作の宮殿から具現化されたイメージ】お題：『" + theme + "』", isSystem: true, imagePreview: S.palaceImage });
+  S.msgs.push({ id: 'palace-' + Date.now(), role: 'system', text: "🎭 お題：『" + theme + "』", isSystem: true, imagePreview: S.palaceImage});
   renderMsgs();
   closeOverlay('palaceOv');
   $('palaceInput').value = ''; S.palaceInput = ''; S.palaceImage = "";
   $('palaceStage').innerHTML = '<div style="color:#64748b;font-size:12.5px;text-align:center">ここに具現化されたイメージが表示されます。</div>';
   $('palaceSend').style.display = 'none';
+  palaceSetNote('');
   S.busy = true; renderHeader(); renderMsgs();
-  const reply = await generateReply("創作の宮殿で『" + theme + "』のイメージを具現化した", { mode: 'palaceComment' });
+  const reply = await generateReply("創作の宮殿で『" + theme + "』のイメージを具現化した", { mode: 'palaceComment'});
   S.busy = false;
   pushMsg('ai', reply);
   extractKarmaMemoryLocal();
