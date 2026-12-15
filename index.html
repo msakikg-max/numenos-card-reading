@@ -766,7 +766,13 @@ if ('serviceWorker' in navigator) {
   .cface.deck-voyager .cf-top, .cface.deck-voyager .cf-sub { color: #c7d2fe; z-index: 1; }
   /* 原画（ボイジャー／カモワン／ルノルマン共通）：AI生成カード画像を表面に敷く。手続きアートは画像が読めない時のフォールバック */
   .cface.deck-voyager .cf-content, .cface.deck-camoin .cf-content, .cface.deck-lenormand .cf-content { position: relative; }
-  .cf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  /* 画像は読み込み完了（.cf-loaded）まで透明にして、下の手続きアート（モチーフ）を見せる。
+     has-img も完了後にだけ付くので、読み込み中・失敗時に無地カードにならない */
+  .cf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0; transition: opacity .35s ease; }
+  .cf-img.cf-loaded { opacity: 1; }
+  /* 演出の高精細レイヤー：通常画像の上に重ねてフェードイン（差し替えで絵が消えない） */
+  .cf-img.cf-img-hi { z-index: 0; }
+  @media (prefers-reduced-motion: reduce) { .cf-img, .cf-back-img { transition: none; } }
   .cface.deck-voyager.has-img .cf-art, .cface.deck-camoin.has-img .cf-art, .cface.deck-lenormand.has-img .cf-art { visibility: hidden; }
   .cface.deck-voyager.has-img .cf-top, .cface.deck-voyager.has-img .cf-name, .cface.deck-voyager.has-img .cf-sub,
   .cface.deck-camoin.has-img .cf-top, .cface.deck-camoin.has-img .cf-name, .cface.deck-camoin.has-img .cf-sub,
@@ -797,7 +803,8 @@ if ('serviceWorker' in navigator) {
     background: radial-gradient(ellipse 120% 170% at 50% 50%, rgba(3,1,16,.60) 52%, rgba(3,1,16,0) 100%);
   }
   /* 裏面画像（読めない時は既存の紋章裏面を表示） */
-  .cf-back-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+  .cf-back-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; opacity: 0; transition: opacity .35s ease; }
+  .cf-back-img.cf-loaded { opacity: 1; }
   .cface-back.deck-voyager.has-img .cf-back-frame, .cface-back.deck-camoin.has-img .cf-back-frame, .cface-back.deck-lenormand.has-img .cf-back-frame { visibility: hidden; }
   /* ボイジャー裏：深宇宙・星屑・銀河の渦・惑星リング＋中央マンダラ、二重の金枠 */
   .cface-back.deck-voyager {
@@ -4685,16 +4692,24 @@ function createCardFace(card, deckKey, opts) {
   sub.textContent = deckKey === "voyager" ? (card.en || "") : (card.kw ? card.kw[0] : "");
   const content = document.createElement("div"); content.className = "cf-content";
   content.appendChild(top); content.appendChild(art); content.appendChild(nm); content.appendChild(sub);
-  /* 実画像（ボイジャー／カモワン／ルノルマン原画）：画像を表面に敷く（読込失敗時は除去し、手続きアートを表示） */
+  /* 実画像（ボイジャー／カモワン／ルノルマン原画）：画像を表面に敷く。
+     has-img（モチーフを隠す）は読み込み完了後にだけ付ける。読み込み中・失敗時は
+     手続きアート（モチーフ）が見えるので無地カードにならない。
+     opts.eager（カード引き演出）では即時読み込み＋優先度最大にする */
   {
     const imgSrc = cardAssetSrcFor(card, deckKey);
     if (imgSrc) {
       const img = document.createElement("img");
-      img.className = "cf-img"; img.src = imgSrc; img.alt = "";
-      img.loading = "lazy"; img.decoding = "async"; img.draggable = false;
+      img.className = "cf-img"; img.alt = "";
+      img.loading = opts.eager ? "eager" : "lazy";
+      if (opts.eager) { try { img.fetchPriority = "high"; } catch (e) {} }
+      img.decoding = "async"; img.draggable = false;
+      img.onload = function () { img.classList.add("cf-loaded"); front.classList.add("has-img"); };
       img.onerror = function () { img.remove(); front.classList.remove("has-img"); };
+      img.src = imgSrc;
+      /* キャッシュ済みで即時完了している場合はその場で表示状態にする */
+      if (img.complete && img.naturalWidth > 0) { img.classList.add("cf-loaded"); front.classList.add("has-img"); }
       content.insertBefore(img, content.firstChild);
-      front.classList.add("has-img");
     }
   }
   front.appendChild(content);
@@ -4704,7 +4719,7 @@ function createCardFace(card, deckKey, opts) {
   });
   const sheen = document.createElement("div"); sheen.className = "cf-sheen"; front.appendChild(sheen);
   inner.appendChild(front);
-  if (opts.flip) inner.appendChild(buildBackFace(deckKey));
+  if (opts.flip) inner.appendChild(buildBackFace(deckKey, opts.eager));
   wrap.appendChild(inner);
   if (opts.clickable !== false) {
     wrap.classList.add("clickable");
@@ -4754,19 +4769,24 @@ function backEmblemSVG(deckKey) {
     + '<circle cx="50" cy="50" r="3.4" fill="#0a0620" stroke="none"/></svg>';
 }
 /* 裏面1枚分のDOMを組み立てる（フリップ用・静止表示用で共通） */
-function buildBackFace(deckKey) {
+function buildBackFace(deckKey, eager) {
   const back = document.createElement("div");
   back.className = "cface cface-back deck-" + deckKey;
-  /* 裏面：原画の裏面画像を使う（読込失敗時は既存の紋章裏面を表示） */
+  /* 裏面：原画の裏面画像を使う。has-img（紋章を隠す）は読み込み完了後にだけ付け、
+     読み込み中・失敗時は紋章裏面が見えるようにする（無地にならない） */
   {
     const bSrc = backAssetSrcFor(deckKey);
     if (bSrc) {
       const bImg = document.createElement("img");
-      bImg.className = "cf-back-img"; bImg.src = bSrc; bImg.alt = "";
-      bImg.loading = "lazy"; bImg.decoding = "async"; bImg.draggable = false;
+      bImg.className = "cf-back-img"; bImg.alt = "";
+      bImg.loading = eager ? "eager" : "lazy";
+      if (eager) { try { bImg.fetchPriority = "high"; } catch (e) {} }
+      bImg.decoding = "async"; bImg.draggable = false;
+      bImg.onload = function () { bImg.classList.add("cf-loaded"); back.classList.add("has-img"); };
       bImg.onerror = function () { bImg.remove(); back.classList.remove("has-img"); };
+      bImg.src = bSrc;
+      if (bImg.complete && bImg.naturalWidth > 0) { bImg.classList.add("cf-loaded"); back.classList.add("has-img"); }
       back.appendChild(bImg);
-      back.classList.add("has-img");
     }
   }
   const frame = document.createElement("div"); frame.className = "cf-back-frame";
@@ -18982,17 +19002,32 @@ function showCardRevealItem() {
   const slot = document.getElementById("crCardSlot");
   if (slot) {
     slot.innerHTML = "";
-    const face = createCardFace(it.card, deckKey, { size: "reveal", flip: true, reversed: !!it.reversed, clickable: false, special: st.special });
+    /* 演出カードは通常表示と同じassets画像を即時読み込み（eager）で出す。
+       読み込み完了まではモチーフが見えるので、バーン表示が無地にならない */
+    const face = createCardFace(it.card, deckKey, { size: "reveal", flip: true, reversed: !!it.reversed, clickable: false, special: st.special, eager: true });
     face.classList.remove("flip", "flip-fast", "flip-rev");
     face.classList.add("cr-flip");
     if (it.reversed) face.classList.add("cr-rev");
-    /* アップ表示は高精細画像を優先（読込失敗時は通常画像のまま） */
+    /* アップ表示は高精細画像を優先するが、表示中の通常画像のsrcは差し替えない
+       （差し替えると再読み込みの間、絵が消えて無地になるため）。
+       高精細の読み込み完了後に別レイヤーとして重ねてフェードインし、
+       読めなければ通常画像のままにする */
     const img = face.querySelector(".cf-img");
     const fullSrc = (typeof cardFullresSrcFor === "function") ? cardFullresSrcFor(it.card, deckKey) : null;
-    if (img && fullSrc) {
-      const probe = new Image();
-      probe.onload = function () { img.src = fullSrc; };
-      probe.src = fullSrc;
+    if (img && fullSrc && img.getAttribute("src") !== fullSrc) {
+      const hi = new Image();
+      hi.decoding = "async";
+      hi.onload = function () {
+        if (!img.isConnected || !img.parentNode) return;
+        hi.className = "cf-img cf-img-hi";
+        hi.alt = ""; hi.draggable = false;
+        img.parentNode.insertBefore(hi, img.nextSibling);
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () { hi.classList.add("cf-loaded"); });
+        });
+      };
+      hi.onerror = function () { /* 高精細が読めなければ通常画像のまま */ };
+      hi.src = fullSrc;
     }
     slot.appendChild(face);
   }
