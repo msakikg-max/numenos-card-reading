@@ -1798,7 +1798,26 @@ if ('serviceWorker' in navigator) {
   #cardRevealOv .cr-hold-hint span { display: inline-block; animation: crHoldPulse 2.4s ease-in-out infinite; }
   @keyframes crHoldPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
   @media (max-width: 380px) { #cardRevealOv .cr-hold-hint { font-size: 12px; letter-spacing: .16em; } }
+  /* 先読み待ち（シャッフル）：暗闇の中で裏面カードが揺れ、絵の準備が整うまで間を持たせる */
+  #cardRevealOv.cr-preloading .cr-caption { opacity: 1; transform: none; }
+  #cardRevealOv.cr-preloading .cr-halo { animation: crPreloadHalo 1.15s ease-in-out infinite alternate; }
+  @keyframes crPreloadHalo {
+    from { opacity: .25; transform: translate(-50%,-50%) scale(.82); }
+    to { opacity: .65; transform: translate(-50%,-50%) scale(1); }
+  }
+  #cardRevealOv.cr-preloading .cr-card-slot { animation: crShuffleBob 1.05s ease-in-out infinite alternate; }
+  @keyframes crShuffleBob {
+    from { transform: translateY(6px) scale(.94); filter: brightness(.72); }
+    to { transform: translateY(-4px) scale(.98); filter: brightness(1); }
+  }
+  .cface-wrap.cr-shuffle .cface-inner { animation: crShuffleSway 1.05s ease-in-out infinite alternate; }
+  @keyframes crShuffleSway {
+    from { transform: rotateY(-16deg) rotate(-2.5deg) translateX(-7px); }
+    to { transform: rotateY(16deg) rotate(2.5deg) translateX(7px); }
+  }
   @media (prefers-reduced-motion: reduce) {
+    #cardRevealOv.cr-preloading .cr-halo, #cardRevealOv.cr-preloading .cr-card-slot,
+    .cface-wrap.cr-shuffle .cface-inner { animation: none; }
     #cardRevealOv, #cardRevealOv.playing .cr-halo, #cardRevealOv.playing .cr-rays,
     #cardRevealOv.playing .cr-card-slot, #cardRevealOv.playing .cr-flash,
     #cardRevealOv.playing .cr-particle, #cardRevealOv.playing .cr-caption,
@@ -18939,13 +18958,79 @@ renderAmida();
    バーンと大きくアップになる。
    - テンポはゆったり：最後の1枚（1枚引き・9枚の中心含む）は約2.4秒かけて
      アップし、そのまま静止。タップするまで止まり、タップで結果へ収まる
-   - 複数枚の途中カードは約1.4秒＋余韻0.35秒で次へ（全体が長くなりすぎない）
+   - 複数枚の途中カードは約1.75秒＋余韻0.65秒で次へ（全体が長くなりすぎない）
+   - 絵が見える前に次へ進まない：開始時に引く全カード（＋裏面）を先読みし、
+     完了までは暗闇のシャッフル演出で間を持たせる（上限あり）。各カードも
+     画像の読み込み＋デコード完了後、絵が見えた状態で一定時間置いてから次へ。
+     判定は performance.now() の経過時間ベースで、フレーム落ちで早まらない
    - 右下の控えめなSKIPボタンでいつでも演出を省略して結果へ。
      演出中の画面タップでは進まない（静止中のタップ＝続ける、と競合しない）
    - prefers-reduced-motion では演出を省略
    - 大アルカナ・特別な組み合わせは閃光を強く色も変える
    ========================================================= */
 let cardRevealState = null;
+/* 演出タイミング定数（ms）。途中カードは絵の余韻を確保しつつ全体が長くなりすぎない値 */
+const CR_FINAL_ANIM_MS = 2400;    /* 最後の1枚のアップ時間 */
+const CR_MID_ANIM_MS = 1750;      /* 途中カードのアップ時間 */
+const CR_MID_LINGER_MS = 650;     /* 途中カードの余韻 */
+const CR_MIN_VISIBLE_MS = 1050;   /* 絵が見えてから次へ進むまでの最低表示時間 */
+const CR_PRELOAD_MIN_MS = 350;    /* シャッフル演出の最低表示（点滅防止） */
+const CR_PRELOAD_CAP_MS = 2600;   /* 先読み待ちの上限（超えたら演出開始、各カード側で待つ） */
+const CR_IMAGE_WAIT_CAP_MS = 4200;/* 1枚あたり画像待ちの上限（超えたらモチーフ表示のまま進む） */
+function crNow() {
+  return (window.performance && typeof performance.now === "function") ? performance.now() : Date.now();
+}
+/* 画像の先読みキャッシュ：src -> { readyAt, failed, promise }
+   readyAt は読み込み＋デコード完了時刻（失敗時も入る＝モチーフ表示で進んでよい）。
+   同じsrcは再利用し、結果画面のカード表示ともブラウザキャッシュを共有する */
+const crImageCache = {};
+function crPreloadImage(src, priority, shouldDecode) {
+  if (!src) return Promise.resolve(true);
+  const hit = crImageCache[src];
+  if (hit) return hit.promise;
+  const rec = { readyAt: null, failed: false, promise: null, img: null };
+  crImageCache[src] = rec;
+  /* デコード済みビットマップを保持して表示時の再デコードを避けるが、
+     低性能端末のメモリを圧迫しないよう保持数は上限付き（古い順に破棄） */
+  const cacheKeys = Object.keys(crImageCache);
+  while (cacheKeys.length > 14) delete crImageCache[cacheKeys.shift()];
+  rec.promise = new Promise(function (resolve) {
+    let done = false;
+    const settle = function (ok) {
+      if (done) return;
+      done = true; rec.readyAt = crNow(); rec.failed = !ok; resolve(ok);
+    };
+    const img = new Image();
+    rec.img = img;
+    img.decoding = "async";
+    try { img.fetchPriority = priority || "high"; } catch (e) {}
+    img.onload = function () {
+      /* 読み込み完了だけでなくデコード完了まで待つ（低性能端末で
+         「届いたのにまだ描けない」まま次へ進むのを防ぐ）。ただし上限付き */
+      if (shouldDecode !== false && img.decode) {
+        try { img.decode().then(function () { settle(true); }, function () { settle(true); }); }
+        catch (e) { settle(true); return; }
+        setTimeout(function () { settle(true); }, 900);
+      } else settle(true);
+    };
+    img.onerror = function () { settle(false); };
+    img.src = src;
+    if (img.complete && img.naturalWidth > 0) {
+      if (shouldDecode !== false && img.decode) {
+        try { img.decode().then(function () { settle(true); }, function () { settle(true); }); }
+        catch (e) { settle(true); }
+        setTimeout(function () { settle(true); }, 900);
+      } else settle(true);
+    }
+  });
+  return rec.promise;
+}
+/* src の準備完了時刻。画像なしは 0（即準備完了）、未完了は null */
+function crImageReadyAt(src) {
+  if (!src) return 0;
+  const rec = crImageCache[src];
+  return rec ? rec.readyAt : null;
+}
 function cardRevealReducedMotion() {
   try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
 }
@@ -18968,15 +19053,75 @@ function playCardRevealSequence(items, opts) {
   /* 9枚ボックスは中心（5枚目）だけを大きく見せる簡略演出 */
   const showList = list.length >= 9 ? [list[4] || list[0]] : list;
   if (cardRevealState) finishCardReveal("immediate");
-  cardRevealState = { items: showList, idx: 0, special: special, timer: null, soundTimer: null, whooshTimer: null, holding: false, total: list.length };
+  const st = { items: showList, idx: 0, special: special, timer: null, soundTimer: null, whooshTimer: null, holding: false, total: list.length, token: 0, preloading: true, preloadStartedAt: crNow(), itemStartedAt: 0, currentSrc: null, faceReadyAt: null };
+  cardRevealState = st;
   /* 直前の演出の収束・フェード途中でも、遷移なしで初期状態へ戻してから開く */
   ov.classList.add("cr-no-trans");
-  ov.classList.remove("closing", "closing-fast", "settling", "holding");
+  ov.classList.remove("closing", "closing-fast", "settling", "holding", "playing");
   void ov.offsetWidth;
   ov.classList.remove("cr-no-trans");
-  ov.classList.add("open");
+  ov.classList.add("open", "cr-preloading");
   ov.setAttribute("aria-hidden", "false");
-  showCardRevealItem();
+  ov.setAttribute("aria-label", "カードをシャッフル中（右下のSKIPで省略できます）");
+  /* 先読み待ちの間は暗闇＋裏面カードのシャッフルで間を持たせる（名前は伏せる） */
+  const firstDeck = (showList[0] && showList[0].deck) || S.currentDeck;
+  const slot = document.getElementById("crCardSlot");
+  if (slot) {
+    slot.innerHTML = "";
+    const backWrap = (typeof createCardBack === "function") ? createCardBack(firstDeck, "reveal") : null;
+    if (backWrap) { backWrap.classList.add("cr-shuffle"); slot.appendChild(backWrap); }
+  }
+  const halo = document.getElementById("crHalo");
+  if (halo) halo.className = "cr-halo";
+  const flash = document.getElementById("crFlash");
+  if (flash) flash.className = "cr-flash";
+  const particles = document.getElementById("crParticles");
+  if (particles) particles.innerHTML = "";
+  const pos = document.getElementById("crPos");
+  if (pos) pos.textContent = "シャッフル中…";
+  const name = document.getElementById("crName");
+  if (name) name.textContent = "";
+  const count = document.getElementById("crCount");
+  if (count) count.textContent = "";
+  /* 引く予定の全カード表面＋裏面を先読みしてから演出を始める。
+     上限を超えたら開始し、残りは各カードの表示待ちで吸収する（無限に止まらない） */
+  const gateSrcs = [];
+  showList.forEach(function (it) {
+    const deckKey = it.deck || S.currentDeck;
+    const src = (typeof cardAssetSrcFor === "function") ? cardAssetSrcFor(it.card, deckKey) : null;
+    if (src && gateSrcs.indexOf(src) < 0) gateSrcs.push(src);
+    const bSrc = (typeof backAssetSrcFor === "function") ? backAssetSrcFor(deckKey) : null;
+    if (bSrc && gateSrcs.indexOf(bSrc) < 0) gateSrcs.push(bSrc);
+  });
+  const preloadAll = Promise.all(gateSrcs.map(function (src) { return crPreloadImage(src, "high", true); }));
+  const capWait = new Promise(function (resolve) {
+    setTimeout(resolve, Math.max(0, st.preloadStartedAt + CR_PRELOAD_CAP_MS - crNow()));
+  });
+  Promise.race([preloadAll, capWait]).then(function () {
+    if (cardRevealState !== st) return; /* SKIP・新しい演出で置き換わっていたら開かない */
+    const begin = function () {
+      if (cardRevealState !== st) return;
+      st.preloading = false;
+      ov.classList.remove("cr-preloading");
+      /* 演出開始後は低優先度で裏読み：最後の1枚の高精細と、演出に出ない
+         カード（9枚ボックスの中心以外）。表面の先読みと競合させない */
+      const finalIt = showList[showList.length - 1];
+      if (finalIt) {
+        const hiSrc = cardFullresSrcFor(finalIt.card, finalIt.deck || S.currentDeck);
+        if (hiSrc) crPreloadImage(hiSrc, "low", false);
+      }
+      list.forEach(function (it) {
+        if (showList.indexOf(it) >= 0) return;
+        const src = (typeof cardAssetSrcFor === "function") ? cardAssetSrcFor(it.card, it.deck || S.currentDeck) : null;
+        if (src) crPreloadImage(src, "low", false);
+      });
+      showCardRevealItem();
+    };
+    /* キャッシュ済みで即完了してもシャッフルが点滅しないよう最低表示を確保 */
+    const waitMin = st.preloadStartedAt + CR_PRELOAD_MIN_MS - crNow();
+    if (waitMin > 0) st.timer = setTimeout(begin, waitMin);
+    else begin();
+  });
 }
 function showCardRevealItem() {
   const st = cardRevealState;
@@ -18987,9 +19132,14 @@ function showCardRevealItem() {
   const deckKey = it.deck || S.currentDeck;
   const major = typeof isMajorArcanaCard === "function" && isMajorArcanaCard(it.card, deckKey);
   const intensity = st.special ? 2 : (major ? 1 : 0);
-  /* 最後の1枚はゆっくりアップして静止。途中カードはテンポよく次へ */
+  /* 最後の1枚はゆっくりアップして静止。途中カードは余韻を置いて次へ */
   const isFinal = st.idx >= st.items.length - 1;
-  const animMs = isFinal ? 2400 : 1400;
+  const animMs = isFinal ? CR_FINAL_ANIM_MS : CR_MID_ANIM_MS;
+  /* このカードの絵の準備状態を追跡する（先読み記録＋表示要素の読み込み） */
+  st.currentSrc = (typeof cardAssetSrcFor === "function") ? cardAssetSrcFor(it.card, deckKey) : null;
+  if (st.currentSrc) crPreloadImage(st.currentSrc, "high", true);
+  st.faceReadyAt = st.currentSrc ? null : 0;
+  st.readyWallAt = null;
   st.holding = false;
   ov.classList.remove("holding");
   ov.setAttribute("aria-label", "カード演出中（右下のSKIPで省略できます）");
@@ -19013,7 +19163,22 @@ function showCardRevealItem() {
        高精細の読み込み完了後に別レイヤーとして重ねてフェードインし、
        読めなければ通常画像のままにする */
     const img = face.querySelector(".cf-img");
-    const fullSrc = (typeof cardFullresSrcFor === "function") ? cardFullresSrcFor(it.card, deckKey) : null;
+    /* 表示要素側の読み込み完了時刻も記録する（先読みが失敗してもこちらが
+       届けば絵は見えるため、両方の遅い方を「見えた時刻」とする） */
+    if (!img) st.faceReadyAt = 0;
+    else if (img.complete && img.naturalWidth > 0) st.faceReadyAt = crNow();
+    else {
+      const myIdx = st.idx;
+      const markFaceReady = function () {
+        if (cardRevealState === st && st.idx === myIdx && st.faceReadyAt === null) st.faceReadyAt = crNow();
+      };
+      img.addEventListener("load", markFaceReady);
+      img.addEventListener("error", markFaceReady);
+    }
+    /* 高精細オーバーレイは静止して眺める最後の1枚だけ。途中カードで重い
+       高精細を読むと帯域・デコードが次のカードの絵と競合し、表示遅れの
+       原因になる（途中カードは通常画像で十分な解像度） */
+    const fullSrc = isFinal ? cardFullresSrcFor(it.card, deckKey) : null;
     if (img && fullSrc && img.getAttribute("src") !== fullSrc) {
       const hi = new Image();
       hi.decoding = "async";
@@ -19030,6 +19195,8 @@ function showCardRevealItem() {
       hi.src = fullSrc;
     }
     slot.appendChild(face);
+  } else {
+    st.faceReadyAt = 0; /* 表示先が無い場合は画像待ちで止めない */
   }
   const pos = document.getElementById("crPos");
   if (pos) pos.textContent = it.pos || (st.total >= 9 ? "中心（テーマ）" : "");
@@ -19038,31 +19205,99 @@ function showCardRevealItem() {
   const count = document.getElementById("crCount");
   if (count) count.textContent = st.items.length > 1 ? ((st.idx + 1) + " / " + st.items.length + "枚目") : (st.total >= 9 ? "9枚ボックスの中心カード" : "");
   buildCardRevealParticles(intensity);
-  /* アニメーション再始動 */
+  /* アニメーション再始動。開始時刻を記録し、以降の判定はすべて
+     経過時間（performance.now）ベースで行う。フレーム落ちやタイマーの
+     遅延があっても「早く進む」ことはなく、遅れる方向にだけずれる */
   ov.classList.remove("playing");
   void ov.offsetWidth;
   ov.classList.add("playing");
-  /* 音のタイミング：めくり音はフリップ開始（約36%）、閃光音は裏返る瞬間（約54%） */
+  st.itemStartedAt = crNow();
+  /* 音のタイミング：めくり音はフリップ開始（約36%）、閃光音は裏返る瞬間（約54%）。
+     開始時刻からの絶対時刻で予約する */
   if (st.whooshTimer) clearTimeout(st.whooshTimer);
   st.whooshTimer = setTimeout(function () {
     if (typeof audio !== "undefined" && audio && audio.playCardFlipWhoosh) audio.playCardFlipWhoosh();
-  }, Math.round(animMs * 0.36));
+  }, Math.max(0, st.itemStartedAt + Math.round(animMs * 0.36) - crNow()));
   if (st.soundTimer) clearTimeout(st.soundTimer);
   st.soundTimer = setTimeout(function () {
     if (typeof audio !== "undefined" && audio && audio.playCardReveal) audio.playCardReveal(intensity, false);
-  }, Math.round(animMs * 0.54));
+  }, Math.max(0, st.itemStartedAt + Math.round(animMs * 0.54) - crNow()));
   if (st.timer) clearTimeout(st.timer);
-  if (isFinal) {
-    /* バーンとアップした状態で静止し、ユーザーのタップを待つ */
-    st.timer = setTimeout(function () { enterCardRevealHold(); }, animMs);
-  } else {
-    /* 余韻を置いて次のカードへ */
-    st.timer = setTimeout(function () {
-      if (!cardRevealState) return;
-      cardRevealState.idx++;
-      showCardRevealItem();
-    }, animMs + 350);
-  }
+  scheduleCardRevealAdvance(st, isFinal, animMs);
+}
+/* 次のカード（または最後の静止）へ進む判定。
+   進んでよい条件をすべて満たすまで待つ：
+   1. 通常の演出時間（途中カードは余韻込み）が経過している
+   2. フリップアニメーション自体がほぼ終わっている（開始遅れ・フレーム落ち対策）
+   3. 現在のカード画像の読み込み＋デコードが完了し、絵が見えた状態で
+      最低表示時間が経過している（最後の1枚は静止案内を出す前の短い間）
+   画像が極端に遅い場合は上限で打ち切り、無限に止まらない */
+function scheduleCardRevealAdvance(st, isFinal, animMs) {
+  const token = ++st.token;
+  const start = st.itemStartedAt;
+  const startWall = Date.now();
+  const nominalDur = animMs + (isFinal ? 0 : CR_MID_LINGER_MS);
+  const nominalAt = start + nominalDur;
+  const hardAt = nominalAt + CR_IMAGE_WAIT_CAP_MS;
+  /* 表の絵が見え始めるのはフリップ約58%から。それ以前に画像が届いていても
+     「見えた時間」はここから数える */
+  const faceVisibleFrom = start + animMs * 0.58;
+  const minVisible = isFinal ? 350 : CR_MIN_VISIBLE_MS;
+  const proceed = function () {
+    if (isFinal) enterCardRevealHold();
+    else { st.idx++; showCardRevealItem(); }
+  };
+  /* タイマーの待ち時間そのものの積算。端末スリープ等で時計が止まっても、
+     予約した待ち時間の合計が上限に達したら進む（無限に止まらない保証） */
+  let waitedMs = nominalDur;
+  const scheduleTick = function (delay) {
+    waitedMs += delay;
+    st.timer = setTimeout(tick, delay);
+  };
+  const tick = function () {
+    if (cardRevealState !== st || st.token !== token) return;
+    const now = crNow();
+    /* 実時間（Date.now）でも上限を測る。端末スリープや時計のずれで
+       performance.now 側が止まっても、壁時計で上限に達したら進む */
+    const wallElapsed = Date.now() - startWall;
+    let earliest = nominalAt;
+    /* フリップの実進行を確認する。アニメーション開始が遅れていたらその分待つ */
+    try {
+      const inner = document.querySelector("#crCardSlot .cface-inner");
+      const anims = (inner && inner.getAnimations) ? inner.getAnimations() : [];
+      for (let i = 0; i < anims.length; i++) {
+        const a = anims[i];
+        if (a.animationName && a.animationName.indexOf("crFlip") === 0
+            && a.playState === "running" && typeof a.currentTime === "number") {
+          const need = animMs * 0.9;
+          if (a.currentTime < need) earliest = Math.max(earliest, now + (need - a.currentTime));
+        }
+      }
+    } catch (e) {}
+    /* 先読み記録がキャッシュ上限で破棄されていたら読み直す（ブラウザキャッシュから即戻る） */
+    if (st.currentSrc && !crImageCache[st.currentSrc]) crPreloadImage(st.currentSrc, "high", true);
+    const preloadReadyAt = crImageReadyAt(st.currentSrc);
+    const readyAt = (preloadReadyAt === null || st.faceReadyAt === null)
+      ? null : Math.max(preloadReadyAt, st.faceReadyAt);
+    if (readyAt === null) {
+      /* 絵がまだ届いていない間は進まない（上限までは短い間隔で再判定） */
+      if (now >= hardAt || wallElapsed >= nominalDur + CR_IMAGE_WAIT_CAP_MS
+          || waitedMs >= nominalDur + CR_IMAGE_WAIT_CAP_MS) { proceed(); return; }
+      scheduleTick(120);
+      return;
+    }
+    if (!st.readyWallAt) st.readyWallAt = Date.now();
+    const visibleSince = Math.max(readyAt, faceVisibleFrom);
+    earliest = Math.max(earliest, visibleSince + minVisible);
+    const needDur = Math.max(nominalDur, visibleSince + minVisible - start);
+    const wallReadyFor = Date.now() - st.readyWallAt;
+    if (now >= earliest || now >= hardAt
+        || (wallElapsed >= needDur + 600 && wallReadyFor >= minVisible)
+        || wallElapsed >= nominalDur + CR_IMAGE_WAIT_CAP_MS
+        || waitedMs >= needDur + 1500) { proceed(); return; }
+    scheduleTick(Math.max(30, Math.min(earliest - now, 250)));
+  };
+  st.timer = setTimeout(tick, Math.max(30, nominalAt - crNow()));
 }
 function enterCardRevealHold() {
   const st = cardRevealState;
@@ -19100,13 +19335,14 @@ function finishCardReveal(mode) {
   const st = cardRevealState;
   const ov = document.getElementById("cardRevealOv");
   if (st) {
+    st.token++; /* 進行判定・先読み完了の遅延コールバックを無効化する */
     if (st.timer) clearTimeout(st.timer);
     if (st.soundTimer) clearTimeout(st.soundTimer);
     if (st.whooshTimer) clearTimeout(st.whooshTimer);
   }
   cardRevealState = null;
   if (!ov) return;
-  ov.classList.remove("holding");
+  ov.classList.remove("holding", "cr-preloading");
   if (mode === "immediate") {
     ov.classList.remove("open", "closing", "closing-fast", "settling", "playing");
     ov.setAttribute("aria-hidden", "true");
