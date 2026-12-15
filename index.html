@@ -2609,9 +2609,289 @@ if ('serviceWorker' in navigator) {
     .persona-card::after { display: none; }
     .app-title { background-position: 60% 0; }
   }
+
+  /* ===== 起動直後の導入画面（スプラッシュ）：カードの雨と金箔タイトル =====
+     既存の起動フローには触れない独立レイヤー。最前面（z-index:200）に置き、
+     初回ガイド等はこの下で開いて、フェード後に現れる。
+     JSが動かない環境でも CSS の spAutoHide で必ず消えて操作を塞がない。 */
+  #splashOv {
+    position: fixed; inset: 0; z-index: 200; overflow: hidden; cursor: pointer;
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #251e63 0%, #130e36 46%, #04020f 100%);
+    opacity: 1; transition: opacity .55s ease;
+    animation: spAutoHide .6s ease 3.8s forwards;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  }
+  @keyframes spAutoHide { to { opacity: 0; visibility: hidden; pointer-events: none; } }
+  #splashOv.sp-leaving { opacity: 0; pointer-events: none; }
+  .sp-stars {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background-image:
+      radial-gradient(1.6px 1.6px at 9% 14%, rgba(255,246,220,.9), transparent 70%),
+      radial-gradient(1.2px 1.2px at 21% 36%, rgba(219,228,255,.8), transparent 70%),
+      radial-gradient(2px 2px at 33% 9%, rgba(246,212,146,.9), transparent 70%),
+      radial-gradient(1.2px 1.2px at 48% 20%, rgba(255,255,255,.75), transparent 70%),
+      radial-gradient(1.5px 1.5px at 62% 7%, rgba(255,246,220,.85), transparent 70%),
+      radial-gradient(1.2px 1.2px at 74% 28%, rgba(219,228,255,.8), transparent 70%),
+      radial-gradient(1.8px 1.8px at 86% 13%, rgba(249,168,212,.8), transparent 70%),
+      radial-gradient(1.3px 1.3px at 14% 62%, rgba(255,255,255,.55), transparent 70%),
+      radial-gradient(1.3px 1.3px at 90% 58%, rgba(255,246,220,.55), transparent 70%),
+      radial-gradient(1.2px 1.2px at 6% 84%, rgba(219,228,255,.5), transparent 70%),
+      radial-gradient(1.2px 1.2px at 94% 86%, rgba(246,212,146,.5), transparent 70%);
+    animation: tdTwinkle 3.6s ease-in-out infinite alternate;
+  }
+  .sp-cards { position: absolute; inset: 0; z-index: 2; pointer-events: none; perspective: 900px; }
+  /* カード1枚：画像未読込時は金縁の裏面プレースホルダとして見える */
+  .sp-card {
+    position: absolute; top: 0; aspect-ratio: 2 / 3; overflow: hidden;
+    border-radius: 7% / 4.7%;
+    background: linear-gradient(160deg, #3a2d7d, #1d1650 58%, #120d38);
+    border: 1px solid rgba(232,196,118,.65);
+    box-shadow: 0 16px 36px rgba(0,0,0,.55), inset 0 0 0 3px rgba(8,6,28,.5), inset 0 0 20px rgba(232,196,118,.16);
+    will-change: transform, opacity;
+    animation: spFall var(--dur, 5s) linear var(--dl, 0s) infinite;
+  }
+  .sp-card::after {
+    content: "✦"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--w, 72px) * .36); color: rgba(246,212,146,.85);
+    text-shadow: 0 0 14px rgba(246,212,146,.7);
+  }
+  .sp-card img {
+    position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; object-fit: cover;
+    border-radius: inherit; transform: scale(1.07);
+    filter: blur(var(--bl, 0px)) brightness(var(--br, 1));
+    opacity: 0; transition: opacity .45s ease;
+  }
+  .sp-card img.sp-loaded { opacity: var(--op, 1); }
+  /* 画像が読めたら裏面プレースホルダを消す（半透明の奥行き層から透けないように） */
+  .sp-card.sp-has-img::after { content: none; }
+  /* ひらひら：左右に揺れ、紙のように裏返りかけながら舞い落ちる */
+  @keyframes spFall {
+    0%   { opacity: 0; transform: translate3d(0, -24vh, 0) rotate(calc(var(--rot, 12deg) * -1)) rotateY(0deg); }
+    7%   { opacity: 1; transform: translate3d(calc(var(--sw, 30px) * .55), -2vh, 0) rotate(calc(var(--rot, 12deg) * .45)) rotateY(48deg); }
+    25%  { opacity: 1; transform: translate3d(var(--sw, 30px), 24vh, 0) rotate(calc(var(--rot, 12deg) * .7)) rotateY(-44deg); }
+    50%  { opacity: 1; transform: translate3d(calc(var(--sw, 30px) * -.8), 55vh, 0) rotate(calc(var(--rot, 12deg) * -.75)) rotateY(52deg); }
+    75%  { opacity: 1; transform: translate3d(calc(var(--sw, 30px) * .65), 86vh, 0) rotate(calc(var(--rot, 12deg) * .85)) rotateY(-38deg); }
+    92%  { opacity: 1; transform: translate3d(calc(var(--sw, 30px) * -.3), 112vh, 0) rotate(var(--rot, 12deg)) rotateY(14deg); }
+    100% { opacity: 0; transform: translate3d(calc(var(--sw, 30px) * -.45), 126vh, 0) rotate(var(--rot, 12deg)) rotateY(0deg); }
+  }
+  /* タイトル背後の月明かり：カードの雨の中でも文字が沈まないように */
+  .sp-halo {
+    position: absolute; left: 50%; top: 50%; z-index: 3; pointer-events: none;
+    width: min(92vw, 560px); aspect-ratio: 1; transform: translate(-50%, -54%);
+    background: radial-gradient(circle, rgba(246,212,146,.17), rgba(30,27,75,.42) 42%, transparent 68%);
+  }
+  .sp-center {
+    position: absolute; inset: 0; z-index: 5; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 24px;
+  }
+  .sp-moon {
+    width: 46px; height: 46px; border-radius: 50%; margin-bottom: 26px;
+    box-shadow: 13px 6px 0 0 #f6d492; transform: rotate(-24deg);
+    filter: drop-shadow(0 0 18px rgba(246,212,146,.6));
+    animation: spMoonIn 1s var(--ease-out) both, tdMoonGlow 4.6s ease-in-out 1s infinite alternate;
+  }
+  @keyframes spMoonIn { from { opacity: 0; transform: rotate(-24deg) translateY(14px) scale(.82); } to { opacity: 1; transform: rotate(-24deg) translateY(0) scale(1); } }
+  .sp-title {
+    margin: 0; padding-left: .14em; font-family: var(--serif); font-weight: 700;
+    font-size: clamp(46px, 13.5vw, 78px); line-height: 1.12; letter-spacing: .14em; color: #f6d492;
+    background: linear-gradient(100deg, #c7d2fe 0%, #f6d492 26%, #fff7dd 42%, #f6d492 54%, #f9a8d4 78%, #c7d2fe 100%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+    animation: spTitleIn .95s var(--ease-out) both, tdTitleShine 5.6s ease-in-out .95s infinite;
+  }
+  @keyframes spTitleIn {
+    from { opacity: 0; transform: translateY(18px); letter-spacing: .34em; }
+    to { opacity: 1; transform: translateY(0); letter-spacing: .14em; }
+  }
+  @supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+    .sp-title { background: none; -webkit-text-fill-color: #f6d492; }
+  }
+  .sp-sub {
+    margin: 12px 0 0; padding-left: .52em; font-family: var(--serif);
+    font-size: clamp(15px, 4.4vw, 20px); letter-spacing: .52em; color: #e9ddba;
+    text-shadow: 0 2px 14px rgba(2,0,12,.8);
+    animation: spRise .8s var(--ease-out) .3s both;
+  }
+  .sp-line {
+    position: relative; width: 186px; height: 2px; margin-top: 24px;
+    background: linear-gradient(90deg, transparent, var(--gold) 32%, #fff3d6 50%, var(--gold) 68%, transparent);
+    box-shadow: 0 0 14px rgba(232,196,118,.65);
+    animation: tdLineIn 1s var(--ease-out) .45s both;
+  }
+  .sp-line::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: #fff3d6; box-shadow: 0 0 10px rgba(246,212,146,.9);
+  }
+  @keyframes spRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  /* 控えめなSKIP：カード演出の cr-skip と同じ佇まい。タップ対象は44px以上 */
+  .sp-skip {
+    position: absolute; right: 14px; z-index: 6;
+    bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    min-height: 44px; padding: 10px 16px; font-family: inherit;
+    font-size: 12px; font-weight: 700; letter-spacing: .14em; color: rgba(226,232,240,.78);
+    border: 1px solid rgba(255,255,255,.24); background: rgba(15,23,42,.48); border-radius: 999px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    animation: spRise .7s var(--ease-out) .7s both;
+  }
+  .sp-skip:active { color: #fef3c7; border-color: rgba(251,191,36,.55); background: rgba(30,27,75,.65); }
+  #splashOv.sp-leaving .sp-skip { pointer-events: none; }
+  @media (max-width: 480px) {
+    .sp-moon { width: 38px; height: 38px; box-shadow: 11px 5px 0 0 #f6d492; margin-bottom: 20px; }
+    .sp-line { width: 150px; }
+  }
+  /* くっきり設定ではカードの雨を退かせ、タイトルを最優先する */
+  body.contrast-strong .sp-stars { display: none; }
+  body.contrast-strong .sp-card img.sp-loaded { opacity: calc(var(--op, 1) * .5); }
+  /* 動きを減らす設定：落下を止めて静止配置＋短いフェード（配置はJS側） */
+  @media (prefers-reduced-motion: reduce) {
+    #splashOv { animation-duration: .35s; animation-delay: 2.2s; transition-duration: .35s; }
+    .sp-stars, .sp-card, .sp-moon, .sp-title, .sp-sub, .sp-line, .sp-skip { animation: none; }
+    .sp-card img { transition: none; }
+    .sp-title { background-position: 60% 0; }
+  }
 </style>
 </head>
 <body>
+  <!-- ===== 起動直後の導入画面（スプラッシュ）：既存の3デッキのカードが舞い落ちる ===== -->
+  <div id="splashOv" role="dialog" aria-label="NUMENOS カードリーディング 起動画面。タップするとスキップできます">
+    <div class="sp-stars" aria-hidden="true"></div>
+    <div class="sp-cards" id="spCards" aria-hidden="true"></div>
+    <div class="sp-halo" aria-hidden="true"></div>
+    <div class="sp-center" aria-hidden="true">
+      <div class="sp-moon"></div>
+      <p class="sp-title">NUMENOS</p>
+      <p class="sp-sub">カードリーディング</p>
+      <div class="sp-line"></div>
+    </div>
+    <button type="button" class="sp-skip" id="spSkipBtn" aria-label="導入画面をスキップ">SKIP&nbsp;≫</button>
+  </div>
+  <script>
+  /* 導入画面の配線：本体スクリプトより前に走る独立処理。
+     失敗しても導入画面を取り除いて本体の起動を塞がない。 */
+  (function () {
+    var ov = document.getElementById("splashOv");
+    if (!ov) return;
+    try {
+      var reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+      var POOL = [
+    "assets/voyager/major-17-star.webp",
+    "assets/voyager/major-18-moon.webp",
+    "assets/voyager/major-19-sun.webp",
+    "assets/voyager/major-21-world.webp",
+    "assets/voyager/major-00-fool.webp",
+    "assets/voyager/major-01-magician.webp",
+    "assets/voyager/major-10-wheel.webp",
+    "assets/voyager/major-06-lovers.webp",
+    "assets/voyager/voyager-back.webp",
+    "assets/camoin/major-17-star.webp",
+    "assets/camoin/major-18-moon.webp",
+    "assets/camoin/major-19-sun.webp",
+    "assets/camoin/major-21-world.webp",
+    "assets/camoin/major-00-fool.webp",
+    "assets/camoin/major-06-lovers.webp",
+    "assets/camoin/major-07-chariot.webp",
+    "assets/camoin/major-14-temperance.webp",
+    "assets/camoin/camoin-back.webp",
+    "assets/lenormand/lenormand-32-moon.webp",
+    "assets/lenormand/lenormand-16-stars.webp",
+    "assets/lenormand/lenormand-31-sun.webp",
+    "assets/lenormand/lenormand-33-key.webp",
+    "assets/lenormand/lenormand-24-heart.webp",
+    "assets/lenormand/lenormand-03-ship.webp",
+    "assets/lenormand/lenormand-09-bouquet.webp",
+    "assets/lenormand/lenormand-25-ring.webp",
+    "assets/lenormand/lenormand-35-anchor.webp",
+    "assets/lenormand/lenormand-02-clover.webp",
+    "assets/lenormand/lenormand-back.webp"
+      ];
+      /* 奥行き3層：遠いほど小さく・ぼかし・薄く・ゆっくり */
+      var LAYERS = [
+        { wMin: 34, wMax: 54,  op: .38, bl: 2.4, br: .82, dMin: 5.6, dMax: 7.6, z: 1 },
+        { wMin: 58, wMax: 86,  op: .68, bl: .8,  br: .94, dMin: 4.3, dMax: 5.9, z: 2 },
+        { wMin: 94, wMax: 134, op: .96, bl: 0,   br: 1,   dMin: 3.3, dMax: 4.5, z: 3 }
+      ];
+      function rnd(a, b) { return a + Math.random() * (b - a); }
+      var deck = POOL.slice();
+      for (var i = deck.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = deck[i]; deck[i] = deck[j]; deck[j] = t;
+      }
+      var narrow = window.innerWidth < 480;
+      var count = reduced ? 14 : (narrow ? 20 : 28);
+      var scale = narrow ? .82 : 1;
+      var box = document.getElementById("spCards");
+      for (var n = 0; n < count; n++) {
+        var layer = LAYERS[n < count * .4 ? 0 : (n < count * .75 ? 1 : 2)];
+        var card = document.createElement("div");
+        card.className = "sp-card";
+        var w = Math.round(rnd(layer.wMin, layer.wMax) * scale);
+        card.style.width = w + "px";
+        card.style.left = rnd(-4, 94).toFixed(1) + "%";
+        card.style.zIndex = layer.z;
+        card.style.setProperty("--w", w + "px");
+        card.style.setProperty("--op", layer.op);
+        card.style.setProperty("--bl", layer.bl + "px");
+        card.style.setProperty("--br", layer.br);
+        if (reduced) {
+          card.style.top = rnd(-4, 84).toFixed(1) + "%";
+          card.style.transform = "rotate(" + rnd(-16, 16).toFixed(1) + "deg)";
+        } else {
+          var dur = rnd(layer.dMin, layer.dMax);
+          card.style.setProperty("--dur", dur.toFixed(2) + "s");
+          /* 負の遅延で、起動した瞬間から画面いっぱいに舞っている状態にする */
+          card.style.setProperty("--dl", (-rnd(0, dur * .88)).toFixed(2) + "s");
+          card.style.setProperty("--sw", (rnd(18, 54) * (Math.random() < .5 ? -1 : 1)).toFixed(0) + "px");
+          card.style.setProperty("--rot", (rnd(8, 22) * (Math.random() < .5 ? -1 : 1)).toFixed(1) + "deg");
+        }
+        var img = document.createElement("img");
+        img.alt = "";
+        img.draggable = false;
+        img.decoding = "async";
+        img.onload = function () { this.className = "sp-loaded"; if (this.parentNode) this.parentNode.classList.add("sp-has-img"); };
+        img.onerror = function () { if (this.parentNode) this.parentNode.removeChild(this); };
+        img.src = deck[n % deck.length];
+        card.appendChild(img);
+        box.appendChild(card);
+      }
+      if (!reduced) {
+        for (var k = 0; k < 12; k++) {
+          var spark = document.createElement("span");
+          spark.className = "td-spark";
+          spark.style.left = rnd(3, 97).toFixed(1) + "%";
+          spark.style.setProperty("--s", rnd(2, 4).toFixed(1) + "px");
+          spark.style.setProperty("--d", rnd(7, 13).toFixed(1) + "s");
+          spark.style.setProperty("--dl", (-rnd(0, 9)).toFixed(1) + "s");
+          ov.appendChild(spark);
+        }
+      }
+      var done = false;
+      var timer = setTimeout(dismiss, reduced ? 1250 : 2400);
+      function onKey(e) {
+        if (e.key === "Escape" || e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          dismiss();
+        }
+      }
+      function dismiss() {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        document.removeEventListener("keydown", onKey, true);
+        ov.classList.add("sp-leaving");
+        setTimeout(function () {
+          if (ov.parentNode) ov.parentNode.removeChild(ov);
+        }, reduced ? 400 : 620);
+      }
+      ov.addEventListener("pointerdown", dismiss);
+      document.addEventListener("keydown", onKey, true);
+    } catch (e) {
+      if (ov.parentNode) ov.parentNode.removeChild(ov);
+    }
+  })();
+  </script>
 <div id="app">
   <!-- ===== TOP ===== -->
   <div id="topScreen">
