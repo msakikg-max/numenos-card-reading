@@ -2,7 +2,7 @@
 // index.html: network-first (never stuck on a stale version), cache fallback for offline.
 // Card images / manifest / icons: cache-first.
 // External APIs (Gemini, weather): never cached.
-const CACHE = 'numenos-v1';
+const CACHE = 'numenos-v2';
 const CORE = ['./', 'index.html', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', (event) => {
