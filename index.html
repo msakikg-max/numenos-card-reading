@@ -2778,6 +2778,155 @@ if ('serviceWorker' in navigator) {
     .sp-card img { transition: none; }
     .sp-title { background-position: 60% 0; }
   }
+
+  /* ============================================================
+     細部磨き込み：遷移・タップの手応え・文字と余白・読み込み表示・初回導線
+     既存の「真夜中の宮殿・金箔の祭壇」の上書き層。機能・保存データ・
+     赤字開示文の文言と表示場所には触れない。見やすさ設定
+     （body.fs-large / fs-xlarge / contrast-strong）は詳細度が高いため
+     この層より優先される。
+     ============================================================ */
+
+  /* --- 画面遷移：140〜240msのフェード／小さなスライド --- */
+  @keyframes ovIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes ovOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(8px); } }
+  @keyframes screenIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes menuIn { from { opacity: 0; transform: translateX(-7px); } to { opacity: 1; transform: translateX(0); } }
+  .overlay.open { animation: ovIn .21s var(--ease-out) both; }
+  .overlay.open.closing { animation: ovOut .17s ease-in both; pointer-events: none; }
+  #mainScreen.screen-enter { animation: screenIn .24s var(--ease-out) both; }
+  #gameMenu.open, #supplyMenu.open { animation: menuIn .18s var(--ease-out) both; }
+  #headerCollapsible:not([hidden]) { animation: ovIn .18s var(--ease-out) both; }
+  #voiceNotice.open { animation: ovIn .18s var(--ease-out) both; }
+  .import-confirm.open, .confirm-box.open { animation: ovIn .16s var(--ease-out) both; }
+
+  /* --- タップの手応え：全ボタン共通の沈み込み（連打防止はJS側） --- */
+  button { transition: transform .16s var(--ease-out), filter .16s var(--ease-out), background-color .16s var(--ease-out), opacity .16s var(--ease-out); }
+  button:active:not(:disabled):not(.persona-card):not(.tap-big) { transform: translateY(1px) scale(.97); filter: brightness(.96); }
+  button:disabled { opacity: .55; cursor: default; }
+  /* 処理中：金色の小輪＋少し薄く（文言は各処理が「〜中…」に変える） */
+  .btn-busy { opacity: .78 !important; }
+  .btn-busy::after {
+    content: ""; display: inline-block; width: 14px; height: 14px; margin-left: 8px; vertical-align: -2px;
+    border-radius: 50%; border: 2px solid rgba(232,196,118,.35); border-top-color: var(--gold);
+    animation: spin .7s linear infinite;
+  }
+  #sendBtn.btn-busy { font-size: 0; }
+  #sendBtn.btn-busy::after { width: 14px; height: 14px; margin-left: 0; vertical-align: middle; }
+
+  /* --- 文字と余白の階層：見出し20／小見出し15／本文13.5・行間1.75／補助11.5 --- */
+  .ov-head { margin-bottom: 16px; padding-bottom: 12px; }
+  .overlay p { line-height: 1.75; }
+  .guide-item { padding: 14px 16px; margin-bottom: 12px; }
+  .guide-item h3, .record-sec h3, .check-item h3, .detail-sec h3, .transfer-box h3 { font-size: 15px; line-height: 1.5; margin-bottom: 6px; }
+  .guide-item p, .record-note, .check-item p, .detail-sec p { font-size: 13.5px; line-height: 1.8; }
+  .gemini-model-box { padding: 14px 16px; margin-top: 14px; }
+  .gemini-model-box .gm-title { font-size: 14px; line-height: 1.5; margin-bottom: 10px; }
+  .gemini-usage-text, .gemini-key-status { font-size: 13.5px; line-height: 1.8; }
+  .gemini-model-opt { font-size: 13.5px; line-height: 1.7; padding: 10px; }
+  .gemini-model-opt small, .gemini-model-note, .diary-note, .search-scope { font-size: 12px; line-height: 1.75; }
+  .btn-main { font-size: 15px; line-height: 1.5; }
+  .btn-ghost { font-size: 13.5px; line-height: 1.5; }
+  .top-link-btn { font-size: 14px; line-height: 1.55; }
+  .bubble { line-height: 1.78; }
+  .msg-sys { line-height: 1.75; }
+  .empty-note { font-size: 13px; line-height: 1.8; padding: 20px 10px; }
+  .wizard-card p, #firstGuideBody { line-height: 1.85; }
+
+  /* --- 音量設定（AI設定内）：BGMと効果音を分けて調整 --- */
+  .volume-row { display: flex; align-items: center; gap: 10px; padding: 8px 2px; }
+  .volume-row label { flex: 0 0 118px; font-size: 13.5px; font-weight: 800; color: #e0e7ff; line-height: 1.5; }
+  .volume-row input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--gold); cursor: pointer; }
+  .volume-val { flex: 0 0 44px; text-align: right; font-size: 13px; font-weight: 800; color: var(--gold); font-variant-numeric: tabular-nums; }
+  .se-test-btn {
+    width: 100%; min-height: 46px; margin-top: 8px; border-radius: 999px; cursor: pointer;
+    font-size: 13.5px; font-weight: 800; color: #fde68a;
+    background: rgba(232,196,118,.12); border: 1px solid rgba(232,196,118,.5);
+  }
+  @media (max-width: 420px) { .volume-row label { flex-basis: 104px; font-size: 13px; } }
+
+  /* --- 読み込み表示：金箔の祭壇（三日月＋回る金輪＋星屑） --- */
+  .altar-loading { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 22px 12px; text-align: center; }
+  .altar-orbit { position: relative; width: 64px; height: 64px; }
+  .altar-orbit::before {
+    content: ""; position: absolute; inset: 0; border-radius: 50%;
+    border: 2px dashed rgba(232,196,118,.55);
+    animation: spin 5.5s linear infinite;
+  }
+  .altar-orbit::after {
+    content: "✦"; position: absolute; top: -7px; left: 50%; transform: translateX(-50%);
+    font-size: 13px; color: #f6d492; text-shadow: 0 0 10px rgba(246,212,146,.9);
+    animation: altarTwinkle 1.6s ease-in-out infinite alternate;
+  }
+  .altar-moon {
+    position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; border-radius: 50%;
+    transform: translate(-58%, -50%) rotate(-24deg);
+    box-shadow: 8px 4px 0 0 #f6d492;
+    filter: drop-shadow(0 0 9px rgba(246,212,146,.65));
+    animation: altarMoonPulse 2.2s ease-in-out infinite alternate;
+  }
+  @keyframes altarTwinkle { from { opacity: .35; } to { opacity: 1; } }
+  @keyframes altarMoonPulse { from { opacity: .72; } to { opacity: 1; } }
+  .altar-loading .altar-text { font-size: 13.5px; line-height: 1.8; color: var(--ink-2); margin: 0; }
+  /* チャットの入力中：吹き出しの中で三日月と金色の点が待つ */
+  .typing { align-items: center; gap: 7px; padding: 11px 16px; }
+  .typing .altar-moon-sm {
+    width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
+    transform: rotate(-24deg); box-shadow: 4px 2px 0 0 #b45309;
+    animation: altarMoonPulse 1.8s ease-in-out infinite alternate;
+  }
+  .typing .typing-label { width: auto; height: auto; white-space: nowrap; font-size: 12px; font-weight: 700; opacity: .75; margin-right: 2px; }
+  /* カード画像の読み込み中：金箔の光がゆっくり流れる（絵が届くまでの間） */
+  .cface:has(.cf-img:not(.cf-loaded)) .cf-sheen,
+  .cface-back:has(.cf-back-img:not(.cf-loaded)) .cf-sheen {
+    background: linear-gradient(115deg, transparent 30%, rgba(255,231,170,.20) 50%, transparent 70%);
+    background-size: 220% 100%;
+    animation: altarSheen 1.9s ease-in-out infinite;
+  }
+  @keyframes altarSheen { from { background-position: 130% 0; } to { background-position: -60% 0; } }
+
+  /* --- 初回導線：キー未設定時は手順と「まずはここ」、設定済みは開始カードを目立たせる --- */
+  .api-key-top-status { margin: 0 0 10px; font-size: 13.5px; font-weight: 800; line-height: 1.75; color: #fde68a; }
+  .api-guide-box.key-ready .api-key-top-status { color: #6ee7b7; }
+  .first-steps { margin: 0 0 4px; padding-left: 22px; font-size: 13.5px; line-height: 1.85; }
+  .first-steps li { margin-bottom: 4px; }
+  .first-steps li::marker { color: var(--gold); font-weight: 900; }
+  .api-guide-alt { margin: 10px 0 0; font-size: 12.5px; line-height: 1.8; color: #bfdbfe; }
+  .api-guide-box.key-ready .first-steps, .api-guide-box.key-ready .api-guide-alt { display: none; }
+  .first-touch-label {
+    display: inline-block; margin-top: 12px; padding: 2px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 900; letter-spacing: .08em; color: #451a03;
+    background: linear-gradient(180deg, #fde68a, #f59e0b);
+    box-shadow: 0 4px 14px rgba(245,158,11,.4);
+  }
+  .api-guide-box.key-ready .first-touch-label { display: none; }
+  .api-guide-btn.first-touch { animation: firstTouchPulse 2.2s ease-in-out infinite; }
+  @keyframes firstTouchPulse {
+    0%, 100% { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(2,132,199,.35), 0 0 0 0 rgba(56,189,248,.45); }
+    50% { box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 8px 20px rgba(2,132,199,.35), 0 0 0 7px rgba(56,189,248,0); }
+  }
+  .start-here-badge {
+    position: absolute; top: 12px; right: 12px; z-index: 2;
+    padding: 3px 12px; border-radius: 999px; font-size: 12px; font-weight: 900; letter-spacing: .06em;
+    color: #451a03; background: linear-gradient(180deg, #fde68a, #f59e0b);
+    box-shadow: 0 4px 14px rgba(245,158,11,.45);
+  }
+  .start-here-badge[hidden] { display: none; }
+  body.contrast-strong .api-key-top-status, body.contrast-strong .api-guide-alt { color: #ffffff; }
+  body.contrast-strong .altar-loading .altar-text { color: #f1f5f9; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overlay.open, .overlay.open.closing, #mainScreen.screen-enter,
+    #gameMenu.open, #supplyMenu.open, #headerCollapsible:not([hidden]),
+    #voiceNotice.open, .import-confirm.open, .confirm-box.open,
+    .api-guide-btn.first-touch { animation: none; }
+    button { transition: none; }
+    button:active:not(:disabled):not(.persona-card):not(.tap-big) { transform: none; }
+    .btn-busy::after, .altar-orbit::before, .altar-orbit::after,
+    .altar-moon, .typing .altar-moon-sm,
+    .cface:has(.cf-img:not(.cf-loaded)) .cf-sheen,
+    .cface-back:has(.cf-back-img:not(.cf-loaded)) .cf-sheen { animation: none; }
+  }
 </style>
 </head>
 <body>
@@ -2989,15 +3138,22 @@ if ('serviceWorker' in navigator) {
       <p class="app-ver">V20.26 Ultimate Executable (Karma Memory)</p>
     </div>
     <div class="gemini-notice">⚠️ このアプリのチャットは、GoogleのAI「Gemini」を使っています。会話の内容はGoogleのサーバーに送信されます。</div>
-    <div class="api-guide-box">
-      はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が必要です。<br>
-      作り方は、下のボタンからやさしく説明しています。5分ほどでできます。<br>
+    <div class="api-guide-box" id="apiGuideBox">
+      <p class="api-key-top-status" id="apiKeyTopStatus">はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が必要です。</p>
+      <ol class="first-steps">
+        <li>下のボタンで、鍵の作り方を1画面ずつ案内します（5分ほど）</li>
+        <li>作った鍵を「⚙️ AI設定」に貼り付けて保存します</li>
+        <li>下の「✨ ヌメノス」をタップして始めます</li>
+      </ol>
       今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。<br>
+      <span class="first-touch-label" id="firstTouchLabel">まずはここをタップ</span>
       <button id="geminiHelpTopBtn" type="button" class="api-guide-btn">🔑 APIキーの取り方・設定方法（はじめての方へ）</button>
+      <p class="api-guide-alt">鍵がなくても大丈夫です。「🔮 カード速引き」やゲーム、図鑑は今すぐそのまま遊べます。自由なおしゃべりと長文リーディングだけ、鍵があると使えるようになります。</p>
     </div>
     <div class="mode-panel">
       <div class="persona-cards">
       <button class="persona-card numenos" id="startNumenos">
+        <span class="start-here-badge" id="startHereBadge" hidden>まずはここ</span>
         <span class="pc-head"><span class="pc-icon">✨</span><span><h3 style="color:#a5b4fc">ヌメノス</h3><span class="pc-role">NUMENOS ― ナチュラルボーンヒーラー</span></span></span>
         <p>宇宙の波動であなた様の魂を浄化します。チャットしながら、3デッキのカードリーディング（長文）とゲームを楽しむフルモードです。</p>
       </button>
@@ -3429,7 +3585,7 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">🧪</span><div><h3>実機チェック</h3><p>音声テスト、JSONエクスポート、カードの裏面とめくり、今日の1枚、カレンダー表示をスマホで確認するための専用画面です。トップ画面の「🧪 実機チェック」からも開けます。うまくいかない時は理由と対処が表示されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。引いたカードは大きく表示されたところで止まり、タップすると結果へ進みます（右下のSKIPで演出を省略もできます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🦝</span><div><h3>ほうきまるの着せ替え</h3><p>手下の狸ほうきまるの、頭の葉っぱの色・リボン・マフラー・帽子をコレクションして着せ替えできます。「📖 ぬったんの記録」の「🦝 ほうきまるの着せ替え」や、ゲームメニューの「着せ替え」から装備を選べます。入手方法は、ほうきまるの手土産の回数・配達スタンプ・季節イベント・なつき度の到達・もんまりキャッチの自己ベストなどです。装備は乱入時の姿、記録画面、関門・検問・アミダ・毛図鑑・もんまりキャッチの見守りの姿に反映され、保存とJSON書き出し／読み込みの対象です。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。BGMと効果音（カード演出・シャッフル・関門の音）の音量も、同じ「⚙️ AI設定」の「🎚️ 音量」で別々に調整でき、保存されます。</p></div></div>
 <button class="btn-ghost" id="guideOpenFirstGuide" style="width:100%;margin-bottom:10px">🧭 はじめてガイドを見る（APIキー設定ウィザード）</button>
 <button class="btn-ghost" id="guideOpenAlbum" style="width:100%;margin-bottom:10px">📔 思い出アルバムを開く</button>
 <button class="btn-ghost" id="guideOpenDeckGuide" style="width:100%;margin-bottom:10px">📚 読み方の手引きを開く</button>
@@ -3484,6 +3640,22 @@ if ('serviceWorker' in navigator) {
 <button type="button" data-voice-persona="houkimaru">🍃 ほうきまるの声</button>
 </div>
       <p class="voice-custom-note" id="voiceCustomNote"></p>
+    </div>
+    <div class="gemini-model-box" id="volumeBox">
+      <p class="gm-title">🎚️ 音量</p>
+      <p class="gemini-usage-text">BGMと効果音（カード演出・シャッフル・関門の音）の音量を、別々に調整できます。設定はこの端末に保存され、次回も維持されます。読み上げの声の大きさは端末の音量で調整してください。</p>
+      <div class="volume-row">
+        <label for="bgmVolSettings">🎵 BGM音量</label>
+        <input type="range" id="bgmVolSettings" min="0" max="100" step="1" value="50" aria-label="BGM音量" />
+        <span class="volume-val" id="bgmVolSettingsVal">50%</span>
+      </div>
+      <div class="volume-row">
+        <label for="seVolSettings">✦ 効果音音量</label>
+        <input type="range" id="seVolSettings" min="0" max="100" step="1" value="70" aria-label="効果音音量" />
+        <span class="volume-val" id="seVolSettingsVal">70%</span>
+      </div>
+      <button class="se-test-btn" id="seTestBtn" type="button">✦ 効果音を試しに鳴らす</button>
+      <p class="gemini-model-note" id="volumeNote" role="status"></p>
     </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
@@ -4926,9 +5098,9 @@ class AudioEngine {
     /* 読み上げ世代：clearVoice のたびに進める。cancel 後に遅れて届く旧 utterance の
        onend/onerror が、新しいキューの先送りをしないよう世代で判別する */
     this.voiceGen = 0;
-    /* BGMのON/OFF・音量は前回設定を引き継ぐ */
+    /* BGMのON/OFF・音量と効果音音量は前回設定を引き継ぐ */
     const pref = AudioEngine.loadBgmPref();
-    this.bgmOnPref = pref.on; this.bgmVolume = pref.volume;
+    this.bgmOnPref = pref.on; this.bgmVolume = pref.volume; this.seVolume = pref.seVolume;
     document.addEventListener('visibilitychange', () => this.onVisibility());
   }
   static loadBgmPref() {
@@ -4936,19 +5108,38 @@ class AudioEngine {
       const o = JSON.parse(localStorage.getItem(BGM_SETTINGS_KEY) || 'null');
       if (o && typeof o === 'object') {
         const v = Number(o.volume);
-        return { on: o.on !== false, volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5 };
+        const sv = Number(o.seVolume);
+        return {
+          on: o.on !== false,
+          volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5,
+          /* 効果音音量は後から追加した項目。旧保存データに無ければ控えめな既定値 */
+          seVolume: isFinite(sv) ? Math.min(1, Math.max(0, sv)) : 0.7
+        };
       }
     } catch (e) {}
-    return { on: true, volume: 0.5 }; /* 初期音量は控えめに */
+    return { on: true, volume: 0.5, seVolume: 0.7 }; /* 初期音量は控えめに */
   }
   saveBgmPref() {
-    try { localStorage.setItem(BGM_SETTINGS_KEY, JSON.stringify({ on: this.bgmOnPref, volume: this.bgmVolume })); } catch (e) {}
+    try { localStorage.setItem(BGM_SETTINGS_KEY, JSON.stringify({ on: this.bgmOnPref, volume: this.bgmVolume, seVolume: this.seVolume })); } catch (e) {}
   }
   setOnPref(on) { this.bgmOnPref = !!on; this.saveBgmPref(); }
   setVolume(v) {
     const n = Number(v);
     this.bgmVolume = isFinite(n) ? Math.min(1, Math.max(0, n)) : this.bgmVolume;
     this.applyBgmGain(0.05);
+    this.saveBgmPref();
+  }
+  /* 効果音全体の音量 = ユーザー音量 × マスタートリム0.9。
+     演出音・関門効果音・シャッフル音はすべて mainGain を通るため、
+     ここで一括してBGMとバランスの取れた範囲に収める */
+  applySeGain(tau) {
+    if (!this.ctx || !this.mainGain) return;
+    try { this.mainGain.gain.setTargetAtTime(this.seVolume * 0.9, this.ctx.currentTime, tau || 0.05); } catch (e) {}
+  }
+  setSeVolume(v) {
+    const n = Number(v);
+    this.seVolume = isFinite(n) ? Math.min(1, Math.max(0, n)) : this.seVolume;
+    this.applySeGain(0.05);
     this.saveBgmPref();
   }
   /* BGM全体の音量 = ユーザー音量 × マスタートリム0.8 × ダッキング（読み上げ中 0.22）× タブ非表示（0） */
@@ -4984,9 +5175,9 @@ class AudioEngine {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
-      /* SE用（従来どおり） */
+      /* SE用：効果音音量（既定70%）×トリム0.9で、BGMより突出しない範囲に */
       this.mainGain = this.ctx.createGain();
-      this.mainGain.gain.setValueAtTime(1.0, this.ctx.currentTime);
+      this.mainGain.gain.setValueAtTime(this.seVolume * 0.9, this.ctx.currentTime);
       this.mainGain.connect(this.ctx.destination);
       /* BGM用マスター */
       this.bgmGain = this.ctx.createGain();
@@ -5125,8 +5316,8 @@ class AudioEngine {
       if (inBar === 0) {
         const chord = BGM_NUMENOS.chords[bar];
         const dur = BGM_NUMENOS.stepDur * 8 + 2.0; /* 次の小節へ重ねて和音を継ぐ */
-        this.padVoice(s.input, chord[0], t, dur, 0.055);
-        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.042));
+        this.padVoice(s.input, chord[0], t, dur, 0.05);
+        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.038));
       }
       const mel = BGM_NUMENOS.melody[step];
       if (mel) this.pianoVoice(s.input, mel[0], t, mel[1]);
@@ -5160,7 +5351,7 @@ class AudioEngine {
     lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 0.3;
     lp.connect(dest);
     /* 基音＋倍音の減衰でピアノ風に（高次倍音ほど速く消える） */
-    [[1, 0.11, 'triangle', 2.6], [2, 0.035, 'sine', 1.4], [3, 0.014, 'sine', 0.8]].forEach(p => {
+    [[1, 0.095, 'triangle', 2.6], [2, 0.03, 'sine', 1.4], [3, 0.012, 'sine', 0.8]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = p[2]; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
@@ -5174,7 +5365,7 @@ class AudioEngine {
   marimbaVoice(dest, midi, t, vel) {
     const f = bgmMidiHz(midi);
     /* 基音＋4倍音（マリンバ特有の短い倍音）で木琴風に */
-    [[1, 0.105, 0.4], [4, 0.018, 0.07], [2, 0.018, 0.16]].forEach(p => {
+    [[1, 0.09, 0.4], [4, 0.015, 0.07], [2, 0.015, 0.16]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
@@ -5190,7 +5381,7 @@ class AudioEngine {
     const lp = this.ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 0.4;
     lp.connect(dest);
-    [['triangle', 0.075], ['sine', 0.05]].forEach(p => {
+    [['triangle', 0.065], ['sine', 0.045]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = p[0]; o.frequency.value = f;
       const g = this.ctx.createGain();
@@ -5203,7 +5394,7 @@ class AudioEngine {
   }
   /* 絶交門：50Hzの低音パルス（わずかなうなりと倍音で重さを足す） */
   lowPulse(dest, t) {
-    [[50, 0.16, 1.9], [50.7, 0.045, 1.9], [100, 0.03, 1.2]].forEach(p => {
+    [[50, 0.13, 1.9], [50.7, 0.04, 1.9], [100, 0.026, 1.2]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = p[0];
       const g = this.ctx.createGain();
@@ -5246,7 +5437,7 @@ bp.frequency.exponentialRampToValueAtTime(650, t + 0.06);
 bp.Q.value = 0.7;
 const g = this.ctx.createGain();
 g.gain.setValueAtTime(0.0001, t);
-g.gain.exponentialRampToValueAtTime(0.07, t + 0.02);
+g.gain.exponentialRampToValueAtTime(0.045, t + 0.02);
 g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
 src.connect(bp); bp.connect(g); g.connect(this.mainGain);
 src.start(t, Math.random() * 0.5, 0.09);
@@ -5267,7 +5458,7 @@ src.stop(t + 0.09);
       bp.frequency.exponentialRampToValueAtTime(760, now + 0.3);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.028, now + 0.13);
+      g.gain.exponentialRampToValueAtTime(0.022, now + 0.13);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
       src.connect(bp); bp.connect(g); g.connect(this.mainGain);
       src.start(now, Math.random() * 0.5, 0.36); src.stop(now + 0.36);
@@ -5286,7 +5477,7 @@ src.stop(t + 0.09);
       boom.frequency.exponentialRampToValueAtTime(36, now + 0.65);
       const bg = this.ctx.createGain();
       bg.gain.setValueAtTime(0.0001, now);
-      bg.gain.exponentialRampToValueAtTime((intensity === 2 ? 0.2 : 0.15) * vol, now + 0.03);
+      bg.gain.exponentialRampToValueAtTime((intensity === 2 ? 0.16 : 0.12) * vol, now + 0.03);
       bg.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
       boom.connect(bg); bg.connect(this.mainGain);
       boom.start(now); boom.stop(now + 0.85);
@@ -5298,7 +5489,7 @@ src.stop(t + 0.09);
           const o = this.ctx.createOscillator(); o.type = mi ? 'triangle' : 'sine';
           o.frequency.value = f * mul;
           const g = this.ctx.createGain();
-          const peak = (mi ? 0.012 : 0.045) * vol;
+          const peak = (mi ? 0.01 : 0.038) * vol;
           g.gain.setValueAtTime(0.0001, t);
           g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
           g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
@@ -5312,7 +5503,7 @@ src.stop(t + 0.09);
           const o = this.ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f;
           const g = this.ctx.createGain();
           g.gain.setValueAtTime(0.0001, now);
-          g.gain.exponentialRampToValueAtTime(0.035 * vol, now + 0.04);
+          g.gain.exponentialRampToValueAtTime(0.03 * vol, now + 0.04);
           g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
           o.connect(g); g.connect(this.mainGain);
           o.start(now); o.stop(now + 0.95);
@@ -5351,18 +5542,18 @@ src.stop(t + 0.09);
         o.connect(g); g.connect(this.mainGain);
         o.start(t); o.stop(t + dur + 0.03);
       };
-      if (kind === 'footstep') { noiseHit(0.09, 420, 150, 0.05, 'lowpass'); tone('sine', 96, 58, 0.09, 0.05); }
-      else if (kind === 'grab') { noiseHit(0.07, 1500, 650, 0.035); tone('sine', 210, 92, 0.14, 0.075); }
-      else if (kind === 'scrape') { noiseHit(0.24, 2100, 700, 0.022); }
+      if (kind === 'footstep') { noiseHit(0.09, 420, 150, 0.035, 'lowpass'); tone('sine', 96, 58, 0.09, 0.045); }
+      else if (kind === 'grab') { noiseHit(0.07, 1500, 650, 0.026); tone('sine', 210, 92, 0.14, 0.06); }
+      else if (kind === 'scrape') { noiseHit(0.24, 2100, 700, 0.016); }
       else if (kind === 'metal') {
         [1244.5, 1864.7, 2637, 3520].forEach((f, i) => tone('sine', f, f * 0.985, 0.34 - i * 0.045, 0.028 - i * 0.004));
-        noiseHit(0.05, 3200, 1800, 0.018, 'highpass');
+        noiseHit(0.05, 3200, 1800, 0.012, 'highpass');
       }
       else if (kind === 'splash') {
-        noiseHit(0.55, 1500, 320, 0.055);
+        noiseHit(0.55, 1500, 320, 0.038);
         [392, 523.25, 659.25].forEach((f, i) => tone('sine', f, f * 0.62, 0.22, 0.022, 0.06 + i * 0.07));
       }
-      else if (kind === 'thud') { tone('sine', 82, 42, 0.28, 0.12); noiseHit(0.14, 320, 110, 0.045, 'lowpass'); }
+      else if (kind === 'thud') { tone('sine', 82, 42, 0.28, 0.09); noiseHit(0.14, 320, 110, 0.032, 'lowpass'); }
       else if (kind === 'creak') {
         const o = this.ctx.createOscillator(); o.type = 'sawtooth';
         o.frequency.setValueAtTime(118 + Math.random() * 26, now);
@@ -5370,23 +5561,23 @@ src.stop(t + 0.09);
         const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 520;
         const g = this.ctx.createGain();
         g.gain.setValueAtTime(0.0001, now);
-        g.gain.exponentialRampToValueAtTime(0.016, now + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.013, now + 0.05);
         g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
         o.connect(lp); lp.connect(g); g.connect(this.mainGain);
         o.start(now); o.stop(now + 0.25);
       }
-      else if (kind === 'wind') { noiseHit(0.9, 480, 980, 0.014); }
-      else if (kind === 'cheer') { [659.25, 783.99, 1046.5].forEach((f, i) => tone('triangle', f, f, 0.34, 0.04, i * 0.07)); }
+      else if (kind === 'wind') { noiseHit(0.9, 480, 980, 0.01); }
+      else if (kind === 'cheer') { [659.25, 783.99, 1046.5].forEach((f, i) => tone('triangle', f, f, 0.34, 0.034, i * 0.07)); }
     } catch (e) {}
   }
-  playBuzzer() { if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume(); this.playTone(100, 'sawtooth', 0.1, 0.3); }
+  playBuzzer() { if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume(); this.playTone(100, 'sawtooth', 0.05, 0.3); }
   playHiss() {
     if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume();
     try {
       const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
       osc.type = 'square'; osc.frequency.setValueAtTime(800, this.ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.3);
-      gain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+      gain.gain.setValueAtTime(0.035, this.ctx.currentTime);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.3);
       osc.connect(gain); gain.connect(this.mainGain);
       osc.start(); osc.stop(this.ctx.currentTime + 0.3);
@@ -5394,9 +5585,9 @@ src.stop(t + 0.09);
   }
   playMotorcycle() {
     if (!this.ctx) this.init(); if (!this.ctx) return; if (this.ctx.state==='suspended') this.ctx.resume();
-    this.playTone(120, 'sawtooth', 0.08, 0.5);
-    setTimeout(() => this.playTone(180, 'sawtooth', 0.05, 0.8), 200);
-    setTimeout(() => this.playTone(280, 'sawtooth', 0.02, 1.2), 500);
+    this.playTone(120, 'sawtooth', 0.045, 0.5);
+    setTimeout(() => this.playTone(180, 'sawtooth', 0.03, 0.8), 200);
+    setTimeout(() => this.playTone(280, 'sawtooth', 0.014, 1.2), 500);
   }
   /* 読み上げ：Web Speech API (speechSynthesis)。日本語音声を優先選択し、
      ペルソナで声の高さ・速さを変える（ぬったん=高め・速め / NUMENOS=穏やか）。 */
@@ -6402,6 +6593,8 @@ function renderHeader() {
   $('inputField').placeholder = getPlaceholder();
   $('inputField').disabled = S.busy || S.isZekkoumon;
   $('sendBtn').disabled = S.busy || S.isZekkoumon;
+  $('sendBtn').classList.toggle('btn-busy', !!S.busy);
+  $('sendBtn').setAttribute('aria-busy', S.busy ? 'true' : 'false');
   const micBtnEl = $('micBtn'); if (micBtnEl) micBtnEl.disabled = S.busy || S.isZekkoumon;
   renderBars(); renderToolbar(); renderKarmaBtn(); renderChips();
 }
@@ -6509,10 +6702,17 @@ function renderMsgs() {
     box.appendChild(wrap);
   });
   if (S.busy && !S.msgs.some(m => m.streaming)) {
+    /* 読み込み表示：金箔の祭壇（三日月＋金色の点）で待たされ感を埋める */
     const t = document.createElement('div'); t.className = 'typing';
+    t.setAttribute('role', 'status');
+    t.setAttribute('aria-label', '返信を生成しています');
     t.style.background = S.persona === 'numenos' ? '#e0e7ff' : '#fce7f3';
-    const col = S.persona === 'numenos' ? '#1e293b' : '#db2777';
-    [1,2,3].forEach(i => { const s = document.createElement('span'); s.className = 'dot-' + i; s.style.background = col; t.appendChild(s); });
+    t.style.color = S.persona === 'numenos' ? '#3730a3' : '#9d174d';
+    const moon = document.createElement('span'); moon.className = 'altar-moon-sm'; moon.setAttribute('aria-hidden', 'true');
+    t.appendChild(moon);
+    const lab = document.createElement('span'); lab.className = 'typing-label'; lab.textContent = '祭壇で言葉を紡いでいます';
+    t.appendChild(lab);
+    [1,2,3].forEach(i => { const s = document.createElement('span'); s.className = 'dot-' + i; s.style.background = '#b45309'; t.appendChild(s); });
     box.appendChild(t);
   }
   scrollBox();
@@ -10024,6 +10224,7 @@ function startGame(initPersona) {
   S.persona = initPersona; S.screen = "main"; S.chipMode = 'entry';
   $('topScreen').style.display = 'none';
   $('mainScreen').style.display = 'grid';
+  if (typeof animateScreenEnter === 'function') animateScreenEnter();
   if (S.bgmOn) audio.start(initPersona === "numenos" ? "numenos" : "nu");
   S.busy = true; S.greetingPending = true; renderHeader(); renderMsgs(); renderTarotChrome();
   const tarotSummaryEl = document.getElementById('tarotStripSummary');
@@ -10277,6 +10478,7 @@ missionProgress('walk', 1);
       S.persona = "nu"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
       if (S.bgmOn) audio.setMode('nu');
       renderHeader();
+      if (typeof animateScreenEnter === 'function') animateScreenEnter();
       setTimeout(() => {
          pushMsg('system', "【システム：NUMENOSのエネルギーが飽和し、ぬったんが強制降臨しただぬ！】");
 pushMsg('ai', "「ちゃんとするの飽きただぬ！おみまいするだぬ！💭(ぷす)。ありがとうは？」");
@@ -10299,6 +10501,7 @@ setTimeout(() => maybeSeasonalCelebration(), 900);
       S.persona = "numenos"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
       if (S.bgmOn) audio.setMode('numenos');
       renderHeader();
+      if (typeof animateScreenEnter === 'function') animateScreenEnter();
       pushMsg('system', "✨「ありがとう」の言霊によりぬったんの魂が浄化され、ヌメノスが還ってきました。");
     } else {
       S.nuttanTurnCount += 1;
@@ -14783,9 +14986,10 @@ async function triggerPalaceCreation() {
   if (!theme || S.palaceGenerating) return;
   S.palaceInput = theme; S.palaceGenerating = true; S.palaceImage = "";
   const stage = $('palaceStage');
-  stage.innerHTML = '<div style="text-align:center"><div class="palace-gen">🌌</div><div id="palaceGenSub" style="margin-top:12px;font-size:12.5px;color:#94a3b8">高次元波動が脳内ビジュアルを出力中...</div></div>';
+  stage.innerHTML = '<div class="altar-loading" role="status" aria-label="イメージを生成しています"><div class="altar-orbit" aria-hidden="true"><span class="altar-moon"></span></div><p class="altar-text" id="palaceGenSub">真夜中の宮殿・金箔の祭壇で、イメージを具現化しています…</p></div>';
   $('palaceSend').style.display = 'none';
   $('palaceCreate').textContent = '宮殿イメージ具現化中...';
+  setButtonBusy($('palaceCreate'), true);
   palaceSetNote('');
 /* AI生成は時間がかかることがあるため、待機中だけ一言添える */
   const patience = [
@@ -14820,6 +15024,7 @@ async function triggerPalaceCreation() {
   } finally {
     patience.forEach(t => clearTimeout(t));
     S.palaceGenerating = false;
+    setButtonBusy($('palaceCreate'), false);
     $('palaceCreate').textContent = 'イメージを創造する 🎨';
   }
 }
@@ -14844,8 +15049,97 @@ async function sendPalaceToChat() {
 /* =========================================================
    14. オーバーレイ制御・初期化
    ========================================================= */
-function openOverlay(id) { S.overlay = id; $(id).classList.add('open'); }
-function closeOverlay(id) { if (S.overlay === id) S.overlay = null; $(id).classList.remove('open'); }
+/* 画面遷移：オーバーレイは短いフェード／スライドで開閉する。
+   閉じる時は .closing で約170msだけ残してから display を外す。
+   途中で開き直された場合はタイマーを取り消す。動きを減らす設定では即時。 */
+function prefersReducedMotion() {
+  try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
+}
+function openOverlay(id) {
+  S.overlay = id;
+  const el = $(id); if (!el) return;
+  if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
+  el.classList.remove('closing');
+  el.classList.add('open');
+}
+function closeOverlay(id) {
+  if (S.overlay === id) S.overlay = null;
+  const el = $(id); if (!el) return;
+  if (!el.classList.contains('open') || prefersReducedMotion()) {
+    el.classList.remove('open', 'closing');
+    return;
+  }
+  el.classList.add('closing');
+  if (el._closeTimer) clearTimeout(el._closeTimer);
+  el._closeTimer = setTimeout(() => {
+    el._closeTimer = null;
+    el.classList.remove('open', 'closing');
+  }, 175);
+}
+/* モード切替（トップ→チャット、ペルソナ交代）の小さな入場アニメーション */
+function animateScreenEnter() {
+  const el = $('mainScreen'); if (!el || prefersReducedMotion()) return;
+  el.classList.remove('screen-enter');
+  void el.offsetWidth; /* アニメーションを再起動させる */
+  el.classList.add('screen-enter');
+  setTimeout(() => el.classList.remove('screen-enter'), 280);
+}
+/* 処理中表示：ボタンを無効化して金色の小輪を出す（連打防止も兼ねる） */
+function setButtonBusy(btn, busy) {
+  if (!btn) return;
+  btn.disabled = !!busy;
+  btn.classList.toggle('btn-busy', !!busy);
+  btn.setAttribute('aria-busy', busy ? 'true' : 'false');
+}
+/* 読み込み表示：真夜中の宮殿・金箔の祭壇（三日月＋回る金輪） */
+function altarLoadingHTML(text) {
+  return '<div class="altar-loading" role="status" aria-label="' + text + '">'
+    + '<div class="altar-orbit" aria-hidden="true"><span class="altar-moon"></span></div>'
+    + '<p class="altar-text">' + text + '</p></div>';
+}
+/* 連打防止：同じボタンの350ms以内の再クリックを止める。
+   連打が遊びそのものの関門ボタン・メニュー開閉・選択タブ等は対象外。 */
+(function installTapGuard() {
+  const lastTap = new WeakMap();
+  const EXCLUDE = '.tap-big, #evadeBtn, .cr-skip, .sp-skip, .toolbar-btn, .topic-chip,'
+    + ' .deck-btn, .theme-btn, .spread-btn, .guide-tab, .tarot-tab, .ov-close, [data-close],'
+    + ' #calPrev, #calNext, .dex-star, .msg-act-btn';
+  document.addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest ? e.target.closest('button') : null;
+    if (!btn || btn.disabled || btn.matches(EXCLUDE)) return;
+    const now = Date.now();
+    const prev = lastTap.get(btn) || 0;
+    if (now - prev < 350) { e.preventDefault(); e.stopPropagation(); return; }
+    lastTap.set(btn, now);
+  }, true);
+})();
+/* 初回導線：APIキー未設定なら手順と「まずはここ」を、設定済みなら
+   開始カードのバッジを目立たせる。12ステップガイド／ウィザードとは競合しない */
+function renderTopFirstRun() {
+  const box = $('apiGuideBox'); if (!box) return;
+  const hasKey = !!geminiGetKey();
+  box.classList.toggle('key-ready', hasKey);
+  const status = $('apiKeyTopStatus');
+  if (status) {
+    status.textContent = hasKey
+      ? "✅ APIキーは設定済みです。準備ができました。下の「✨ ヌメノス」をタップして始めましょう。"
+      : "はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が必要です。";
+  }
+  const guideBtn = $('geminiHelpTopBtn');
+  if (guideBtn) guideBtn.classList.toggle('first-touch', !hasKey);
+  const badge = $('startHereBadge');
+  if (badge) badge.hidden = !hasKey;
+}
+/* 音量設定の表示同期（ヘッダーのBGMスライダーとAI設定内の2本） */
+function renderVolumeSettings() {
+  const bgmPct = Math.round(audio.bgmVolume * 100);
+  const sePct = Math.round(audio.seVolume * 100);
+  const head = $('bgmVol'); if (head && Number(head.value) !== bgmPct) head.value = String(bgmPct);
+  const bgmEl = $('bgmVolSettings'); if (bgmEl && Number(bgmEl.value) !== bgmPct) bgmEl.value = String(bgmPct);
+  const bgmVal = $('bgmVolSettingsVal'); if (bgmVal) bgmVal.textContent = bgmPct + "%";
+  const seEl = $('seVolSettings'); if (seEl && Number(seEl.value) !== sePct) seEl.value = String(sePct);
+  const seVal = $('seVolSettingsVal'); if (seVal) seVal.textContent = sePct + "%";
+}
 
 function renderBgmBtn() {
   const b = $('bgmBtn'); if (!b) return;
@@ -14937,7 +15231,7 @@ function renderGeminiSettings() {
   if (ast) ast.checked = autoSpeakEnabled();
   renderVoiceCustomSettings();
 }
-function openGeminiSettings() { renderGeminiSettings(); if (typeof renderReadabilitySettings === 'function') renderReadabilitySettings(); openOverlay('geminiOv'); }
+function openGeminiSettings() { renderGeminiSettings(); if (typeof renderReadabilitySettings === 'function') renderReadabilitySettings(); if (typeof renderVolumeSettings === 'function') renderVolumeSettings(); openOverlay('geminiOv'); }
 function saveGeminiKey() {
   const inp = $('geminiKeyInput');
   const msg = $('geminiKeyMsg');
@@ -14950,11 +15244,13 @@ function saveGeminiKey() {
   if (!geminiSetKey(v)) { if (msg) { msg.style.color = "#ff6b6b"; msg.textContent = "保存に失敗しました。この端末のブラウザ設定をご確認ください。"; } return; }
   if (inp) inp.value = "";
   renderGeminiSettings();
+  if (typeof renderTopFirstRun === 'function') renderTopFirstRun();
   if (msg) { msg.style.color = "#6ee7b7"; msg.textContent = "保存しました。次の会話からGeminiが答えます。キーはこの端末内にのみ保存されます。"; }
 }
 function deleteGeminiKey() {
   geminiDeleteKey();
   renderGeminiSettings();
+  if (typeof renderTopFirstRun === 'function') renderTopFirstRun();
   const msg = $('geminiKeyMsg');
   if (msg) { msg.style.color = "#6ee7b7"; msg.textContent = "APIキーを削除しました。チャットはローカル返信に戻ります。"; }
 }
@@ -15000,7 +15296,7 @@ async function geminiConnectionTest() {
     show("err", "❌ 入力欄のキーの形が正しくないようです。キーは AQ. または AIza で始まるはずです。そのまま貼り付けてください。" + keyNote);
     return;
   }
-  if (btn) { btn.disabled = true; btn.textContent = "🔍 接続テスト中…"; }
+  if (btn) { setButtonBusy(btn, true); btn.textContent = "🔍 接続テスト中…"; }
   show("", "Geminiに接続しています…");
   try {
     /* チャットと共通の呼び出し（geminiTryModels）を使う。モデル・ヘッダー・
@@ -15034,7 +15330,7 @@ async function geminiConnectionTest() {
       + (r.message ? "\nGoogleのメッセージ：" + r.message : "")
       + (r.reason === "model-not-found" ? "\n試したモデル：" + geminiModelChain().join(" / ") : "") + keyNote);
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "🔍 接続テスト"; }
+    if (btn) { setButtonBusy(btn, false); btn.textContent = "🔍 接続テスト"; }
   }
 }
 function dismissGuideForever() {
@@ -15537,7 +15833,7 @@ async function buildShareCanvas(data) {
 async function shareCardImage(data, btn) {
   if (btn && btn.disabled) return;
   const origText = btn ? btn.textContent : "";
-  if (btn) { btn.disabled = true; btn.textContent = "🎨 画像を作成中…"; }
+  if (btn) { setButtonBusy(btn, true); btn.textContent = "🎨 画像を作成中…"; }
   try {
     const canvas = await buildShareCanvas(data);
     if (!canvas) throw new Error("no-cards");
@@ -15571,7 +15867,7 @@ async function shareCardImage(data, btn) {
   } catch (e) {
     showCopyToast("画像の作成に失敗しました…もう一度お試しください");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = origText; }
+    if (btn) { setButtonBusy(btn, false); btn.textContent = origText; }
   }
 }
 
@@ -15651,7 +15947,7 @@ async function runMonthlyReview(btn, resultEl) {
     show(template + "\n\n（AI設定でGeminiのAPIキーを入れると、この集計をもとにNUMENOSが短い振り返り文を書きます。キーがなくても集計はそのまま見られます。）");
     return;
   }
-  if (btn) { btn.disabled = true; btn.textContent = "🌙 振り返りを生成中…"; }
+  if (btn) { setButtonBusy(btn, true); btn.textContent = "🌙 振り返りを生成中…"; }
   resultEl.textContent = "🌙 直近1か月の履歴を集計して、振り返りを生成しています…";
   resultEl.style.display = "";
   try {
@@ -15678,7 +15974,7 @@ async function runMonthlyReview(btn, resultEl) {
   } catch (e) {
     show(template + "\n\n（Gemini生成に失敗したため集計表示にしました。通信環境をご確認ください。）");
   } finally {
-    if (btn) { btn.disabled = false; btn.textContent = "🌙 今月の振り返り（直近1か月・全デッキ）"; }
+    if (btn) { setButtonBusy(btn, false); btn.textContent = "🌙 今月の振り返り（直近1か月・全デッキ）"; }
   }
 }
 
@@ -18722,8 +19018,9 @@ render(template, note);
 return;
 }
 render("直近1週間の記録を集計して、日誌を書いています…", "Geminiで生成中");
+body.insertAdjacentHTML("afterbegin", altarLoadingHTML("金箔の祭壇で、直近1週間の記録を集計して日誌を書いています…"));
 const btn = $("diaryRegenBtn");
-if (btn) btn.disabled = true;
+setButtonBusy(btn, true);
 try {
 const sysText = "あなたは「NUMENOS（ヌメノス）」という優しいヒーラーです。一人称は「私」、相手は「あなた様」。日本語で、穏やかで寄り添う口調で書いてください（✨は時々）。ただし迎合はせず、記録にないことを断定したり、根拠のない励ましで埋めたりしないでください。\n"
 + "渡された直近1週間の集計（カード履歴・よく出たカードとキーワード・会話の話題・ぬったんの機嫌・絆とゲーム進捗）をもとに、週次占い日誌を書いてください。\n"
@@ -18752,7 +19049,7 @@ const note = "Gemini生成に失敗したため集計テンプレートで表示
 weeklyDiaryCache = { key: cacheKey, text: template, note: note};
 render(template, note);
 } finally {
-if (btn) btn.disabled = false;
+setButtonBusy(btn, false);
 }
 }
 function openWeeklyDiary() {
@@ -19584,8 +19881,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const bgmVolEl = $('bgmVol');
   if (bgmVolEl) {
     bgmVolEl.value = String(Math.round(audio.bgmVolume * 100));
-    bgmVolEl.addEventListener('input', () => audio.setVolume(Number(bgmVolEl.value) / 100));
+    bgmVolEl.addEventListener('input', () => { audio.setVolume(Number(bgmVolEl.value) / 100); renderVolumeSettings(); });
   }
+  /* 音量設定（AI設定内）：BGMと効果音を別々に。どちらも保存して次回も維持する */
+  renderVolumeSettings();
+  renderTopFirstRun();
+  const bgmVolSettingsEl = $('bgmVolSettings');
+  if (bgmVolSettingsEl) bgmVolSettingsEl.addEventListener('input', () => { audio.setVolume(Number(bgmVolSettingsEl.value) / 100); renderVolumeSettings(); });
+  const seVolSettingsEl = $('seVolSettings');
+  if (seVolSettingsEl) seVolSettingsEl.addEventListener('input', () => { audio.setSeVolume(Number(seVolSettingsEl.value) / 100); renderVolumeSettings(); });
+  const seTestBtnEl = $('seTestBtn');
+  if (seTestBtnEl) seTestBtnEl.addEventListener('click', () => {
+    audio.playCardReveal(0, true);
+    const note = $('volumeNote');
+    if (note) note.textContent = "効果音音量 " + Math.round(audio.seVolume * 100) + "% で鳴らしました。BGM音量は " + Math.round(audio.bgmVolume * 100) + "% です。どちらも保存されています。";
+  });
   $('voiceBtn').addEventListener('click', toggleVoice);
   const vtBtn = $('voiceTestBtn'); if (vtBtn) vtBtn.addEventListener('click', runVoiceTest);
   const gBtn = $('guideBtn'); if (gBtn) gBtn.addEventListener('click', openGuide);
