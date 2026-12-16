@@ -3620,7 +3620,7 @@ if ('serviceWorker' in navigator) {
     <div class="gemini-model-box" role="radiogroup" aria-label="Geminiモデルの選択">
       <p class="gm-title">🤖 使うモデル</p>
       <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="light" checked /><span>軽量モデル（推奨・1日の回数が多め）<small>ふだんの会話・リーディングはこちらで十分です。無料枠の回数が多めです。</small></span></label>
-      <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="high" /><span>高品質モデル（回数が少なめ・途中で上限に達する可能性あり）<small>文章の質が上がりますが、1日に使える回数が少なめです。上限に達したときは、自動で軽量モデルに切り替えて続けます。</small></span></label>
+      <label class="gemini-model-opt"><input type="radio" name="geminiModelChoice" value="high" /><span>高品質モデル（回数が少なめ・途中で上限に達する可能性あり）<small>文章の質が上がりますが、1日に使える回数が少なめです。応答が遅い・返ってこないときは、自動で軽量モデルに切り替えて続けます。</small></span></label>
       <p class="gemini-model-note" id="geminiModelNote"></p>
     </div>
     <div class="gemini-model-box">
@@ -7085,7 +7085,8 @@ const GEMINI_MODEL_FALLBACK = "gemini-4-hydrogen";
 /* モデル切替設定（AI設定画面）：軽量（既定・回数多め）／高品質（回数少なめ）。
    選択は新規キーに保存し、既存の保存データには触れない。
    高品質を選んだ場合は gemini-3.5-flash を主として試し、使えなければ
-   （404／503／429／500系）軽量モデルへ、さらに予備モデルへ自動で切り替える。 */
+   （404／503／500系／タイムアウト／通信エラー）軽量モデルへ、さらに
+   予備モデルへ自動で切り替える。429（上限）とキー不正では切り替えない。 */
 const GEMINI_MODEL_KEY = "numenos_gemini_model_v1";
 const GEMINI_MODEL_LIGHT = "gemini-3.5-flash-lite";
 const GEMINI_MODEL_HIGH = "gemini-3.5-flash";
@@ -7102,6 +7103,62 @@ function geminiModelChain() {
 }
 function geminiModelChoiceLabel() {
   return geminiModelChoice() === "high" ? "高品質モデル" : "軽量モデル（推奨）";
+}
+/* タイムアウト設計（2026-12-16 実機診断を受けた修正）：
+   以前は全モデル一律20秒で、しかも時間切れ（AbortError）になると
+   次のモデルを試さず即失敗していた。高品質モデルが遅い／無応答の
+   端末では、軽量モデルなら通るのに接続テストも生成も全滅する。
+   ・高品質モデルは「速やかに見切って軽量へ切り替える」ため短めに、
+     軽量・予備モデルには十分な待ち時間を与える。
+   ・接続テストは軽いリクエストでも応答が遅い場合があるため、
+     軽量モデルには45秒まで待つ。
+   ・生成（非ストリーミング）は全文が返るまで待つため長め。
+   ・ストリーミングは「初回応答まで」と「チャンク間の無通信」の上限。
+   タイムアウト／通信エラーでも次のモデルへフォールバックする
+   （geminiTryModels / geminiStreamTryModels）。 */
+const GEMINI_TIMEOUTS_MS = {
+  test:     { high: 30000, light: 45000, fallback: 30000 },
+  generate: { high: 45000, light: 75000, fallback: 60000 },
+  stream:   { high: 30000, light: 45000, fallback: 45000 }
+};
+function geminiAttemptTimeoutMs(model, kind, opts) {
+  if (opts && Number(opts.timeoutMs) > 0) return Number(opts.timeoutMs);
+  const table = GEMINI_TIMEOUTS_MS[kind] || GEMINI_TIMEOUTS_MS.generate;
+  if (model === GEMINI_MODEL_HIGH) return table.high;
+  if (model === GEMINI_MODEL_LIGHT) return table.light;
+  return table.fallback;
+}
+/* 理由付きで中断するためのタイムアウトエラー。
+   AbortController.abort(err) に渡し、診断でも「タイムアウト」と明示する */
+function geminiTimeoutError(ms) {
+  const sec = Math.round((Number(ms) || 0) / 1000);
+  const err = new Error("Gemini request timed out after " + sec + "s（" + sec + "秒以内に応答がありませんでした：タイムアウト）");
+  err.name = "TimeoutError";
+  err.isGeminiTimeout = true;
+  err.timeoutMs = Number(ms) || 0;
+  return err;
+}
+function geminiIsTimeoutError(e) {
+  if (!e) return false;
+  if (e.isGeminiTimeout || e.name === "TimeoutError") return true;
+  return e.name === "AbortError" && /timeout|timed out|タイムアウト/i.test(String(e.message || ""));
+}
+/* 試行記録（attempts）の1件を、診断・接続テスト結果向けの日本語にする */
+function geminiAttemptLabel(a) {
+  if (!a || !a.model) return "";
+  const sec = a.timeoutMs ? Math.round(a.timeoutMs / 1000) : 0;
+  let outcome = "";
+  if (a.outcome === "ok") outcome = "成功";
+  else if (a.outcome === "timeout") outcome = "タイムアウト" + (sec ? "（" + sec + "秒以内に応答なし）" : "");
+  else if (a.outcome === "network") outcome = "通信エラー" + (a.errorName ? "（" + a.errorName + "）" : "");
+  else if (a.outcome === "http") outcome = "HTTP " + (a.status || "?") + (a.reason ? "（" + a.reason + "）" : "");
+  else if (a.outcome === "blocked") outcome = "返信ブロック";
+  else outcome = a.outcome || "失敗";
+  return a.model + "：" + outcome;
+}
+function geminiAttemptsSummary(attempts) {
+  if (!attempts || !attempts.length) return "";
+  return attempts.map(geminiAttemptLabel).filter(Boolean).join(" → ");
 }
 /* API使用量カウンター：Gemini API呼び出し回数を日付ごとに新規キーへ記録する
    （チャット・リーディング・人物メモ要約・接続テスト・モデル切替の再試行など、
@@ -7453,17 +7510,44 @@ function geminiTrimPartial(text) {
   }
   return s;
 }
+/* タイムアウト付きでPOSTし、本文まで読み切ってから返す。
+   以前はヘッダーが返った時点でタイマーを止めていたため、本文の
+   受信が止まると無限に待つ可能性があった。本文読み取りも同じ
+   タイマーの内側で行う。戻り値は呼び出し側が使う形
+   （ok / status / text() / json()）だけを持つ簡易オブジェクト。
+   時間切れのときは理由付きで中断し、TimeoutError を投げる
+   （診断で「signal is aborted without reason」にならない）。 */
 async function geminiFetchWithTimeout(url, body, ms, apiKey) {
   countGeminiUsage(); /* 実際のAPI呼び出し1回ごとに数える */
   const headers = { "Content-Type": "application/json" };
   if (apiKey) headers["x-goog-api-key"] = apiKey;
+  const timeoutMs = Number(ms) > 0 ? Number(ms) : 60000;
+  let ctrl = null, timer = null, timedOut = false;
+  const timeoutErr = geminiTimeoutError(timeoutMs);
+  const opts = { method: "POST", headers: headers, body: JSON.stringify(body) };
   if (typeof AbortController !== "undefined") {
-    const ctrl = new AbortController();
-    const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms || 20000);
-    try { return await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body), signal: ctrl.signal }); }
-    finally { clearTimeout(timer); }
+    ctrl = new AbortController();
+    opts.signal = ctrl.signal;
+    timer = setTimeout(() => {
+      timedOut = true;
+      try { ctrl.abort(timeoutErr); } catch (e) { try { ctrl.abort(); } catch (e2) {} }
+    }, timeoutMs);
   }
-  return fetch(url, { method: "POST", headers: headers, body: JSON.stringify(body) });
+  try {
+    const res = await fetch(url, opts);
+    const text = await res.text();
+    return {
+      ok: res.ok,
+      status: res.status,
+      text: function () { return Promise.resolve(text); },
+      json: function () { return Promise.resolve(JSON.parse(text)); }
+    };
+  } catch (e) {
+    if (timedOut) throw timeoutErr;
+    throw e;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 /* ===== チャットと接続テストで共通のリクエスト組み立て =====
    両者は同じモデル（主 gemini-3.5-flash-lite／予備 gemini-4-hydrogen）、
@@ -7504,48 +7588,64 @@ function geminiDiagSanitize(text, key) {
   s = s.replace(/AIza[0-9A-Za-z_\-]{8,}/g, "AIza[非表示]");
   return s;
 }
-/* 主モデルが使えないときに予備モデルへ切り替える条件。
+/* 主モデルが使えないときに次のモデルへ切り替える条件（HTTP応答がある場合）。
    モデルが無い(404)／混雑・一時障害(500/502/503/504 UNAVAILABLE)。
    キーの誤り(400/401/403)では切り替えない（予備でも同じキーでは直らないため）。
    上限到達(429 RESOURCE_EXHAUSTED)でも切り替えない：次モデルで再試行しても
-   消費を増やすだけなので、そのまま上限案内を出す。 */
+   消費を増やすだけなので、そのまま上限案内を出す。
+   HTTP応答が無い失敗（タイムアウト／通信エラー）は geminiTryModels 側で
+   常に次のモデルへ切り替える（高品質が無応答でも軽量で通る場合があるため）。 */
 function geminiShouldFallback(status, errText) {
   if (geminiIsModelNotFound(status, errText)) return true;
   if (status === 500 || status === 502 || status === 503 || status === 504) return true;
   return /UNAVAILABLE/.test(String(errText || ""));
 }
-/* モデル列を順に試す共通処理（チャットと接続テストで共用）。
+/* モデル列を順に試す共通処理（チャット・リーディング・接続テストで共用）。
    buildBody は呼び出しごとに新しいリクエストbodyを返す関数。
+   opts.kind: "test"（接続テスト）／"generate"（生成・既定）で
+   モデルごとのタイムアウト（GEMINI_TIMEOUTS_MS）を切り替える。
    ・400が返り、送ったbodyに thinkingConfig が含まれていたら、
      thinkingConfig を完全に外したbodyで同じモデルにもう1回だけ
      再試行し、その結果をそのまま使う。再試行の条件はエラー文言に
      依存させない（文言に thinking の語が無くても再試行する）。
-     Flash-Lite系（主モデル gemini-3.5-flash-lite）は thinkingConfig の
-     扱いが異なる可能性があるため、この再試行は主モデルにも適用する。
-   ・主モデルが geminiShouldFallback の条件に当たれば予備モデル
-     （gemini-4-hydrogen）で一度だけ試す。主モデルが404（モデル
-     未検出・廃止）／503／429／500 のときも同様に切り替える。
-     切り替えが成功した場合、その旨は利用者には見せない。
-   戻り値：成功 { ok:true, model, text, finishReason }
-           失敗 { ok:false, reason, status, code, message, detail } */
-async function geminiTryModels(buildBody, key) {
+   ・モデルが使えない場合（404／500系／503／タイムアウト／通信エラー）は
+     次のモデル（高品質→軽量→予備）で試す。とくにタイムアウト／
+     AbortError で即失敗にしない（2026-12-16 実機で高品質モデルが
+     20秒無応答→即失敗し、軽量モデルを試さなかった問題の修正）。
+   ・キー不正・API未有効・上限(429)では切り替えない。
+   戻り値：成功 { ok:true, model, text, finishReason, attempts, fallbackUsed }
+           失敗 { ok:false, reason, status, code, message, detail,
+                  errorName, errorMessage, timeoutMs, attempts, fallbackUsed }
+           reason は "timeout"（時間切れ）と "network"（通信エラー）を区別する */
+async function geminiTryModels(buildBody, key, opts) {
+  const kind = (opts && opts.kind === "test") ? "test" : "generate";
   const models = geminiModelChain(); /* AI設定のモデル選択に従う（軽量：軽量→予備／高品質：高品質→軽量→予備） */
+  const attempts = [];
   let lastFail = null;
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
+    const timeoutMs = geminiAttemptTimeoutMs(model, kind, opts);
     let bodyToSend = buildBody();
     let noThinkingRetried = false;
     let res = null;
     let errText = "";
     while (true) {
       try {
-        res = await geminiFetchWithTimeout(GEMINI_ENDPOINT + model + ":generateContent", bodyToSend, 20000, key);
+        res = await geminiFetchWithTimeout(GEMINI_ENDPOINT + model + ":generateContent", bodyToSend, timeoutMs, key);
       } catch (e) {
-        /* 診断表示用に、エラーの種類と生メッセージ（キーは伏せる）と
-           試していたモデル名も返す */
-        return { ok: false, reason: "network", model: model,
-          errorName: (e && e.name) ? String(e.name) : "Error",
-          errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key) };
+        const isTimeout = geminiIsTimeoutError(e);
+        const attempt = {
+          model: model,
+          outcome: isTimeout ? "timeout" : "network",
+          timeoutMs: timeoutMs,
+          errorName: isTimeout ? "TimeoutError" : ((e && e.name) ? String(e.name) : "Error"),
+          errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key)
+        };
+        attempts.push(attempt);
+        lastFail = { ok: false, reason: isTimeout ? "timeout" : "network", model: model,
+          errorName: attempt.errorName, errorMessage: attempt.errorMessage,
+          timeoutMs: timeoutMs, attempts: attempts.slice(), fallbackUsed: i > 0 };
+        break;
       }
       if (res.ok) break;
       try { errText = await res.text(); } catch (e) { errText = ""; }
@@ -7559,27 +7659,45 @@ async function geminiTryModels(buildBody, key) {
       }
       break;
     }
+    if (!res) {
+      /* タイムアウト／通信エラー：次のモデルがあれば必ずそちらで試す */
+      if (i < models.length - 1) continue;
+      return lastFail;
+    }
     if (!res.ok) {
       const pe = geminiParseError(errText);
-      lastFail = { ok: false, reason: geminiClassifyError(res.status, errText), status: res.status, code: pe.code, model: model,
-        message: geminiDiagSanitize(pe.message, key) };
+      const reason = geminiClassifyError(res.status, errText);
+      attempts.push({ model: model, outcome: "http", status: res.status, reason: reason, timeoutMs: timeoutMs });
+      lastFail = { ok: false, reason: reason, status: res.status, code: pe.code, model: model,
+        message: geminiDiagSanitize(pe.message, key),
+        attempts: attempts.slice(), fallbackUsed: i > 0 };
       if (i < models.length - 1 && geminiShouldFallback(res.status, errText)) continue; /* 次のモデル（軽量／予備）で試す */
       return lastFail;
     }
     let data = null;
     try { data = await res.json(); } catch (e) {
+      attempts.push({ model: model, outcome: "other", timeoutMs: timeoutMs,
+        errorName: (e && e.name) ? String(e.name) : "Error" });
       return { ok: false, reason: "other", status: res.status, model: model,
         errorName: (e && e.name) ? String(e.name) : "Error",
-        errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key) };
+        errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key),
+        attempts: attempts.slice(), fallbackUsed: i > 0 };
     }
     const text = geminiExtractText(data);
-    if (text) return { ok: true, model: model, text: text, finishReason: geminiFinishReason(data) };
+    if (text) {
+      attempts.push({ model: model, outcome: "ok", timeoutMs: timeoutMs });
+      return { ok: true, model: model, text: text, finishReason: geminiFinishReason(data),
+        attempts: attempts.slice(), fallbackUsed: i > 0 };
+    }
     /* 空応答・ブロックは汎用失敗にせず、理由をそのまま伝える */
     const blocked = geminiBlockReason(data);
-    if (blocked) return { ok: false, reason: "blocked", detail: blocked, status: res.status, model: model };
-    return { ok: false, reason: "other", status: res.status, model: model };
+    attempts.push({ model: model, outcome: blocked ? "blocked" : "other", timeoutMs: timeoutMs });
+    if (blocked) return { ok: false, reason: "blocked", detail: blocked, status: res.status, model: model,
+      attempts: attempts.slice(), fallbackUsed: i > 0 };
+    return { ok: false, reason: "other", status: res.status, model: model,
+      attempts: attempts.slice(), fallbackUsed: i > 0 };
   }
-  return lastFail || { ok: false, reason: "model-not-found" };
+  return lastFail || { ok: false, reason: "model-not-found", attempts: attempts.slice() };
 }
 /* =========================================================
    ストリーミング表示（streamGenerateContent・SSE）
@@ -7589,9 +7707,10 @@ async function geminiTryModels(buildBody, key) {
      （マーカーが途中まで届いた状態でも画面に出さない）。
    ・モデル切替・フォールバックチェーン・エラー分類・thinkingConfig の
      400再試行は非ストリーミング（geminiTryModels）と同一規則。
-   ・ストリーミングが失敗したら非ストリーミング呼び出しにフォールバックし、
-     それも失敗したら既存のエラー案内＋定型フォールバックに落とす
-     （キー不正・API未有効は再試行しても直らないため即座に返す）。
+   ・タイムアウト／通信エラーでも次のモデルへ切り替える。モデル列を
+     全部試して駄目なら、非ストリーミングで同じ列を繰り返さず、
+     既存のエラー案内＋定型フォールバックに落とす。
+     ストリーム自体が使えない場合だけ非ストリーミングにフォールバックする。
    ・読み上げ・コピーは最終確定テキストに対して行う（呼び出し側）。
    ========================================================= */
 /* ストリーム途中の蓄積テキストから、マーカー以降と途中までのマーカー断片を
@@ -7622,38 +7741,59 @@ function geminiExtractTextRaw(data) {
   } catch (e) { return ""; }
 }
 /* 1モデル分のストリーミング呼び出し。
-   戻り値：成功 {ok:true,text,finishReason}
+   timeoutMs は「初回応答（最初のチャンク）まで」と「チャンク間の
+   無通信」の上限（GEMINI_TIMEOUTS_MS.stream）。時間切れは理由付きで
+   中断し、reason:"timeout" として返す（AbortError の生表示にしない）。
+   途中まで十分な本文が届いていた場合は、その部分文を成功として返す
+   （表示済みの文章を別モデルで最初から作り直さないため）。
+   戻り値：成功 {ok:true,text,finishReason,partial?}
            HTTPエラー {ok:false,status,errText}
-           その他 {ok:false,reason:"network"|"stream-unsupported"|"blocked"|"other",detail} */
-async function geminiStreamOnce(model, bodyToSend, key, onPartial) {
+           その他 {ok:false,reason:"timeout"|"network"|"stream-unsupported"|"blocked"|"other",
+                   detail,errorName,errorMessage,timeoutMs} */
+async function geminiStreamOnce(model, bodyToSend, key, onPartial, timeoutMs) {
   countGeminiUsage(); /* 実際のAPI呼び出し1回ごとに数える */
   const headers = { "Content-Type": "application/json", "x-goog-api-key": key };
   const url = GEMINI_ENDPOINT + model + ":streamGenerateContent?alt=sse";
-  let ctrl = null, timer = null;
+  const limitMs = Number(timeoutMs) > 0 ? Number(timeoutMs) : geminiAttemptTimeoutMs(model, "stream");
+  let ctrl = null, timer = null, timedOut = false;
+  const timeoutErr = geminiTimeoutError(limitMs);
   const arm = (ms) => {
     if (timer) clearTimeout(timer);
-    timer = setTimeout(() => { try { if (ctrl) ctrl.abort(); } catch (e) {} }, ms);
+    timer = setTimeout(() => {
+      timedOut = true;
+      try { if (ctrl) ctrl.abort(timeoutErr); } catch (e) { try { if (ctrl) ctrl.abort(); } catch (e2) {} }
+    }, ms);
   };
   const disarm = () => { if (timer) { clearTimeout(timer); timer = null; } };
+  const failFromError = (e) => {
+    const isTimeout = timedOut || geminiIsTimeoutError(e);
+    return { ok: false, reason: isTimeout ? "timeout" : "network", timeoutMs: limitMs,
+      errorName: isTimeout ? "TimeoutError" : ((e && e.name) ? String(e.name) : "Error"),
+      errorMessage: geminiDiagSanitize(isTimeout ? timeoutErr.message : ((e && e.message) ? e.message : String(e)), key) };
+  };
   let res = null;
   try {
     if (typeof AbortController !== "undefined") {
       ctrl = new AbortController();
-      arm(20000);
+      arm(limitMs);
       res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(bodyToSend), signal: ctrl.signal });
     } else {
       res = await fetch(url, { method: "POST", headers: headers, body: JSON.stringify(bodyToSend) });
     }
-  } catch (e) { disarm(); return { ok: false, reason: "network" }; }
+  } catch (e) { disarm(); return failFromError(e); }
   if (!res.ok) {
     let errText = "";
-    try { errText = await res.text(); } catch (e) { errText = ""; }
+    try { errText = await res.text(); } catch (e) {
+      disarm();
+      if (timedOut) return failFromError(e);
+      errText = "";
+    }
     disarm();
-    return { ok: false, status: res.status, errText: errText };
+    return { ok: false, status: res.status, errText: errText, timeoutMs: limitMs };
   }
   if (!res.body || typeof res.body.getReader !== "function" || typeof TextDecoder === "undefined") {
     disarm();
-    return { ok: false, reason: "stream-unsupported" };
+    return { ok: false, reason: "stream-unsupported", timeoutMs: limitMs };
   }
   const reader = res.body.getReader();
   const decoder = new TextDecoder("utf-8");
@@ -7682,10 +7822,15 @@ async function geminiStreamOnce(model, bodyToSend, key, onPartial) {
     /* event: / id: / コメント行は無視する */
   };
   try {
+    let gotChunk = false;
     while (true) {
-      arm(20000); /* 無通信が20秒続いたら打ち切ってフォールバックへ */
+      /* 最初のチャンクまでは fetch 開始時に張ったタイマーをそのまま使う
+         （ヘッダーだけ早く返って本文が止まる場合も limitMs で見切る）。
+         チャンクが届くたびに無通信タイマーを張り直す */
+      if (gotChunk) arm(limitMs);
       const chunk = await reader.read();
       if (chunk.done) break;
+      gotChunk = true;
       buf += decoder.decode(chunk.value, { stream: true });
       let nl;
       while ((nl = buf.indexOf("\n")) >= 0) {
@@ -7699,26 +7844,39 @@ async function geminiStreamOnce(model, bodyToSend, key, onPartial) {
     handleEvent(); /* 末尾に空行が無いイベントも取りこぼさない */
   } catch (e) {
     disarm();
-    return { ok: false, reason: "network" };
+    /* 十分な本文が表示済みなら、途中で止まってもその部分文を使う
+       （文の切れ目整形は呼び出し側の MAX_TOKENS 処理に委ねる） */
+    if (streamVisibleText(acc).trim().length >= 20) {
+      return { ok: true, text: acc.trim(), finishReason: finishReason || "MAX_TOKENS",
+        partial: true, timeoutMs: limitMs };
+    }
+    return failFromError(e);
   }
   disarm();
   const text = acc.trim();
-  if (text) return { ok: true, text: text, finishReason: finishReason };
-  if (blocked) return { ok: false, reason: "blocked", detail: blocked };
-  return { ok: false, reason: "other" };
+  if (text) return { ok: true, text: text, finishReason: finishReason, timeoutMs: limitMs };
+  if (blocked) return { ok: false, reason: "blocked", detail: blocked, timeoutMs: limitMs };
+  return { ok: false, reason: "other", timeoutMs: limitMs };
 }
-/* モデル列を順にストリーミングで試す（geminiTryModels と同一の規則） */
-async function geminiStreamTryModels(buildBody, key, onPartial) {
+/* モデル列を順にストリーミングで試す（geminiTryModels と同一の規則）。
+   タイムアウト／通信エラーでも次のモデルへ切り替える。 */
+async function geminiStreamTryModels(buildBody, key, onPartial, opts) {
   const models = geminiModelChain();
+  const attempts = [];
   let lastFail = null;
   for (let i = 0; i < models.length; i++) {
     const model = models[i];
+    const timeoutMs = geminiAttemptTimeoutMs(model, "stream", opts);
     let bodyToSend = buildBody();
     let noThinkingRetried = false;
     let r = null;
     while (true) {
-      r = await geminiStreamOnce(model, bodyToSend, key, onPartial);
-      if (r.ok) return { ok: true, model: model, text: r.text, finishReason: r.finishReason };
+      r = await geminiStreamOnce(model, bodyToSend, key, onPartial, timeoutMs);
+      if (r.ok) {
+        attempts.push({ model: model, outcome: "ok", timeoutMs: timeoutMs });
+        return { ok: true, model: model, text: r.text, finishReason: r.finishReason,
+          partial: !!r.partial, attempts: attempts.slice(), fallbackUsed: i > 0 };
+      }
       const cls400s = r.status === 400 ? geminiClassifyError(r.status, r.errText) : "";
       if (!noThinkingRetried && r.status === 400 && cls400s !== "bad-key" && cls400s !== "api-not-enabled" && bodyToSend.generationConfig && bodyToSend.generationConfig.thinkingConfig) {
         noThinkingRetried = true;
@@ -7731,26 +7889,45 @@ async function geminiStreamTryModels(buildBody, key, onPartial) {
     }
     if (r.status) {
       const pe = geminiParseError(r.errText);
-      lastFail = { ok: false, reason: geminiClassifyError(r.status, r.errText), status: r.status, code: pe.code, message: pe.message };
+      const reason = geminiClassifyError(r.status, r.errText);
+      attempts.push({ model: model, outcome: "http", status: r.status, reason: reason, timeoutMs: timeoutMs });
+      lastFail = { ok: false, reason: reason, status: r.status, code: pe.code, model: model,
+        message: geminiDiagSanitize(pe.message, key),
+        attempts: attempts.slice(), fallbackUsed: i > 0 };
       if (i < models.length - 1 && geminiShouldFallback(r.status, r.errText)) continue;
       return lastFail;
     }
-    return { ok: false, reason: r.reason || "other", detail: r.detail };
+    attempts.push({ model: model,
+      outcome: r.reason === "timeout" ? "timeout" : r.reason === "network" ? "network" : (r.reason || "other"),
+      timeoutMs: timeoutMs, errorName: r.errorName || "", errorMessage: r.errorMessage || "" });
+    lastFail = { ok: false, reason: r.reason || "other", detail: r.detail, model: model,
+      errorName: r.errorName || "", errorMessage: r.errorMessage || "", timeoutMs: timeoutMs,
+      attempts: attempts.slice(), fallbackUsed: i > 0 };
+    /* タイムアウト／通信エラーは次のモデル（軽量／予備）で試す。
+       stream-unsupported・blocked・other はモデルを替えても直らないため、
+       呼び出し側の非ストリーミング・フォールバック等に委ねる */
+    if ((r.reason === "timeout" || r.reason === "network") && i < models.length - 1) continue;
+    return lastFail;
   }
-  return lastFail || { ok: false, reason: "model-not-found" };
+  return lastFail || { ok: false, reason: "model-not-found", attempts: attempts.slice() };
 }
 /* 生成の共通入口：onPartial があればまずストリーミングを試し、
-   失敗したら従来の非ストリーミング呼び出しにフォールバックする。
-   onPartial が無い呼び出し（人物メモ要約・接続テスト）は従来どおり */
-async function geminiGenerate(buildBody, key, onPartial) {
+   ストリーム自体が使えない場合などは非ストリーミングにフォールバックする。
+   onPartial が無い呼び出し（人物メモ要約など）は非ストリーミングのみ。
+   接続テストは geminiTryModels を kind:"test" で直接呼ぶ */
+async function geminiGenerate(buildBody, key, onPartial, opts) {
   if (onPartial) {
-    const s = await geminiStreamTryModels(buildBody, key, onPartial);
+    const s = await geminiStreamTryModels(buildBody, key, onPartial, opts);
     if (s.ok) return s;
     /* キー不正・API未有効・上限到達（429）は非ストリーミングで再実行しても
-       直らないか消費を増やすだけなので即座に返す */
-    if (s.reason === "bad-key" || s.reason === "api-not-enabled" || s.reason === "quota") return s;
+       直らないか消費を増やすだけなので即座に返す。
+       タイムアウト／通信エラーも、ストリーミング側で既にモデル列
+       （高品質→軽量→予備）を全部試した後なので、非ストリーミングで
+       同じ列を繰り返さない（待ち時間と消費が倍になるため） */
+    if (s.reason === "bad-key" || s.reason === "api-not-enabled" || s.reason === "quota"
+        || s.reason === "timeout" || s.reason === "network") return s;
   }
-  return geminiTryModels(buildBody, key);
+  return geminiTryModels(buildBody, key, opts);
 }
 async function geminiChatReply(userText, onPartial) {
   const key = geminiGetKey();
@@ -7988,6 +8165,9 @@ function geminiFailNotice(reason, persona, detail) {
   if (reason === "quota") return nu
     ? "「むむっ、Geminiのご利用上限に達したみたいだぬ！しばらく待ってからもう一度言うだぬ。今回はわっちが答えるだぬ！」"
     : "「申し訳ありません、あなた様。Geminiのご利用上限に達したようです。しばらく待ってからもう一度お試しください。今回は従来の波動でお答えします✨」";
+  if (reason === "timeout") return nu
+    ? "「むむっ、Geminiの返事が時間内に返ってこなかっただぬ（タイムアウトだぬ）！軽量モデルでも試したけど駄目だっただぬ。少し待ってもう一度言うか、AI設定で軽量モデルにするだぬ。今回はわっちの才能で答えるだぬ！」"
+    : "「申し訳ありません、あなた様。Geminiの応答が時間内に返らず、タイムアウトしました。軽量モデルでも試しましたが届きませんでした。しばらく待ってからもう一度お試しいただくか、AI設定で軽量モデルをお選びください。今回は従来の波動でお答えします✨」";
   if (reason === "network") return nu
     ? "「うわっ、Geminiへの通信が届かないだぬ！通信環境を確認するだぬ。今回はわっちの才能で答えるだぬ！」"
     : "「申し訳ありません、あなた様。Geminiへの通信が届きませんでした。通信環境をご確認ください。今回は従来の波動でお答えします✨」";
@@ -15260,7 +15440,7 @@ function renderGeminiSettings() {
   const choice = geminiModelChoice();
   document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === choice; });
   const note = $('geminiModelNote');
-  if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストも選択中のモデルで実行します。高品質モデルが混雑・一時障害で使えないときは自動で軽量モデルに切り替えます。上限到達（429）のときは、消費を増やさないよう再試行せずに案内を表示します。";
+  if (note) note.textContent = "現在：" + geminiModelChoiceLabel() + "を使います。接続テストは選択中のモデルから試し、応答がない（タイムアウト）・混雑・一時障害のときは自動で軽量モデルでも試します。チャット・リーディングも同じ切り替えをします。上限到達（429）のときは、消費を増やさないよう再試行せずに案内を表示します。";
   renderGeminiUsage();
   const ast = $('autoSpeakToggle');
   if (ast) ast.checked = autoSpeakEnabled();
@@ -15290,10 +15470,11 @@ function deleteGeminiKey() {
   if (msg) { msg.style.color = "#6ee7b7"; msg.textContent = "APIキーを削除しました。チャットはローカル返信に戻ります。"; }
 }
 /* ===== Gemini 接続テスト =====
-   保存済みキーで小さなプロンプトを1回だけ送り、結果を平文で表示する。
+   保存済みキーで小さなプロンプトを送り、結果を平文で表示する。
    APIキーの文字列は、成功・失敗どちらの表示にも絶対に含めない。
-   主モデルが使えないとき（モデル無し／混雑503／上限429／500系）は
-   予備モデルでも試す（チャットと共通の geminiTryModels が担当）。 */
+   選択モデルで失敗したら軽量モデル、さらに予備モデルでも試し、
+   どのモデルで成功／失敗したかを表示する（チャットと共通の
+   geminiTryModels を kind:"test" で使う。タイムアウトも切り替え対象）。 */
 function geminiReasonHeadline(reason) {
   switch (reason) {
     case "bad-key": return "キーが正しくないようです。AI Studioで発行したキーを、そのまま貼り直してください。";
@@ -15303,6 +15484,7 @@ function geminiReasonHeadline(reason) {
     case "model-not-found": return "モデルが見つかりませんでした。";
     case "bad-request": return "リクエストの形式が受け付けられませんでした。";
     case "blocked": return "応答はありましたが、返信がブロックされました。";
+    case "timeout": return "Geminiの応答が時間内に返らず、タイムアウトしました。試したモデルすべてで応答がありませんでした。モデルが混み合っているか、応答が遅くなっている可能性があります。しばらく待ってからもう一度お試しいただくか、AI設定で軽量モデルをお選びください。";
     case "network": return "通信できませんでした。ネットワーク接続をご確認ください。（ブラウザからの直接接続がブロックされている場合も、この表示になります）";
     default: return "原因不明のエラーです。下に表示されるGoogleのメッセージをご確認ください。";
   }
@@ -15315,20 +15497,25 @@ function geminiReasonHeadline(reason) {
 診断情報にAPIキーの値は絶対に含めない（geminiDiagSanitize で伏せる）。
 切り分け通信は使用量カウンターには数えない（キーなし・天気のため）。 */
 async function geminiDiagProbe(url) {
-  let ctrl = null, timer = null;
+  let ctrl = null, timer = null, timedOut = false;
+  const timeoutErr = geminiTimeoutError(8000);
   try {
     const opts = { method: "GET", cache: "no-store"};
     if (typeof AbortController!== "undefined") {
       ctrl = new AbortController();
       opts.signal = ctrl.signal;
-      timer = setTimeout(() => { try { ctrl.abort();} catch (e) {}}, 8000);
+      timer = setTimeout(() => {
+        timedOut = true;
+        try { ctrl.abort(timeoutErr); } catch (e) { try { ctrl.abort(); } catch (e2) {} }
+      }, 8000);
     }
     const res = await fetch(url, opts);
     return { reachable: true, status: res.status};
   } catch (e) {
+    const isTimeout = timedOut || geminiIsTimeoutError(e);
     return { reachable: false,
-      errorName: (e && e.name)? String(e.name): "Error",
-      errorMessage: geminiDiagSanitize((e && e.message)? e.message: String(e), "")};
+      errorName: isTimeout ? "TimeoutError" : ((e && e.name)? String(e.name): "Error"),
+      errorMessage: geminiDiagSanitize(isTimeout ? timeoutErr.message : ((e && e.message)? e.message: String(e)), "")};
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -15336,7 +15523,7 @@ async function geminiDiagProbe(url) {
 function geminiDiagProbeLabel(p) {
   if (!p) return "未実施";
   if (p.reachable) return "HTTP " + p.status + " が返りました（到達できています）";
-  const timedOut = p.errorName === "AbortError";
+  const timedOut = p.errorName === "AbortError" || p.errorName === "TimeoutError";
   return "応答がありませんでした（" + p.errorName + (p.errorMessage? ": " + p.errorMessage: "")
     + (timedOut? "／8秒でタイムアウト": "") + "）";
 }
@@ -15372,6 +15559,33 @@ function geminiDiagCause(info, weather, google) {
   }
   if (reason === "blocked") {
     return "推定原因：接続自体はできていますが、Google側で返信がブロックされました。時間をおいて再テストしてください。";
+  }
+  const attempts = info.attempts || [];
+  const triedLight = attempts.some(a => a && a.model === GEMINI_MODEL_LIGHT);
+  const attemptsNote = attempts.length
+    ? "試したモデル：" + geminiAttemptsSummary(attempts) + "。"
+    : "";
+  if (reason === "timeout" || info.errorName === "TimeoutError" || info.errorName === "AbortError") {
+    if (weather.reachable && google.reachable) {
+      return "推定原因：通信環境とGoogleへの到達は確認できていますが、Geminiの生成応答が時間内に返らずタイムアウトしました（"
+        + (info.errorName || "TimeoutError") + "）。APIキーや通信そのものの故障とは限りません。"
+        + "選択モデルが混み合っている・応答が遅くなっている可能性が高く、"
+        + (triedLight
+          ? "軽量モデルでも試しましたが、そちらも時間内に応答がありませんでした。"
+          : "軽量モデルでの再試行も行われます。")
+        + attemptsNote
+        + "しばらく待ってからもう一度テストするか、AI設定で軽量モデルを選んでお試しください。キーを作り直す必要は、まずありません。";
+    }
+    if (!weather.reachable && !google.reachable) {
+      return "推定原因：Geminiの応答が時間内に返らずタイムアウトし（" + (info.errorName || "TimeoutError")
+        + "）、切り分け通信もどちらも届きませんでした。通信が止まっている・非常に遅い可能性があります。"
+        + attemptsNote
+        + "Wi-Fiとモバイル通信を切り替える、機内モード・VPN・広告ブロック／セキュリティアプリを切って再テストしてください。";
+    }
+    return "推定原因：Geminiの応答が時間内に返らずタイムアウトしました（" + (info.errorName || "TimeoutError")
+      + "）。通信が不安定か、モデル側の応答が遅くなっている可能性があります。"
+      + attemptsNote
+      + "Wi-Fiとモバイル通信を切り替える、しばらく待つ、AI設定で軽量モデルを選ぶ、のいずれかで再テストしてください。";
   }
   if (reason === "network") {
     if (!weather.reachable &&!google.reachable) {
@@ -15426,6 +15640,19 @@ async function geminiShowDiagnostics(info, key, keyState) {
   if (info.detail) lines.push("ブロック理由：" + geminiDiagSanitize(info.detail, key));
   lines.push("使用モデル：" + (info.model || geminiModelChain()[0])
     + "（試すモデル列：" + geminiModelChain().join(" / ") + "／選択：" + geminiModelChoiceLabel() + "）");
+  if (info.attempts && info.attempts.length) {
+    info.attempts.forEach(function (a, idx) {
+      lines.push("モデル試行" + (idx + 1) + "：" + geminiAttemptLabel(a)
+        + (a.errorMessage ? "／" + geminiDiagSanitize(a.errorMessage, key).slice(0, 160) : ""));
+    });
+  } else {
+    lines.push("モデル試行：記録なし（キー未設定・形式不正などで、まだモデルを試していません）");
+  }
+  lines.push("接続テストのタイムアウト設定：高品質モデル "
+    + Math.round(GEMINI_TIMEOUTS_MS.test.high / 1000) + "秒／軽量モデル "
+    + Math.round(GEMINI_TIMEOUTS_MS.test.light / 1000) + "秒／予備モデル "
+    + Math.round(GEMINI_TIMEOUTS_MS.test.fallback / 1000)
+    + "秒（時間切れの場合は次のモデルでも試します）");
   lines.push("APIキーの状態：" + keyState + "（値は表示していません）");
   lines.push("ブラウザのオンライン状態：" + (online === null? "不明": online? "オンライン": "オフライン")
     + "（navigator.onLine = " + String(online) + "）");
@@ -15482,35 +15709,46 @@ async function geminiConnectionTest() {
       await geminiShowDiagnostics({ reason: "bad-format"}, key, keyState);
       return;
     }
-    show("", "Geminiに接続しています…");
+    show("", "Geminiに接続しています…（選択モデルで応答がない場合は、軽量モデルでも試します。少し時間がかかることがあります）");
     /* チャットと共通の呼び出し（geminiTryModels）を使う。モデル・ヘッダー・
     generationConfigの形はチャットと同一で、違いは maxOutputTokens 1024 と
-    system_instruction／履歴／thinkingConfig を付けない点だけ。
-    主モデルが見つからない・混雑(503)・上限(429)・サーバーエラー(500系)の
-    ときは、予備モデルへ自動で切り替わる（チャットと同じ規則） */
+    system_instruction／履歴／thinkingConfig を付けない点と、接続テスト用の
+    タイムアウト（kind:"test"）だけ。選択モデルがタイムアウト・通信エラー・
+    混雑(503)・モデル無し・サーバーエラー(500系)のときは、軽量モデル、
+    さらに予備モデルでも試す（チャット・リーディングと同じ規則） */
     const r = await geminiTryModels(function () {
       return geminiBuildBody({
         contents: [{ role: "user", parts: [{ text: "「接続OK」とだけ返してください。"}]}],
         maxOutputTokens: 1024,
         thinking: false
       });
-    }, key);
+    }, key, { kind: "test" });
+    const attemptsNote = r.attempts && r.attempts.length
+      ? "\n試したモデル：" + geminiAttemptsSummary(r.attempts) : "";
     if (r.ok) {
       geminiHideDiagnostics();
-      show("ok", "✅ 接続できました。\n応答したモデル：" + r.model + "\nGeminiからの返信：「" + r.text.slice(0, 80) + "」" + keyNote);
+      const fallbackNote = r.fallbackUsed
+        ? "\n※ 選択モデル（" + geminiModelChain()[0] + "）では接続できなかったため、"
+          + r.model + " で接続できました。ふだんの会話・リーディングでも、同じように自動で切り替えます。"
+          + (geminiModelChoice() === "high"
+            ? "\n※ 高品質モデルが遅い状態が続くようなら、AI設定で軽量モデルを選ぶと安定します。"
+            : "")
+        : "";
+      show("ok", "✅ 接続できました。\n応答したモデル：" + r.model + attemptsNote + fallbackNote
+        + "\nGeminiからの返信：「" + r.text.slice(0, 80) + "」" + keyNote);
       return;
     }
-    if (r.reason === "network") {
-      show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("network") + keyNote);
+    if (r.reason === "timeout" || r.reason === "network") {
+      show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline(r.reason) + attemptsNote + keyNote);
     } else if (r.reason === "blocked") {
       show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("blocked")
-        + (r.detail? "\nブロック理由：" + r.detail: "\n（返信の本文が空でした）") + keyNote);
+        + (r.detail? "\nブロック理由：" + r.detail: "\n（返信の本文が空でした）") + attemptsNote + keyNote);
     } else {
       show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline(r.reason)
         + (r.status? "\nHTTPステータス：" + r.status: "")
         + (r.code? "\nエラーコード：" + r.code: "")
         + (r.message? "\nGoogleのメッセージ：" + r.message: "")
-        + (r.reason === "model-not-found"? "\n試したモデル：" + geminiModelChain().join(" / "): "") + keyNote);
+        + attemptsNote + keyNote);
     }
     /* 失敗時は診断（切り分け通信＋推定原因＋コピー）を表示する */
     await geminiShowDiagnostics(r, key, keyState);
