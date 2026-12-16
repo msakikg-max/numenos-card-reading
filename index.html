@@ -112,6 +112,15 @@ if ('serviceWorker' in navigator) {
   .gemini-test-result.show { display: block; }
   .gemini-test-result.ok { background: rgba(16,185,129,.13); border-color: rgba(16,185,129,.45); color: #d1fae5; }
   .gemini-test-result.err { background: rgba(239,68,68,.12); border-color: rgba(239,68,68,.45); color: #fecaca; }
+  /* ===== Gemini 接続失敗時の診断表示 ===== */
+  .gemini-diag { margin: 10px 0 0; border-radius: 10px; padding: 12px; background: rgba(255,255,255,.05); border: 1px solid rgba(251,191,36,.4); color: #e2e8f0; }
+  .gemini-diag[hidden] { display: none; }
+  .gemini-diag-title { font-size: 13px; font-weight: 800; color: #fde68a; margin: 0 0 8px; }
+  .gemini-diag-cause { font-size: 13px; line-height: 1.8; margin: 0 0 10px; color: #fef3c7; }
+  .gemini-diag-text { font-size: 11.5px; line-height: 1.7; margin: 0; padding: 10px; border-radius: 8px; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.12); color: #cbd5e1; white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  .gemini-diag-copy { width: 100%; margin: 10px 0 0; font-size: 14px; min-height: 48px; }
+  .gemini-diag-copy-msg { font-size: 12px; line-height: 1.7; margin: 8px 0 0; color: #6ee7b7; }
+  .gemini-diag-copy-msg:empty { margin: 0; }
   /* ===== Gemini モデル切替 ===== */
   .gemini-model-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
   .gemini-model-box .gm-title { font-size: 12.5px; font-weight: 800; color: #e0e7ff; margin: 0 0 8px; }
@@ -3659,6 +3668,13 @@ if ('serviceWorker' in navigator) {
     </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
+    <div class="gemini-diag" id="geminiDiag" hidden>
+      <p class="gemini-diag-title">🩺 診断情報（APIキーは含まれていません）</p>
+      <p class="gemini-diag-cause" id="geminiDiagCause"></p>
+      <pre class="gemini-diag-text" id="geminiDiagText"></pre>
+      <button class="btn-ghost gemini-diag-copy" id="geminiDiagCopyBtn" type="button">📋 診断情報をコピー</button>
+      <p class="gemini-diag-copy-msg" id="geminiDiagCopyMsg" role="status"></p>
+    </div>
     <div class="gemini-model-box" id="readabilityBox">
       <p class="gm-title">👀 見やすさ設定</p>
       <p class="gemini-usage-text">文字の大きさとコントラストを調整できます。設定はこの端末に保存され、次回も維持されます。チャット・メニュー・ガイドなどの主要テキストに反映されます。</p>
@@ -7479,6 +7495,15 @@ function geminiParseError(errText) {
   } catch (e) {}
   return { code: code, message: message };
 }
+/* 診断表示・コピー用に、文字列からAPIキーの値を必ず取り除く。
+   渡されたキーそのものに加え、AQ.…／AIza… の形をした文字列も伏せる */
+function geminiDiagSanitize(text, key) {
+  let s = String(text == null ? "" : text);
+  if (key) s = s.split(String(key)).join("[キー非表示]");
+  s = s.replace(/AQ\.[A-Za-z0-9_\-]{8,}/g, "AQ.[非表示]");
+  s = s.replace(/AIza[0-9A-Za-z_\-]{8,}/g, "AIza[非表示]");
+  return s;
+}
 /* 主モデルが使えないときに予備モデルへ切り替える条件。
    モデルが無い(404)／混雑・一時障害(500/502/503/504 UNAVAILABLE)。
    キーの誤り(400/401/403)では切り替えない（予備でも同じキーでは直らないため）。
@@ -7516,7 +7541,11 @@ async function geminiTryModels(buildBody, key) {
       try {
         res = await geminiFetchWithTimeout(GEMINI_ENDPOINT + model + ":generateContent", bodyToSend, 20000, key);
       } catch (e) {
-        return { ok: false, reason: "network" };
+        /* 診断表示用に、エラーの種類と生メッセージ（キーは伏せる）と
+           試していたモデル名も返す */
+        return { ok: false, reason: "network", model: model,
+          errorName: (e && e.name) ? String(e.name) : "Error",
+          errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key) };
       }
       if (res.ok) break;
       try { errText = await res.text(); } catch (e) { errText = ""; }
@@ -7532,18 +7561,23 @@ async function geminiTryModels(buildBody, key) {
     }
     if (!res.ok) {
       const pe = geminiParseError(errText);
-      lastFail = { ok: false, reason: geminiClassifyError(res.status, errText), status: res.status, code: pe.code, message: pe.message };
+      lastFail = { ok: false, reason: geminiClassifyError(res.status, errText), status: res.status, code: pe.code, model: model,
+        message: geminiDiagSanitize(pe.message, key) };
       if (i < models.length - 1 && geminiShouldFallback(res.status, errText)) continue; /* 次のモデル（軽量／予備）で試す */
       return lastFail;
     }
     let data = null;
-    try { data = await res.json(); } catch (e) { return { ok: false, reason: "other" }; }
+    try { data = await res.json(); } catch (e) {
+      return { ok: false, reason: "other", status: res.status, model: model,
+        errorName: (e && e.name) ? String(e.name) : "Error",
+        errorMessage: geminiDiagSanitize((e && e.message) ? e.message : String(e), key) };
+    }
     const text = geminiExtractText(data);
     if (text) return { ok: true, model: model, text: text, finishReason: geminiFinishReason(data) };
     /* 空応答・ブロックは汎用失敗にせず、理由をそのまま伝える */
     const blocked = geminiBlockReason(data);
-    if (blocked) return { ok: false, reason: "blocked", detail: blocked };
-    return { ok: false, reason: "other" };
+    if (blocked) return { ok: false, reason: "blocked", detail: blocked, status: res.status, model: model };
+    return { ok: false, reason: "other", status: res.status, model: model };
   }
   return lastFail || { ok: false, reason: "model-not-found" };
 }
@@ -15222,6 +15256,7 @@ function renderGeminiSettings() {
   const inp = $('geminiKeyInput'); if (inp && document.activeElement !== inp) inp.value = "";
   const msg = $('geminiKeyMsg'); if (msg) msg.textContent = "";
   const tr = $('geminiTestResult'); if (tr) { tr.textContent = ""; tr.className = "gemini-test-result"; }
+  const dg = $('geminiDiag'); if (dg) dg.hidden = true;
   const choice = geminiModelChoice();
   document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === choice; });
   const note = $('geminiModelNote');
@@ -15272,65 +15307,215 @@ function geminiReasonHeadline(reason) {
     default: return "原因不明のエラーです。下に表示されるGoogleのメッセージをご確認ください。";
   }
 }
+/* ===== Gemini 接続失敗時の診断 =====
+接続テストが失敗したら、切り分け用の通信を2つ試して結果を表示する。
+・天気API（api.open-meteo.com）：外部通信全般が止まっているか
+・generativelanguage.googleapis.com へキーなしで到達確認：
+401/403等のHTTP応答が返れば「Googleまでは届いている」ことが分かる
+診断情報にAPIキーの値は絶対に含めない（geminiDiagSanitize で伏せる）。
+切り分け通信は使用量カウンターには数えない（キーなし・天気のため）。 */
+async function geminiDiagProbe(url) {
+  let ctrl = null, timer = null;
+  try {
+    const opts = { method: "GET", cache: "no-store"};
+    if (typeof AbortController!== "undefined") {
+      ctrl = new AbortController();
+      opts.signal = ctrl.signal;
+      timer = setTimeout(() => { try { ctrl.abort();} catch (e) {}}, 8000);
+    }
+    const res = await fetch(url, opts);
+    return { reachable: true, status: res.status};
+  } catch (e) {
+    return { reachable: false,
+      errorName: (e && e.name)? String(e.name): "Error",
+      errorMessage: geminiDiagSanitize((e && e.message)? e.message: String(e), "")};
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+function geminiDiagProbeLabel(p) {
+  if (!p) return "未実施";
+  if (p.reachable) return "HTTP " + p.status + " が返りました（到達できています）";
+  const timedOut = p.errorName === "AbortError";
+  return "応答がありませんでした（" + p.errorName + (p.errorMessage? ": " + p.errorMessage: "")
+    + (timedOut? "／8秒でタイムアウト": "") + "）";
+}
+/* 診断結果から推定原因を平易な日本語で案内する */
+function geminiDiagCause(info, weather, google) {
+  const reason = info.reason || "other";
+  const status = info.status || 0;
+  if (reason === "no-key") {
+    return "推定原因：APIキーが未設定のため、まだGeminiには接続していません。上の欄にキーを貼り付けて「保存する」を押してから、もう一度テストしてください。"
+      + (!weather.reachable &&!google.reachable
+      ? "あわせて、下の切り分けでも外部通信が確認できていません。通信環境（Wi-Fi／モバイル通信・VPN・フィルタリング）もご確認ください。": "");
+  }
+  if (reason === "bad-format") {
+    return "推定原因：入力欄のキーの形が正しくありません（キーは AQ. または AIza で始まります）。コピーしたキーの前後に空白や改行、余分な文字が混ざっていないか確認して、貼り直してください。";
+  }
+  if (typeof navigator!== "undefined" && navigator.onLine === false) {
+    return "推定原因：端末がオフラインのようです。機内モードを切る、Wi-Fiやモバイル通信を入れ直すなどして、通信できる状態で再テストしてください。";
+  }
+  if (status === 403 || reason === "api-not-enabled") {
+    return "推定原因：Googleまでは届いていますが、許可されませんでした（HTTP 403）。キーの制限（使えるサイトやAPIの制限）か、キーのプロジェクトで「Generative Language API」が有効になっていない可能性があります。AI Studioで新しいキーを作り直すと直ることが多いです。";
+  }
+  if (status === 401 || reason === "bad-key") {
+    return "推定原因：Googleまでは届いていますが、キーが受け付けられませんでした。キーのコピーミス（前後の空白・途中までのコピー）、別のGoogleのキー、失効したキーの可能性があります。AI Studioでキーを表示し直して、そのまま貼り直してください。";
+  }
+  if (status === 404 || reason === "model-not-found") {
+    return "推定原因：使用モデルが見つかりませんでした（モデル名の問題）。AI設定のモデル選択を切り替えて再テストするか、時間をおいてお試しください。";
+  }
+  if (status === 429 || reason === "quota") {
+    return "推定原因：Googleまでは届いていますが、回数の上限（無料枠）に達しています。しばらく待ってから再テストしてください。";
+  }
+  if (status === 503 || reason === "busy") {
+    return "推定原因：Googleまでは届いていますが、モデルが混み合っています。しばらく待ってから再テストしてください。";
+  }
+  if (reason === "blocked") {
+    return "推定原因：接続自体はできていますが、Google側で返信がブロックされました。時間をおいて再テストしてください。";
+  }
+  if (reason === "network") {
+    if (!weather.reachable &&!google.reachable) {
+      return "推定原因：天気APIにもGoogleにも届いていません。外部通信全般が止まっている可能性があります。Wi-Fiとモバイル通信を切り替える、機内モード・VPN・広告ブロック／セキュリティアプリ・フィルタリングを切って再テストしてください。";
+    }
+    if (weather.reachable &&!google.reachable) {
+      return "推定原因：天気APIには届くのに、Google（generativelanguage.googleapis.com）だけ届きません。Googleへの接続だけが止められている可能性があります。プライベートDNS・ChromeのセキュアDNS・広告ブロック・VPN・通信事業者のフィルタリングをご確認ください。";
+    }
+    if (!weather.reachable && google.reachable) {
+      return "推定原因：通信が不安定な可能性があります（Googleには届きましたが、天気APIに届きませんでした）。Wi-Fiとモバイル通信を切り替えて、もう一度テストしてください。";
+    }
+    return "推定原因：切り分け通信はどちらも届いたのに、Gemini接続だけ失敗しました。一時的な失敗の可能性があります。もう一度テストし、それでも続く場合は時間をおく、キーを作り直す、をお試しください。";
+  }
+  return "推定原因：はっきりとは分かりませんでした。下の診断情報の「Googleのメッセージ」をご確認ください。コピーボタンでそのまま送れます。";
+}
+function geminiHideDiagnostics() {
+  const dg = $('geminiDiag');
+  if (dg) dg.hidden = true;
+}
+/* 失敗時の診断を実行して表示する。info は geminiTryModels の失敗結果
+（または {reason:"no-key"|"bad-format"}）。keyState はキーの状態の説明
+（値そのものは渡さない）。key は伏せ字処理にだけ使う */
+async function geminiShowDiagnostics(info, key, keyState) {
+  const box = $('geminiDiag');
+  const causeEl = $('geminiDiagCause');
+  const textEl = $('geminiDiagText');
+  const copyBtn = $('geminiDiagCopyBtn');
+  const copyMsg = $('geminiDiagCopyMsg');
+  if (!box ||!causeEl ||!textEl) return;
+  box.hidden = false;
+  causeEl.textContent = "診断中です…（天気APIとGoogleへの到達を確認しています）";
+  textEl.textContent = "";
+  if (copyMsg) copyMsg.textContent = "";
+  const probes = await Promise.all([
+    geminiDiagProbe("https://api.open-meteo.com/v1/forecast?latitude=35.68&longitude=139.69&current=temperature_2m"),
+    geminiDiagProbe("https://generativelanguage.googleapis.com/v1beta/models")
+  ]);
+  const weather = probes[0], google = probes[1];
+  const cause = geminiDiagCause(info, weather, google);
+  const online = (typeof navigator!== "undefined")? navigator.onLine: null;
+  const lines = [];
+  lines.push("NUMENOS Gemini接続診断");
+  lines.push("日時：" + new Date().toLocaleString("ja-JP"));
+  lines.push(cause);
+  lines.push("---");
+  lines.push("接続テスト結果：失敗（理由コード：" + (info.reason || "other") + "）");
+  lines.push("HTTPステータス：" + (info.status? info.status: "なし（HTTP応答が返りませんでした）"));
+  if (info.code) lines.push("エラーコード：" + geminiDiagSanitize(info.code, key));
+  if (info.errorName) lines.push("エラーの種類：" + info.errorName);
+  if (info.errorMessage) lines.push("エラーメッセージ：" + geminiDiagSanitize(info.errorMessage, key).slice(0, 200));
+  if (info.message) lines.push("Googleのメッセージ：" + geminiDiagSanitize(info.message, key).slice(0, 300));
+  if (info.detail) lines.push("ブロック理由：" + geminiDiagSanitize(info.detail, key));
+  lines.push("使用モデル：" + (info.model || geminiModelChain()[0])
+    + "（試すモデル列：" + geminiModelChain().join(" / ") + "／選択：" + geminiModelChoiceLabel() + "）");
+  lines.push("APIキーの状態：" + keyState + "（値は表示していません）");
+  lines.push("ブラウザのオンライン状態：" + (online === null? "不明": online? "オンライン": "オフライン")
+    + "（navigator.onLine = " + String(online) + "）");
+  lines.push("切り分け1 天気API（api.open-meteo.com）：" + geminiDiagProbeLabel(weather));
+  lines.push("切り分け2 Google到達確認（generativelanguage.googleapis.com・キーなし）：" + geminiDiagProbeLabel(google));
+  try { lines.push("ブラウザ：" + String(navigator.userAgent || "").slice(0, 200));} catch (e) {}
+  lines.push("※この診断情報にAPIキーは含まれていません。");
+  const diagText = geminiDiagSanitize(lines.join("\n"), key);
+  causeEl.textContent = cause;
+  textEl.textContent = diagText;
+  if (copyBtn) {
+    copyBtn.onclick = function () {
+      const done = () => { if (copyMsg) copyMsg.textContent = "✅ コピーしました。LINEなどに貼り付けて送れます（APIキーは含まれていません）。";};
+      const fail = () => { if (copyMsg) copyMsg.textContent = "コピーできませんでした。上の診断情報を長押しして選択・コピーしてください。";};
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(diagText).then(done).catch(() => {
+          if (typeof fallbackCopyText === "function") fallbackCopyText(diagText, done, fail); else fail();
+        });
+      } else if (typeof fallbackCopyText === "function") {
+        fallbackCopyText(diagText, done, fail);
+      } else {
+        fail();
+      }
+    };
+  }
+}
 async function geminiConnectionTest() {
   const btn = $('geminiTestBtn');
   const out = $('geminiTestResult');
   if (!out) return;
   function show(kind, text) {
-    out.className = "gemini-test-result show" + (kind ? " " + kind : "");
+    out.className = "gemini-test-result show" + (kind? " " + kind: "");
     out.textContent = text;
   }
   /* 入力欄に未保存キーがある場合はそれを対象にする（保存前でも判定できるように）。
-     キー文字列自体は結果表示に含めない */
+  キー文字列自体は結果表示に含めない */
   const inp = $('geminiKeyInput');
-  const inputKey = inp ? String(inp.value || "").trim() : "";
+  const inputKey = inp? String(inp.value || "").trim(): "";
   const savedKey = geminiGetKey();
-  const usingUnsaved = !!inputKey && inputKey !== savedKey;
-  const key = usingUnsaved ? inputKey : savedKey;
-  const keyNote = usingUnsaved ? "\n※ 入力欄の未保存キーでテストしました。実際に使うには「保存する」を押してください。" : "";
-  if (!key) {
-    show("err", "❌ APIキーが未設定です。上の欄にキーを貼り付けてから、もう一度テストしてください（保存前でも、入力欄のキーでテストできます）。");
-    return;
-  }
-  if (usingUnsaved && !geminiIsValidKeyFormat(key)) {
-    show("err", "❌ 入力欄のキーの形が正しくないようです。キーは AQ. または AIza で始まるはずです。そのまま貼り付けてください。" + keyNote);
-    return;
-  }
-  if (btn) { setButtonBusy(btn, true); btn.textContent = "🔍 接続テスト中…"; }
-  show("", "Geminiに接続しています…");
+  const usingUnsaved =!!inputKey && inputKey!== savedKey;
+  const key = usingUnsaved? inputKey: savedKey;
+  const keyNote = usingUnsaved? "\n※ 入力欄の未保存キーでテストしました。実際に使うには「保存する」を押してください。": "";
+  const keyState =!key? "未設定": usingUnsaved? "入力欄の未保存キー": "保存済み";
+  geminiHideDiagnostics();
+  if (btn) { setButtonBusy(btn, true); btn.textContent = "🔍 接続テスト中…";}
   try {
+    if (!key) {
+      show("err", "❌ APIキーが未設定です。上の欄にキーを貼り付けてから、もう一度テストしてください（保存前でも、入力欄のキーでテストできます）。");
+      await geminiShowDiagnostics({ reason: "no-key"}, "", keyState);
+      return;
+    }
+    if (usingUnsaved &&!geminiIsValidKeyFormat(key)) {
+      show("err", "❌ 入力欄のキーの形が正しくないようです。キーは AQ. または AIza で始まるはずです。そのまま貼り付けてください。" + keyNote);
+      await geminiShowDiagnostics({ reason: "bad-format"}, key, keyState);
+      return;
+    }
+    show("", "Geminiに接続しています…");
     /* チャットと共通の呼び出し（geminiTryModels）を使う。モデル・ヘッダー・
-       generationConfigの形はチャットと同一で、違いは maxOutputTokens 1024 と
-       system_instruction／履歴／thinkingConfig を付けない点だけ。
-       主モデルが見つからない・混雑(503)・上限(429)・サーバーエラー(500系)の
-       ときは、予備モデルへ自動で切り替わる（チャットと同じ規則） */
+    generationConfigの形はチャットと同一で、違いは maxOutputTokens 1024 と
+    system_instruction／履歴／thinkingConfig を付けない点だけ。
+    主モデルが見つからない・混雑(503)・上限(429)・サーバーエラー(500系)の
+    ときは、予備モデルへ自動で切り替わる（チャットと同じ規則） */
     const r = await geminiTryModels(function () {
       return geminiBuildBody({
-        contents: [{ role: "user", parts: [{ text: "「接続OK」とだけ返してください。" }] }],
+        contents: [{ role: "user", parts: [{ text: "「接続OK」とだけ返してください。"}]}],
         maxOutputTokens: 1024,
         thinking: false
       });
     }, key);
     if (r.ok) {
+      geminiHideDiagnostics();
       show("ok", "✅ 接続できました。\n応答したモデル：" + r.model + "\nGeminiからの返信：「" + r.text.slice(0, 80) + "」" + keyNote);
       return;
     }
     if (r.reason === "network") {
       show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("network") + keyNote);
-      return;
-    }
-    if (r.reason === "blocked") {
+    } else if (r.reason === "blocked") {
       show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline("blocked")
-        + (r.detail ? "\nブロック理由：" + r.detail : "\n（返信の本文が空でした）") + keyNote);
-      return;
+        + (r.detail? "\nブロック理由：" + r.detail: "\n（返信の本文が空でした）") + keyNote);
+    } else {
+      show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline(r.reason)
+        + (r.status? "\nHTTPステータス：" + r.status: "")
+        + (r.code? "\nエラーコード：" + r.code: "")
+        + (r.message? "\nGoogleのメッセージ：" + r.message: "")
+        + (r.reason === "model-not-found"? "\n試したモデル：" + geminiModelChain().join(" / "): "") + keyNote);
     }
-    show("err", "❌ 接続できませんでした\n" + geminiReasonHeadline(r.reason)
-      + (r.status ? "\nHTTPステータス：" + r.status : "")
-      + (r.code ? "\nエラーコード：" + r.code : "")
-      + (r.message ? "\nGoogleのメッセージ：" + r.message : "")
-      + (r.reason === "model-not-found" ? "\n試したモデル：" + geminiModelChain().join(" / ") : "") + keyNote);
+    /* 失敗時は診断（切り分け通信＋推定原因＋コピー）を表示する */
+    await geminiShowDiagnostics(r, key, keyState);
   } finally {
-    if (btn) { setButtonBusy(btn, false); btn.textContent = "🔍 接続テスト"; }
+    if (btn) { setButtonBusy(btn, false); btn.textContent = "🔍 接続テスト";}
   }
 }
 function dismissGuideForever() {
