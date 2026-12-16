@@ -5168,8 +5168,8 @@ function createCardBack(deckKey, size) {
    Web Speech API (speechSynthesis・日本語音声優先)。
    外部TTSサービスには一切接続しない。
    BGMは作曲ループ（ヌメノス=静かなアンビエント／ぬったん=琴で「うれしいひなまつり」／
-   絶交門=低音パルス）を先読みスケジューラで再生し、モード切替は
-   クロスフェード、読み上げ中はダッキングする。ON/OFF・音量は
+   絶交門=低音パルス）を先読みスケジューラで再生し、セッションは
+   常に最大1つ（ドライのみ・リバーブなし）、読み上げ中はダッキングする。ON/OFF・音量は
    localStorage（numenos_bgm_v1）に保存する。
    ========================================================= */
 /* 読み上げ専用置換辞書：フランス語のカード名・スート名などをカタカナ読みに変える。
@@ -5212,12 +5212,11 @@ const bgmMidiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
      次の小節へ2秒重なり、うなりと濁りの元になっていた）
    - 波形はサイン波のみ（三角波の倍音・デチューンのうなりを排除）
    - 旋律は1ループ（約17秒）に6音だけ、柔らかい立ち上がり
-   - リバーブ送りは 0.26→0.07 と薄く（残響ノイズの洗い流し感を消す）
-   - セッション全体のトリムも下げ、初期音量も小さめ（下記 loadBgmPref）
+   - リバーブ（コンボルバ）は使わずドライのみ（残響ノイズの洗い流し感を消す）
+   - 初期音量は小さめ（下記 loadBgmPref）
    1小節=8ステップ（8分音符）／テンポ56 */
 const BGM_NUMENOS = {
   stepDur: 60 / 56 / 2,
-  wet: 0.07, /* リバーブは薄く（厚いと残響がノイズの膜に聞こえる） */
   chords: [ /* [ルート, パッド構成音2つ] */
     [48, [59, 64]], /* Cmaj7 */
     [45, [55, 60]], /* Am7 */
@@ -5240,7 +5239,6 @@ const BGM_NUMENOS = {
 const BGM_NU = {
   stepDur: 60 / 88 / 2, /* 四分音符=88。琴らしく落ち着いた速さ */
   steps: 64,
-  wet: 0.10, /* 琴の余韻が少し広がる程度に薄く */
   notes: {
     /* あかりをつけましょ ぼんぼりに */
     0: [64, 1.0], 1: [64, 0.85], 2: [64, 0.9], 3: [62, 0.85],
@@ -5272,12 +5270,12 @@ const BGM_NU = {
 class AudioEngine {
   constructor() {
     this.ctx = null; this.mainGain = null;
-    /* BGM用ノード：bgmGain（音量×ダッキング）／convolver（生成IRのリバーブ） */
-    this.bgmGain = null; this.convolver = null; this.noiseBuf = null;
-    /* 再生中セッション（モード切替のクロスフェード中は複数並ぶ） */
-    this.sessions = []; this.schedTimer = null;
+    /* BGM用ノード：bgmGain（音量×ダッキング）。リバーブは使わずドライのみ */
+    this.bgmGain = null; this.noiseBuf = null;
+    /* 再生中セッションは常に最大1つ（二重再生を構造的に防ぐ） */
+    this.sessions = []; this.schedTimer = null; this.watchdogTimer = null;
     this.currentMode = 'numenos'; this.isPlaying = false;
-    this.ducked = false; this.tabHidden = false;
+    this.ducked = false; this.duckStartedAt = 0;
     this.voiceQueue = []; this.isSpeaking = false;
     this.currentUtterance = null; this.resumeTimer = null;
     /* 読み上げ世代：clearVoice のたびに進める。cancel 後に遅れて届く旧 utterance の
@@ -5287,6 +5285,7 @@ class AudioEngine {
     const pref = AudioEngine.loadBgmPref();
     this.bgmOnPref = pref.on; this.bgmVolume = pref.volume; this.seVolume = pref.seVolume;
     document.addEventListener('visibilitychange', () => this.onVisibility());
+    this.ensureWatchdog(); /* 1秒ウォッチドッグ（自己回復・ダッキング固着防止） */
   }
   static loadBgmPref() {
     try {
@@ -5311,6 +5310,7 @@ class AudioEngine {
   setVolume(v) {
     const n = Number(v);
     this.bgmVolume = isFinite(n) ? Math.min(1, Math.max(0, n)) : this.bgmVolume;
+    this.resumeCtx();
     this.applyBgmGain(0.05);
     this.saveBgmPref();
   }
@@ -5327,31 +5327,39 @@ class AudioEngine {
     this.applySeGain(0.05);
     this.saveBgmPref();
   }
-  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.72 × ダッキング（読み上げ中 0.18）× タブ非表示（0） */
+  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.72 × ダッキング（読み上げ中 0.25）× タブ非表示（0）。
+     非表示かどうかは保持フラグでなく document.hidden を都度参照する */
   applyBgmGain(tau) {
     if (!this.ctx || !this.bgmGain) return;
-    const target = this.tabHidden ? 0 : this.bgmVolume * 0.72 * (this.ducked ? 0.18 : 1);
+    const target = document.hidden ? 0 : this.bgmVolume * 0.72 * (this.ducked ? 0.25 : 1);
     try { this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.1); } catch (e) {}
   }
   setDuck(on) {
     const v = !!on;
-    if (this.ducked === v) return;
-    this.ducked = v;
-    this.applyBgmGain(v ? 0.08 : 0.25);
+    if (v) {
+      if (this.ducked) return; /* 継続中は開始時刻を上書きしない（25秒上限の基準） */
+      this.ducked = true;
+      this.duckStartedAt = Date.now();
+      this.applyBgmGain(0.08);
+    } else {
+      if (!this.ducked) return;
+      this.ducked = false;
+      this.duckStartedAt = 0;
+      this.applyBgmGain(0.25);
+    }
   }
   onVisibility() {
-    this.tabHidden = !!document.hidden;
-    if (this.tabHidden) {
+    if (document.hidden) {
       /* 非表示中は無音にしてスケジューラも止める（既に予約済みの音も bgmGain で消える） */
       this.applyBgmGain(0.03);
       this.stopScheduler();
     } else {
       this.applyBgmGain(0.3);
       if (this.isPlaying && this.ctx) {
-        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.resumeCtx();
         /* 止まっていた間のステップを一気に鳴らさないよう、次回予約時刻を現在へ寄せる */
         const t = this.ctx.currentTime + 0.08;
-        this.sessions.forEach(s => { if (!s.dying && s.nextTime < t) s.nextTime = t; });
+        this.sessions.forEach(s => { if (s.nextTime < t) s.nextTime = t; });
         this.ensureScheduler();
       }
     }
@@ -5369,17 +5377,17 @@ class AudioEngine {
       seTone.type = 'lowpass'; seTone.frequency.value = 6500; seTone.Q.value = 0.3;
       this.mainGain.connect(seTone);
       seTone.connect(this.ctx.destination);
-      /* BGM用マスター（出口でも高域を落として残響・倍音を柔らかく） */
+      /* BGM用マスター（ドライのみ。出口でも高域を落として倍音を柔らかく） */
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.setValueAtTime(0, this.ctx.currentTime);
       const bgmTone = this.ctx.createBiquadFilter();
       bgmTone.type = 'lowpass'; bgmTone.frequency.value = 5600; bgmTone.Q.value = 0.3;
       this.bgmGain.connect(bgmTone);
       bgmTone.connect(this.ctx.destination);
-      /* リバーブ：高域を落として滑らかにした減衰ノイズのインパルス応答 */
-      this.convolver = this.ctx.createConvolver();
-      this.convolver.buffer = this.makeImpulse(2.4, 2.8);
-      this.convolver.connect(this.bgmGain);
+      /* suspended/interrupted へ落ちたら、再生中かつ表示中なら即 resume（自己回復） */
+      this.ctx.onstatechange = () => {
+        if ((this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') && this.isPlaying && !document.hidden) this.resumeCtx();
+      };
       /* カードシャッフル音用のノイズバッファ */
       const len = this.ctx.sampleRate;
       this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
@@ -5388,100 +5396,133 @@ class AudioEngine {
       this.applyBgmGain(0.05);
     } catch (e) { console.warn("Web Audio API not supported", e); }
   }
-  makeImpulse(seconds, decayPow) {
-    const rate = this.ctx.sampleRate;
-    const len = Math.floor(rate * seconds);
-    const buf = this.ctx.createBuffer(2, len, rate);
-    for (let ch = 0; ch < 2; ch++) {
-      const d = buf.getChannelData(ch);
-      /* 白色ノイズのままだと高域が刺さって「ガサガサ」聞こえるため、
-         一次ローパスで滑らかにし、尾に行くほど暗くする。
-         冒頭は短くフェードインさせてクリック感も消す */
-      let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / len;
-        const a = 0.22 * (1 - t) + 0.05; /* 平滑化係数（小さいほど暗い） */
-        lp += a * ((Math.random() * 2 - 1) - lp);
-        const fadeIn = Math.min(1, i / (rate * 0.008));
-        d[i] = lp * Math.pow(1 - t, decayPow) * fadeIn * 1.6;
-      }
-    }
-    return buf;
+  /* ---- BGM自己回復 ---- */
+  resumeCtx() {
+    if (!this.ctx) return;
+    try { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
   }
-  /* ---- BGMセッション（モードごとの再生単位。切替時はクロスフェード） ---- */
+  ensureWatchdog() {
+    if (this.watchdogTimer) return;
+    this.watchdogTimer = setInterval(() => this.bgmWatchdog(), 1000);
+  }
+  liveSession() {
+    return this.sessions.find(s => s && s.mode === this.currentMode && s.input && s.gain) || null;
+  }
+  bgmWatchdog() {
+    /* ダッキング固着防止：読み上げていないのに下がったまま／継続25秒超は即解除 */
+    if (this.ducked) {
+      let speaking = false;
+      try { const ss = window.speechSynthesis; speaking = !!(ss && (ss.speaking || ss.pending)); } catch (e) {}
+      if (!speaking || Date.now() - (this.duckStartedAt || 0) >= 25000) this.setDuck(false);
+    }
+    if (!this.isPlaying || !this.ctx || document.hidden) return;
+    const live = this.liveSession();
+    const suspended = this.ctx.state === 'suspended' || this.ctx.state === 'interrupted';
+    if (!suspended && live && this.schedTimer) return;
+    /* 自動復旧：resume＋（必要なら）セッション再生成＋nextTime寄せ＋スケジューラ再起動 */
+    if (suspended) this.resumeCtx();
+    let sess = live;
+    if (!sess) {
+      try { sess = this.newSession(this.currentMode, 0.8); } catch (e) { return; }
+    }
+    sess.nextTime = this.ctx.currentTime + 0.08;
+    this.applyBgmGain(0.1);
+    this.stopScheduler();
+    this.ensureScheduler();
+  }
+  /* 診断用（UI表示なし） */
+  debugBgmState() {
+    return { ctxState: this.ctx ? this.ctx.state : null, isPlaying: this.isPlaying, currentMode: this.currentMode, sessions: this.sessions.length, scheduler: !!this.schedTimer, ducked: this.ducked, tabHidden: document.hidden, volume: this.bgmVolume };
+  }
+  /* ---- BGMセッション（常に最大1つ。二重再生を構造的に防ぐ） ---- */
   bgmStepDur(mode) { return mode === 'numenos' ? BGM_NUMENOS.stepDur : mode === 'nu' ? BGM_NU.stepDur : 2.0; }
   bgmSteps(mode) { return mode === 'zekkoumon' ? 1 : mode === 'nu' ? BGM_NU.steps : 32; }
-  bgmWet(mode) { return mode === 'numenos' ? BGM_NUMENOS.wet : mode === 'nu' ? BGM_NU.wet : 0.15; }
-  /* モードごとの音量トリム：ヌメノスは静かなアンビエントとして一段小さく。
-     ぬったん（琴の旋律）と絶交門は従来どおり */
-  bgmTrim(mode) { return mode === 'numenos' ? 0.65 : 1; }
+  /* モードごとの音量トリム（マスタートリム0.72・既定音量0.35は維持） */
+  bgmTrim(mode) { return mode === 'numenos' ? 0.80 : mode === 'nu' ? 0.85 : 1; }
   /* モードごとの高域の落とし方：ヌメノスは高域をしっかり落として澄んだ音に、
      ぬったんは琴の撥弦のきらめきを残す。絶交門は実質そのまま */
   bgmToneFreq(mode) { return mode === 'numenos' ? 2400 : mode === 'nu' ? 6800 : 18000; }
-  bgmWetLpFreq(mode) { return mode === 'numenos' ? 1300 : mode === 'nu' ? 3000 : 2400; }
   newSession(mode, fadeIn) {
     const now = this.ctx.currentTime;
-    const input = this.ctx.createGain();
-    const gain = this.ctx.createGain();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(this.bgmTrim(mode), now + fadeIn);
-    const wet = this.ctx.createGain();
-    wet.gain.value = this.bgmWet(mode);
-    /* リバーブ送りの高域を落として、残響がノイズっぽくならないようにする */
-    const wetLp = this.ctx.createBiquadFilter();
-    wetLp.type = 'lowpass'; wetLp.frequency.value = this.bgmWetLpFreq(mode); wetLp.Q.value = 0.3;
-    /* セッション入口の音色フィルタ（モードごとに高域の扱いを変える） */
-    const tone = this.ctx.createBiquadFilter();
-    tone.type = 'lowpass'; tone.frequency.value = this.bgmToneFreq(mode); tone.Q.value = 0.3;
-    input.connect(tone);
-    tone.connect(gain);
-    gain.connect(this.bgmGain);
-    gain.connect(wet);
-    wet.connect(wetLp);
-    wetLp.connect(this.convolver);
-    const s = { mode: mode, input: input, tone: tone, gain: gain, wet: wet, wetLp: wetLp, step: 0, nextTime: now + 0.06, dying: false, fadeEnd: 0 };
-    this.sessions.push(s);
-    return s;
+    let input = null, tone = null, gain = null;
+    try {
+      input = this.ctx.createGain();
+      tone = this.ctx.createBiquadFilter();
+      gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(this.bgmTrim(mode), now + fadeIn);
+      /* セッション入口の音色フィルタ（モードごとに高域の扱いを変える）。ドライのみ */
+      tone.type = 'lowpass'; tone.frequency.value = this.bgmToneFreq(mode); tone.Q.value = 0.3;
+      input.connect(tone);
+      tone.connect(gain);
+      gain.connect(this.bgmGain);
+    } catch (e) {
+      [input, tone, gain].forEach(n => { if (n) try { n.disconnect(); } catch (_) {} });
+      throw e; /* 旧セッションには触れていないので、呼び出し側で再試行可能に戻せる */
+    }
+    const sess = { mode: mode, input: input, tone: tone, gain: gain, step: 0, nextTime: now + 0.06, voices: new Set() };
+    const old = this.sessions;
+    this.sessions = [sess]; /* 常に最大1つ */
+    old.forEach(o => this.killSession(o));
+    return sess;
   }
-  killSession(s, fadeOut) {
-    if (s.dying) return;
-    s.dying = true;
+  killSession(sess) {
+    this.sessions = this.sessions.filter(x => x !== sess);
+    /* 全ボイスを追跡リストから即時 stop（予約済みの未来の音も鳴らさない） */
+    if (sess.voices) {
+      sess.voices.forEach(o => { try { o.stop(); } catch (e) {} });
+      sess.voices.clear();
+    }
+    if (!this.ctx) return;
     const now = this.ctx.currentTime;
     try {
-      if (s.gain.gain.cancelAndHoldAtTime) s.gain.gain.cancelAndHoldAtTime(now);
-      else { s.gain.gain.cancelScheduledValues(now); s.gain.gain.setValueAtTime(s.gain.gain.value, now); }
-      s.gain.gain.linearRampToValueAtTime(0, now + fadeOut);
+      if (sess.gain.gain.cancelAndHoldAtTime) sess.gain.gain.cancelAndHoldAtTime(now);
+      else { sess.gain.gain.cancelScheduledValues(now); sess.gain.gain.setValueAtTime(sess.gain.gain.value, now); }
+      sess.gain.gain.linearRampToValueAtTime(0, now + 0.25);
     } catch (e) {}
-    s.fadeEnd = now + fadeOut + 0.15;
+    setTimeout(() => {
+      try { sess.input.disconnect(); } catch (e) {}
+      try { sess.tone.disconnect(); } catch (e) {}
+      try { sess.gain.disconnect(); } catch (e) {}
+    }, 400);
+  }
+  trackVoice(sess, o) {
+    if (sess && sess.voices) {
+      sess.voices.add(o);
+      o.onended = () => { sess.voices.delete(o); };
+    }
   }
   start(mode) {
     if (!this.ctx) this.init();
     if (!this.ctx) return;
-    if (this.ctx.state === 'suspended') this.ctx.resume();
+    this.resumeCtx(); /* 状態によらず必ず resume */
     if (this.isPlaying) { this.setMode(mode); return; }
+    try { this.newSession(mode, 1.6); } catch (e) { return; } /* 失敗時は isPlaying/currentMode を進めない */
     this.currentMode = mode;
     this.isPlaying = true;
-    this.newSession(mode, 1.6);
+    this.applyBgmGain(0.1);
     this.ensureScheduler();
   }
   setMode(mode) {
-    if (this.isPlaying && mode === this.currentMode) return;
+    if (!this.ctx) this.init();
+    if (!this.ctx) return;
+    this.resumeCtx(); /* 状態によらず必ず resume */
+    if (!this.isPlaying) { this.currentMode = mode; return; }
+    /* 同モード早期returnは、生存セッションとスケジューラが実在する場合のみ */
+    if (mode === this.currentMode && this.liveSession() && this.schedTimer) return;
+    try { this.newSession(mode, 1.6); } catch (e) { return; } /* 失敗時は isPlaying/currentMode を進めない */
     this.currentMode = mode;
-    if (!this.isPlaying || !this.ctx) return;
-    /* 旧モードをフェードアウトしながら新モードをフェードイン（継ぎ目なし） */
-    this.sessions.forEach(s => this.killSession(s, 1.4));
-    this.newSession(mode, 1.6);
+    this.applyBgmGain(0.1);
     this.ensureScheduler();
   }
   stop() {
     this.isPlaying = false;
-    if (!this.ctx) return;
-    this.sessions.forEach(s => this.killSession(s, 0.7));
-    this.ensureScheduler(); /* フェード終了後の後片付けのため回し続ける */
+    this.sessions.slice().forEach(sess => this.killSession(sess));
+    this.stopScheduler();
   }
-  /* 先読みスケジューラ：90msごとに0.35秒先までのステップを予約する */
+  /* 先読みスケジューラ：90msごとに0.6秒先までのステップを予約する */
   ensureScheduler() {
-    if (this.schedTimer || this.tabHidden || !this.ctx) return;
+    if (this.schedTimer || document.hidden || !this.ctx) return;
     this.schedTimer = setInterval(() => this.scheduleTick(), 90);
     this.scheduleTick();
   }
@@ -5490,55 +5531,48 @@ class AudioEngine {
   }
   scheduleTick() {
     if (!this.ctx) { this.stopScheduler(); return; }
+    if (this.sessions.length === 0) { this.stopScheduler(); return; }
     const now = this.ctx.currentTime;
-    this.sessions = this.sessions.filter(s => {
-      if (s.dying && now > s.fadeEnd) {
-        try { s.input.disconnect(); if (s.tone) s.tone.disconnect(); s.gain.disconnect(); s.wet.disconnect(); if (s.wetLp) s.wetLp.disconnect(); } catch (e) {}
-        return false;
-      }
-      return true;
-    });
-    this.sessions.forEach(s => {
-      if (s.dying) return;
-      const stepDur = this.bgmStepDur(s.mode);
-      const steps = this.bgmSteps(s.mode);
-      if (s.nextTime < now - 0.25) s.nextTime = now + 0.05; /* 大きく遅れたら追いつき再生を防ぐ */
+    this.sessions.forEach(sess => {
+      const stepDur = this.bgmStepDur(sess.mode);
+      const steps = this.bgmSteps(sess.mode);
+      if (sess.nextTime < now - 0.25) sess.nextTime = now + 0.08; /* 大きく遅れたら追いつき再生を防ぐ */
       let guard = 0;
-      while (s.nextTime < now + 0.35 && guard++ < 64) {
-        try { this.scheduleStep(s, s.step, s.nextTime); } catch (e) {}
-        s.step = (s.step + 1) % steps;
-        s.nextTime += stepDur;
+      while (sess.nextTime < now + 0.6 && guard++ < 64) {
+        try { this.scheduleStep(sess, sess.step, sess.nextTime); } catch (e) {}
+        sess.step = (sess.step + 1) % steps;
+        sess.nextTime += stepDur;
       }
     });
-    if (this.sessions.length === 0) this.stopScheduler();
   }
-  scheduleStep(s, step, t) {
-    if (s.mode === 'zekkoumon') { this.lowPulse(s.input, t); return; }
-    if (s.mode === 'numenos') {
+  scheduleStep(sess, step, t) {
+    t = Math.max(t, this.ctx.currentTime + 0.02); /* 過去時刻への予約禁止 */
+    if (sess.mode === 'zekkoumon') { this.lowPulse(sess, t); return; }
+    if (sess.mode === 'numenos') {
       const bar = Math.floor(step / 8);
       const inBar = step % 8;
       if (inBar === 0) {
         const chord = BGM_NUMENOS.chords[bar];
         const dur = BGM_NUMENOS.stepDur * 8 + 0.9; /* 次の小節へ少しだけ重ねて和音を継ぐ */
-        this.padVoice(s.input, chord[0], t, dur, 0.016); /* ルートは控えめに */
-        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.02));
+        this.padVoice(sess, chord[0], t, dur, 0.040); /* ルート */
+        chord[1].forEach(m => this.padVoice(sess, m, t, dur, 0.050));
       }
       const mel = BGM_NUMENOS.melody[step];
-      if (mel) this.softVoice(s.input, mel[0], t, mel[1]);
+      if (mel) this.softVoice(sess, mel[0], t, mel[1]);
     } else { /* nu：琴で「うれしいひなまつり」 */
       const note = BGM_NU.notes[step];
-      if (note) this.kotoVoice(s.input, note[0], t, note[1]);
+      if (note) this.kotoVoice(sess, note[0], t, note[1]);
       const extra = BGM_NU.extra[step];
-      if (extra) this.kotoVoice(s.input, extra[0], t + BGM_NU.stepDur / 2, extra[1]);
+      if (extra) this.kotoVoice(sess, extra[0], t + BGM_NU.stepDur / 2, extra[1]);
       const low = BGM_NU.low[step];
-      if (low) this.kotoVoice(s.input, low[0], t, low[1]);
+      if (low) this.kotoVoice(sess, low[0], t, low[1]);
     }
   }
   /* ---- BGM用ボイス ---- */
   /* ヌメノスのパッド：サイン波1本だけ。デチューンした三角波を重ねると
      うなりと倍音で濁って雑音っぽく聞こえるため、一切重ねない。
      立ち上がり・終わりとも長く滑らかにして継ぎ目を消す */
-  padVoice(dest, midi, t, dur, vol) {
+  padVoice(sess, midi, t, dur, vol) {
     const o = this.ctx.createOscillator();
     o.type = 'sine'; o.frequency.value = bgmMidiHz(midi);
     const g = this.ctx.createGain();
@@ -5548,41 +5582,37 @@ class AudioEngine {
     g.gain.linearRampToValueAtTime(vol, t + attack);
     g.gain.setValueAtTime(vol, Math.max(t + attack, t + dur - release));
     g.gain.linearRampToValueAtTime(0, t + dur);
-    o.connect(g); g.connect(dest);
+    o.connect(g); g.connect(sess.input);
+    this.trackVoice(sess, o);
     o.start(t); o.stop(t + dur + 0.1);
   }
   /* ヌメノスの旋律：サイン波の基音＋ごく弱い2倍音だけ。
-     立ち上がりを25msかけて滑らかにし、クリックや刺さる高域を出さない */
-  softVoice(dest, midi, t, vel) {
+     立ち上がりを40msかけて滑らかにし、クリックや刺さる高域を出さない */
+  softVoice(sess, midi, t, vel) {
     const f = bgmMidiHz(midi);
-    [[1, 0.05, 3.2], [2, 0.008, 1.6]].forEach(p => {
+    [[1, 0.09, 3.2], [2, 0.014, 1.6]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.025);
+      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.04);
       g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
-      o.connect(g); g.connect(dest);
+      o.connect(g); g.connect(sess.input);
+      this.trackVoice(sess, o);
       o.start(t); o.stop(t + p[2] + 0.05);
     });
   }
   /* ぬったんの琴（箏）：撥弦音を倍音の減衰で合成する。ノイズは使わない。
      - 急なアタック（6ms）＋長い減衰で「爪で弾く」感じを出す
-     - 高次倍音ほど小さく速く消え、倍音には僅かな不調和（+数セント）で
+     - 倍音は3本だけ。高次倍音ほど小さく速く消え、僅かな不調和（+数セント）で
        弦らしいきらめきを足す
-     - ローパスを弾いた瞬間だけ開いてすぐ閉じ、明るさが自然に落ちる
+     - ボイスごとのフィルタは使わず、セッション入口 tone（nu 6800Hz）に任せる
      低い弦ほど長く響かせる */
-  kotoVoice(dest, midi, t, vel) {
+  kotoVoice(sess, midi, t, vel) {
     const f = bgmMidiHz(midi);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.Q.value = 0.4;
-    lp.frequency.setValueAtTime(3800, t);
-    lp.frequency.exponentialRampToValueAtTime(1400, t + 0.35);
-    lp.connect(dest);
     const ring = midi < 50 ? 1.6 : midi < 60 ? 1.15 : 1; /* 低い弦ほど長く */
     /* [倍音, 音量, 減衰秒, デチューン(cent)] */
-    [[1, 0.115, 2.4, 0], [2, 0.042, 1.25, 2], [3, 0.017, 0.7, 4],
-     [4, 0.0075, 0.4, 6], [5, 0.0032, 0.24, 8]].forEach(p => {
+    [[1, 0.13, 2.4, 0], [2, 0.045, 1.25, 2], [3, 0.016, 0.7, 4]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = f * p[0]; o.detune.value = p[3];
       const g = this.ctx.createGain();
@@ -5590,12 +5620,13 @@ class AudioEngine {
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(lp);
+      o.connect(g); g.connect(sess.input);
+      this.trackVoice(sess, o);
       o.start(t); o.stop(t + dur + 0.05);
     });
   }
   /* 絶交門：50Hzの低音パルス（わずかなうなりと倍音で重さを足す） */
-  lowPulse(dest, t) {
+  lowPulse(sess, t) {
     [[50, 0.13, 1.9], [50.7, 0.04, 1.9], [100, 0.026, 1.2]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = p[0];
@@ -5603,7 +5634,8 @@ class AudioEngine {
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(p[1], t + 0.35);
       g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
-      o.connect(g); g.connect(dest);
+      o.connect(g); g.connect(sess.input);
+      this.trackVoice(sess, o);
       o.start(t); o.stop(t + p[2] + 0.05);
     });
   }
