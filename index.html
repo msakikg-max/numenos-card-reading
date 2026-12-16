@@ -121,6 +121,17 @@ if ('serviceWorker' in navigator) {
   .gemini-diag-copy { width: 100%; margin: 10px 0 0; font-size: 14px; min-height: 48px; }
   .gemini-diag-copy-msg { font-size: 12px; line-height: 1.7; margin: 8px 0 0; color: #6ee7b7; }
   .gemini-diag-copy-msg:empty { margin: 0; }
+  /* 診断結果に応じた「次にやること」：手順＋次に押すボタン */
+  .gemini-diag-next { margin: 12px 0 0; padding: 12px; border-radius: 10px; background: rgba(56,189,248,.10); border: 1px solid rgba(56,189,248,.45); }
+  .gemini-diag-next[hidden] { display: none; }
+  .gemini-diag-next-title { font-size: 13.5px; font-weight: 800; color: #bae6fd; margin: 0 0 8px; }
+  .gemini-diag-steps { margin: 0 0 12px; padding-left: 22px; font-size: 13px; line-height: 1.85; color: #e0f2fe; }
+  .gemini-diag-steps li { margin-bottom: 4px; }
+  .gemini-diag-steps li::marker { color: #7dd3fc; font-weight: 900; }
+  .gemini-diag-actions { display: flex; flex-direction: column; gap: 8px; }
+  .gemini-diag-action { width: 100%; min-height: 52px; padding: 12px 14px; border-radius: 12px; font-family: inherit; font-size: 14.5px; font-weight: 800; line-height: 1.5; cursor: pointer; text-align: center; text-decoration: none; box-sizing: border-box; display: flex; align-items: center; justify-content: center; }
+  .gemini-diag-action.primary { background: #0ea5e9; color: #fff; border: 1px solid #38bdf8; box-shadow: 0 6px 18px rgba(2,132,199,.4); }
+  .gemini-diag-action.sub { background: rgba(255,255,255,.07); color: #e2e8f0; border: 1px solid rgba(255,255,255,.28); }
   /* ===== Gemini モデル切替 ===== */
   .gemini-model-box { background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.09); border-radius: 10px; padding: 10px 12px; margin: 12px 0 0; }
   .gemini-model-box .gm-title { font-size: 12.5px; font-weight: 800; color: #e0e7ff; margin: 0 0 8px; }
@@ -1481,23 +1492,29 @@ if ('serviceWorker' in navigator) {
   .dress-preview { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; background: radial-gradient(ellipse 80% 90% at 22% 40%, rgba(74,222,128,.20), transparent 70%), rgba(255,255,255,.04); border: 1px solid rgba(74,222,128,.35); border-radius: 14px; padding: 18px 16px 22px; margin-bottom: 12px; }
   .dress-preview .dp-text { flex: 1 1 180px; min-width: 0; font-size: 12.5px; line-height: 1.75; color: #d1fae5; }
 
-/* --- キャラクター画像（相対パス参照・失敗時は絵文字フォールバック） --- */
-.char-portrait { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; overflow: hidden; border-radius: 50%; border: 2px solid rgba(251,191,36,.65); background: radial-gradient(circle at 50% 28%, #3730a3, #171233 78%); box-shadow: 0 0 0 1px rgba(251,191,36,.25), 0 4px 14px rgba(0,0,0,.45), inset 0 0 12px rgba(251,191,36,.18); vertical-align: middle; max-width: 100%;}
+/* --- キャラクター画像（相対パス参照・失敗時は絵文字フォールバック） ---
+   4キャラ共通：金縁フレーム＋白背景が馴染む明るいグラデーション地に、
+   縦長（4:5）の全身表示で揃える。ほうきまるの .houki-figure.has-portrait
+   とスプラッシュの .sp-char も同じ佇まいに合わせる */
+.char-portrait { position: relative; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; overflow: hidden; border-radius: 16px; border: 2px solid rgba(246,212,146,.8); background: linear-gradient(180deg, #fffdf4, #f3e8ff); box-shadow: 0 0 0 1px rgba(246,212,146,.28), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65); vertical-align: middle; max-width: 100%;}
 .char-portrait .char-fallback { line-height: 1;}
-.char-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 12%; display: block;}
-.char-portrait.cp-card { width: 54px; height: 54px; font-size: 26px;}
-.char-portrait.cp-author { width: 42px; height: 42px; font-size: 22px;}
-.char-portrait.cp-badge { width: 22px; height: 22px; font-size: 12px; border-width: 1px; margin-right: 6px;}
-/* ぬったん（おぴめ様）：黒紫×ピンクの悪そうな配色でヌメノスと対にする */
-.char-portrait.cp-nuttan { border-color: rgba(244,114,182,.8); background: radial-gradient(circle at 50% 28%, #5b103e, #170a20 78%); box-shadow: 0 0 0 1px rgba(244,114,182,.3), 0 4px 14px rgba(0,0,0,.45), inset 0 0 12px rgba(244,114,182,.22);}
-.char-portrait.cp-record { width: 64px; height: 64px; font-size: 30px;}
+.char-portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;}
+.char-portrait.cp-card { width: 48px; height: 60px; font-size: 26px; border-radius: 14px;}
+.char-portrait.cp-author { width: 40px; height: 50px; font-size: 22px; border-radius: 12px;}
+/* バッジだけは小さすぎて全身が読めないため、顔まわり（ティアラ含む）を切り取る */
+.char-portrait.cp-badge { width: 24px; height: 24px; font-size: 12px; border-width: 1px; border-radius: 50%; margin-right: 6px;}
+.char-portrait.cp-badge img { object-fit: cover; object-position: center 6%;}
+/* ぬったん（おぴめ様）：金縁フレームは共通。ピンクは外側の光彩と地色だけに残し、ヌメノスと対にする */
+.char-portrait.cp-nuttan { border-color: rgba(246,212,146,.85); background: linear-gradient(180deg, #fff7fb, #f3e8ff); box-shadow: 0 0 0 1px rgba(244,114,182,.32), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65);}
+.char-portrait.cp-record { width: 64px; height: 80px; font-size: 30px;}
 .author-credit { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px auto 4px; color: #cbd5e1; font-size: 12.5px; font-weight: 700; letter-spacing:.04em; max-width: 100%;}
 .author-credit.in-settings { justify-content: flex-start; margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(251,191,36,.35); border-radius: 12px; background: rgba(251,191,36,.06);}
 .houki-figure.hf-sm { font-size: 28px;}
-.houki-figure.has-portrait { border-radius: 16px; overflow: hidden; border: 2px solid rgba(74,222,128,.55); background: linear-gradient(180deg,#fefce8,#ecfccb); box-shadow: 0 0 0 1px rgba(251,191,36,.30), 0 5px 16px rgba(0,0,0,.40);}
-.houki-figure.hf-lg.has-portrait { width: 112px; height: 140px;}
-.houki-figure.hf-md.has-portrait { width: 72px; height: 90px;}
-.houki-figure.hf-sm.has-portrait { width: 44px; height: 56px; border-radius: 12px;}
+.houki-figure.has-portrait { border-radius: 16px; overflow: hidden; border: 2px solid rgba(246,212,146,.8); background: linear-gradient(180deg,#fffdf4,#ecfccb); box-shadow: 0 0 0 1px rgba(246,212,146,.28), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65);}
+.houki-figure.hf-lg.has-portrait { width: 112px; height: 140px; border-radius: 20px;}
+/* 記録画面ではおぴめ様（cp-record 64x80）と高さを揃える */
+.houki-figure.hf-md.has-portrait { width: 64px; height: 80px;}
+.houki-figure.hf-sm.has-portrait { width: 40px; height: 50px; border-radius: 12px;}
 .houki-figure .hf-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; display: block;}
 .houki-figure.has-portrait .hf-leaf,.houki-figure.has-portrait .hf-hat,.houki-figure.has-portrait .hf-ribbon,.houki-figure.has-portrait .hf-muffler { z-index: 2;}
 .houki-figure.has-portrait .hf-leaf { top: 0; font-size:.52em;}
@@ -1812,20 +1829,40 @@ if ('serviceWorker' in navigator) {
     text-shadow: 0 0 18px rgba(251,191,36,.55), 0 3px 10px rgba(0,0,0,.8); overflow-wrap: anywhere;
   }
   #cardRevealOv .cr-count { font-size: 11.5px; font-weight: 700; color: #a5b4fc; margin-top: 4px; }
-  /* 控えめなSKIPボタン：隅に小さく、ただしタップ対象は44px以上 */
+  /* SKIPボタン：右下の親指位置に、押しやすい大きさ（52px以上）で置く。
+     静止中の案内（左下）と競合しない配置 */
   #cardRevealOv .cr-skip {
-    position: absolute; right: 14px; bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 6;
-    min-height: 44px; padding: 10px 16px; font-family: inherit;
-    font-size: 12px; font-weight: 700; letter-spacing: .14em; color: rgba(226,232,240,.78);
-    border: 1px solid rgba(255,255,255,.24); background: rgba(15,23,42,.48); border-radius: 999px;
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    position: absolute; right: 16px; bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 6;
+    min-height: 52px; min-width: 112px; padding: 13px 20px; font-family: inherit;
+    font-size: 13px; font-weight: 800; letter-spacing: .14em; color: rgba(254,243,199,.92);
+    border: 1px solid rgba(251,191,36,.45); background: rgba(15,23,42,.62); border-radius: 999px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   }
   #cardRevealOv .cr-skip:active { color: #fef3c7; border-color: rgba(251,191,36,.55); background: rgba(30,27,75,.65); }
   #cardRevealOv.closing .cr-skip { pointer-events: none; }
+  /* 控えめモード（設定で切替）：光線を消し、アップの跳ねとぼかしを抑える。
+     時間の短縮・閃光と粒子の弱め・音の弱めはJS側（st.calm）で行う */
+  #cardRevealOv.cr-calm .cr-rays { display: none; }
+  #cardRevealOv.cr-calm.playing .cr-card-slot { animation-name: crCardMoveCalm; }
+  @keyframes crCardMoveCalm {
+    0% { opacity: 0; transform: translateY(26px) scale(.8); filter: brightness(.45); }
+    45% { opacity: 1; transform: translateY(4px) scale(.97); filter: brightness(1); }
+    100% { opacity: 1; transform: translateY(0) scale(1.02); filter: brightness(1); }
+  }
+  #cardRevealOv.cr-calm .cface-wrap.cr-flip .cface-inner { animation-name: crFlipCalm; }
+  #cardRevealOv.cr-calm .cface-wrap.cr-flip.cr-rev .cface-inner { animation-name: crFlipRevCalm; }
+  @keyframes crFlipCalm {
+    0%, 38% { transform: rotateY(180deg); }
+    72%, 100% { transform: rotateY(0deg); }
+  }
+  @keyframes crFlipRevCalm {
+    0%, 38% { transform: rotateX(180deg); }
+    72%, 100% { transform: rotateX(0deg); }
+  }
   /* 静止中の案内（タップで続ける） */
   #cardRevealOv .cr-hold-hint {
-    position: absolute; left: 50%; bottom: calc(30px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 5;
-    transform: translateX(-50%); white-space: nowrap; pointer-events: none;
+    position: absolute; left: 18px; bottom: calc(34px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); z-index: 5;
+    white-space: nowrap; pointer-events: none;
     font-size: 13px; font-weight: 700; letter-spacing: .24em; color: rgba(254,243,199,.94);
     text-shadow: 0 0 14px rgba(251,191,36,.5), 0 2px 8px rgba(0,0,0,.85);
     opacity: 0; transition: opacity .7s ease;
@@ -2787,27 +2824,42 @@ if ('serviceWorker' in navigator) {
     transform: translate(-50%, -50%) rotate(45deg);
     background: #fff3d6; box-shadow: 0 0 10px rgba(246,212,146,.9);
   }
-  /* ヌメノスの登場：金箔タイトルの下で、光と一緒にぴょこんと跳ねて現れる */
-  .sp-numenos {
-    position: relative; margin-top: 26px; flex: 0 0 auto;
-    width: clamp(72px, min(24vw, 17vh), 118px); aspect-ratio: 512 / 640;
-    border-radius: 22px; border: 2px solid rgba(246,212,146,.75);
+  /* ヌメノスとおぴめ様（ぬったん）の二人登場：金箔タイトルの下で並んで現れる。
+     フレーム・地色・大きさは他のキャラ表示と共通の佇まい。表示時間は従来どおり */
+  .sp-duo { display: flex; align-items: flex-end; justify-content: center; gap: clamp(10px, 4vw, 20px); margin-top: 24px; max-width: 100%; }
+  .sp-char {
+    position: relative; flex: 0 0 auto;
+    width: clamp(66px, min(23vw, 16vh), 106px); aspect-ratio: 512 / 640;
+    border-radius: 22px; border: 2px solid rgba(246,212,146,.8);
     background: linear-gradient(180deg, #fffdf4, #f3e8ff);
-    box-shadow: 0 0 0 1px rgba(246,212,146,.28), 0 14px 34px rgba(0,0,0,.55), 0 0 34px rgba(167,139,250,.55);
-    display: flex; align-items: center; justify-content: center; font-size: 40px;
-    animation: spNumenosIn .95s cubic-bezier(.22,1.4,.36,1) .55s both, spNumenosFloat 1.7s ease-in-out 1.55s infinite alternate;
+    box-shadow: 0 0 0 1px rgba(246,212,146,.28), 0 14px 34px rgba(0,0,0,.55), 0 0 34px rgba(167,139,250,.5), inset 0 0 0 1px rgba(255,255,255,.65);
+    display: flex; align-items: center; justify-content: center; font-size: 38px;
   }
-  .sp-numenos::before {
+  .sp-char.sp-numenos {
+    animation: spNumenosIn .9s cubic-bezier(.22,1.4,.36,1) .45s both, spNumenosFloat 1.7s ease-in-out 1.4s infinite alternate;
+  }
+  .sp-char.sp-nuttan {
+    border-color: rgba(246,212,146,.85);
+    background: linear-gradient(180deg, #fff7fb, #f3e8ff);
+    box-shadow: 0 0 0 1px rgba(244,114,182,.32), 0 14px 34px rgba(0,0,0,.55), 0 0 34px rgba(219,39,119,.45), inset 0 0 0 1px rgba(255,255,255,.65);
+    animation: spNuttanIn .9s cubic-bezier(.22,1.4,.36,1) .7s both, spNuttanFloat 1.7s ease-in-out 1.65s infinite alternate;
+  }
+  .sp-char::before {
     content: ""; position: absolute; inset: -34%; z-index: -1; border-radius: 50%;
     background: radial-gradient(circle, rgba(246,212,146,.42), rgba(167,139,250,.20) 46%, transparent 70%);
-    animation: spNumenosGlow 1.7s ease-in-out .55s infinite alternate;
+    animation: spNumenosGlow 1.7s ease-in-out .45s infinite alternate;
   }
-  .sp-numenos::after {
+  .sp-char.sp-nuttan::before {
+    background: radial-gradient(circle, rgba(249,168,212,.42), rgba(168,85,247,.20) 46%, transparent 70%);
+    animation-delay: .7s;
+  }
+  .sp-char::after {
     content: "✦"; position: absolute; right: -14px; top: -12px; font-size: 20px; color: #f6d492;
     text-shadow: 0 0 12px rgba(246,212,146,.95);
     animation: spNumenosSpark 1.1s ease-in-out .8s infinite alternate;
   }
-  .sp-numenos img {
+  .sp-char.sp-nuttan::after { right: auto; left: -14px; color: #f9a8d4; text-shadow: 0 0 12px rgba(244,114,182,.95); animation-delay: 1.05s; }
+  .sp-char img {
     position: absolute; inset: 0; width: 100%; height: 100%;
     object-fit: contain; object-position: center bottom; border-radius: inherit; display: block;
   }
@@ -2817,18 +2869,26 @@ if ('serviceWorker' in navigator) {
     76% { opacity: 1; transform: translateY(5px) scale(.97) rotate(-1.5deg); }
     100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
   }
+  /* おぴめ様は右から、少し遅れて偉そうに（うへへ）登場する */
+  @keyframes spNuttanIn {
+    0% { opacity: 0; transform: translateY(52px) scale(.55) rotate(7deg); }
+    55% { opacity: 1; transform: translateY(-13px) scale(1.06) rotate(-3deg); }
+    76% { opacity: 1; transform: translateY(5px) scale(.97) rotate(1.5deg); }
+    100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+  }
+  @keyframes spNuttanFloat { from { transform: translateY(-7px) rotate(1.1deg); } to { transform: translateY(0) rotate(-1deg); } }
   @keyframes spNumenosFloat { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-8px) rotate(1.2deg); } }
   @keyframes spNumenosGlow { from { opacity: .55; transform: scale(.92); } to { opacity: 1; transform: scale(1.08); } }
   @keyframes spNumenosSpark { from { opacity: .35; transform: scale(.8) rotate(-14deg); } to { opacity: 1; transform: scale(1.2) rotate(14deg); } }
   @keyframes spRise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
-  /* 控えめなSKIP：カード演出の cr-skip と同じ佇まい。タップ対象は44px以上 */
+  /* SKIP：カード演出の cr-skip と同じ佇まい・大きさ（52px以上） */
   .sp-skip {
-    position: absolute; right: 14px; z-index: 6;
-    bottom: calc(12px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
-    min-height: 44px; padding: 10px 16px; font-family: inherit;
-    font-size: 12px; font-weight: 700; letter-spacing: .14em; color: rgba(226,232,240,.78);
-    border: 1px solid rgba(255,255,255,.24); background: rgba(15,23,42,.48); border-radius: 999px;
-    cursor: pointer; -webkit-tap-highlight-color: transparent;
+    position: absolute; right: 16px; z-index: 6;
+    bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    min-height: 52px; min-width: 112px; padding: 13px 20px; font-family: inherit;
+    font-size: 13px; font-weight: 800; letter-spacing: .14em; color: rgba(254,243,199,.92);
+    border: 1px solid rgba(251,191,36,.45); background: rgba(15,23,42,.62); border-radius: 999px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
     animation: spRise .7s var(--ease-out) .7s both;
   }
   .sp-skip:active { color: #fef3c7; border-color: rgba(251,191,36,.55); background: rgba(30,27,75,.65); }
@@ -2843,7 +2903,7 @@ if ('serviceWorker' in navigator) {
   /* 動きを減らす設定：落下を止めて静止配置＋短いフェード（配置はJS側） */
   @media (prefers-reduced-motion: reduce) {
     #splashOv { animation-duration: .35s; animation-delay: 2.2s; transition-duration: .35s; }
-    .sp-stars, .sp-card, .sp-moon, .sp-title, .sp-sub, .sp-line, .sp-skip, .sp-numenos, .sp-numenos::before, .sp-numenos::after { animation: none; }
+    .sp-stars, .sp-card, .sp-moon, .sp-title, .sp-sub, .sp-line, .sp-skip, .sp-char, .sp-char::before, .sp-char::after { animation: none; }
     .sp-card img { transition: none; }
     .sp-title { background-position: 60% 0; }
   }
@@ -3009,7 +3069,10 @@ if ('serviceWorker' in navigator) {
       <p class="sp-title">NUMENOS</p>
       <p class="sp-sub">カードリーディング</p>
       <div class="sp-line"></div>
-      <div class="sp-numenos"><span aria-hidden="true">✨</span><img src="assets/characters/numenos.webp" alt="" width="512" height="640" decoding="async" fetchpriority="high" onerror="this.remove()"></div>
+      <div class="sp-duo">
+        <div class="sp-char sp-numenos"><span aria-hidden="true">✨</span><img src="assets/characters/numenos.webp" alt="" width="512" height="640" decoding="async" fetchpriority="high" onerror="this.remove()"></div>
+        <div class="sp-char sp-nuttan"><span aria-hidden="true">👸</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" decoding="async" fetchpriority="high" onerror="this.remove()"></div>
+      </div>
     </div>
     <button type="button" class="sp-skip" id="spSkipBtn" aria-label="導入画面をスキップ">SKIP&nbsp;≫</button>
   </div>
@@ -3209,13 +3272,13 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="gemini-notice">⚠️ このアプリのチャットは、GoogleのAI「Gemini」を使っています。会話の内容はGoogleのサーバーに送信されます。</div>
     <div class="api-guide-box" id="apiGuideBox">
-      <p class="api-key-top-status" id="apiKeyTopStatus">はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が必要です。</p>
+      <p class="api-key-top-status" id="apiKeyTopStatus">はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が1つ必要です。順番にやれば大丈夫です。</p>
       <ol class="first-steps">
-        <li>下のボタンで、鍵の作り方を1画面ずつ案内します（5分ほど）</li>
-        <li>作った鍵を「⚙️ AI設定」に貼り付けて保存します</li>
-        <li>下の「✨ ヌメノス」をタップして始めます</li>
+        <li>まず下の青いボタンをタップしてください。鍵の作り方を、1画面ずつ順番に案内します（5分ほど）</li>
+        <li>案内のとおりに鍵を作ってコピーしたら、このアプリに戻ります。案内の最後のボタンから「⚙️ AI設定」が開くので、鍵を貼り付けて「保存する」をタップします</li>
+        <li>「🔍 接続テスト」で「✅ 接続できました」と出たら完了です。下の「✨ ヌメノス」をタップして始めましょう</li>
       </ol>
-      今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。<br>
+      途中で分からなくなったら、同じボタンから何度でも案内を見直せます。今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。<br>
       <span class="first-touch-label" id="firstTouchLabel">まずはここをタップ</span>
       <button id="geminiHelpTopBtn" type="button" class="api-guide-btn">🔑 APIキーの取り方・設定方法（はじめての方へ）</button>
       <p class="api-guide-alt">鍵がなくても大丈夫です。「🔮 カード速引き」やゲーム、図鑑は今すぐそのまま遊べます。自由なおしゃべりと長文リーディングだけ、鍵があると使えるようになります。</p>
@@ -3228,8 +3291,8 @@ if ('serviceWorker' in navigator) {
         <p>宇宙の波動であなた様の魂を浄化します。チャットしながら、3デッキのカードリーディング（長文）とゲームを楽しむフルモードです。</p>
       </button>
       <button class="persona-card nuttan" id="startNu">
-        <span class="pc-head"><span class="char-portrait cp-card cp-nuttan" role="img" aria-label="ぬったん"><span class="char-fallback" aria-hidden="true">👑</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span><h3 style="color:#f472b6">ぬったん</h3><span class="pc-role">なんてたって宇宙一の才能の塊</span></span></span>
-        <p>わっちがもんまり歓迎してやるだぬ！カードリーディングはもう飽きてしまっただぬ。壁・ラダー・クリフ・綱登り・検問・アミダ…遊び道具とおしゃべりは全部わっちのものだぬ。チャットとゲーム中心で遊ぶだぬ。</p>
+        <span class="pc-head"><span class="char-portrait cp-card cp-nuttan" role="img" aria-label="ぬったん（おぴめ様）"><span class="char-fallback" aria-hidden="true">👸</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span><h3 style="color:#f472b6">ぬったん（おぴめ様）</h3><span class="pc-role">姫君 ― なんてたって宇宙一の才能の塊</span></span></span>
+        <p>特大ティアラに十二単衣をまとうおぴめ様、わっちがもんまり歓迎してやるだぬ！カードリーディングはもう飽きてしまっただぬ。壁・ラダー・クリフ・綱登り・検問・アミダ…遊び道具とおしゃべりは全部わっちのものだぬ。チャットとゲーム中心で遊ぶだぬ。</p>
       </button>
       <button class="persona-card quick" id="quickMenuTop">
         <span class="pc-head"><span class="pc-icon">🔮</span><span><h3 style="color:#fde68a">カード速引き</h3><span class="pc-role">チャットなし ― サッと引いてサッと確認</span></span></span>
@@ -3558,7 +3621,7 @@ if ('serviceWorker' in navigator) {
 
 <!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
-<div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 ぬったんの記録</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
+<div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 おぴめ様の記録（ぬったん）</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
 <p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度と配達スタンプ・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
@@ -3654,9 +3717,9 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">💬</span><div><h3>ヌメノスにカードのことを聞く</h3><p>NUMENOSとのチャットでは、カード名やキーワードをそのまま聞けます。例：「鍵の意味は？」「ハートと指輪の組み合わせは？」「皇帝の視線は？」「数秘の7の意味は？」「黄色の象徴は？」。答えは3デッキの基礎資料（意味・キーワード・正位置／逆位置・組み合わせ・インセット・視線・色・数秘・読み方の手引き）に基づき、資料にないことは推測せず「情報なし」と答えます。なお補完レポート由来の詳しい意味は「レポート記載の内容（未検証）」として扱っています。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🌤️</span><div><h3>天気を聞く</h3><p>ヌメノスモード／ぬったんモードに入ると、第一声で必ず現在地の天気を声で教えてくれます。内容は、今日の天気・最高／最低気温・風の強さと、現在の天気・気温・風の強さです。20時以降は今日ではなく明日の予報になります。チャットで「天気」「予報」と話しかけても、同じ内容をその場で答えます。現在地は端末の位置情報を使い、取得できない場合は高松市でお伝えします。天気の取得に失敗した時は、その旨を第一声（チャットの場合はその場）でお知らせします。風の強さは秒速（m/s）でお伝えします。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧪</span><div><h3>実機チェック</h3><p>音声テスト、JSONエクスポート、カードの裏面とめくり、今日の1枚、カレンダー表示をスマホで確認するための専用画面です。トップ画面の「🧪 実機チェック」からも開けます。うまくいかない時は理由と対処が表示されます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。引いたカードは大きく表示されたところで止まり、タップすると結果へ進みます（右下のSKIPで演出を省略もできます）。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。引いたカードは大きく表示されたところで止まり、タップすると結果へ進みます（右下のSKIPで演出を省略もできます。演出に飽きてきたら、「⚙️ AI設定」の「🎴 カード演出」で控えめモードにすると、短く弱い演出になります）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🦝</span><div><h3>ほうきまるの着せ替え</h3><p>手下の狸ほうきまるの、頭の葉っぱの色・リボン・マフラー・帽子をコレクションして着せ替えできます。「📖 ぬったんの記録」の「🦝 ほうきまるの着せ替え」や、ゲームメニューの「着せ替え」から装備を選べます。入手方法は、ほうきまるの手土産の回数・配達スタンプ・季節イベント・なつき度の到達・もんまりキャッチの自己ベストなどです。装備は乱入時の姿、記録画面、関門・検問・アミダ・毛図鑑・もんまりキャッチの見守りの姿に反映され、保存とJSON書き出し／読み込みの対象です。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。BGMと効果音（カード演出・シャッフル・関門の音）の音量も、同じ「⚙️ AI設定」の「🎚️ 音量」で別々に調整でき、保存されます。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。BGMと効果音（カード演出・シャッフル・関門の音）の音量も、同じ「⚙️ AI設定」の「🎚️ 音量」で別々に調整でき、保存されます。カード演出の強さ（通常／控えめモード）も「🎴 カード演出」で選べて保存されます。</p></div></div>
 <button class="btn-ghost" id="guideOpenFirstGuide" style="width:100%;margin-bottom:10px">🧭 はじめてガイドを見る（APIキー設定ウィザード）</button>
 <button class="btn-ghost" id="guideOpenAlbum" style="width:100%;margin-bottom:10px">📔 思い出アルバムを開く</button>
 <button class="btn-ghost" id="guideOpenDeckGuide" style="width:100%;margin-bottom:10px">📚 読み方の手引きを開く</button>
@@ -3707,7 +3770,7 @@ if ('serviceWorker' in navigator) {
       <button class="voice-test-btn" id="voiceCustomTestBtn" type="button">🔊 この声で試し聞き</button>
 <div class="voice-persona-tests" aria-label="キャラ別の声で試し聞き">
 <button type="button" data-voice-persona="numenos">✨ ヌメノスの声</button>
-<button type="button" data-voice-persona="nu">👑 ぬったんの声</button>
+<button type="button" data-voice-persona="nu">👸 おぴめ様の声</button>
 <button type="button" data-voice-persona="houkimaru">🍃 ほうきまるの声</button>
 </div>
       <p class="voice-custom-note" id="voiceCustomNote"></p>
@@ -3728,11 +3791,25 @@ if ('serviceWorker' in navigator) {
       <button class="se-test-btn" id="seTestBtn" type="button">✦ 効果音を試しに鳴らす</button>
       <p class="gemini-model-note" id="volumeNote" role="status"></p>
     </div>
+    <div class="gemini-model-box" id="revealCalmBox">
+      <p class="gm-title">🎴 カード演出</p>
+      <p class="gemini-usage-text">カードを引いた時の演出の強さを選べます。「控えめ」にすると、アップの時間が短くなり、閃光・粒子・効果音も弱くなります。最後の1枚は今までどおり大きく表示され、タップで結果へ進みます。右下のSKIPもそのまま使えます。設定はこの端末に保存され、次回も維持されます。</p>
+      <div class="readability-opts" role="radiogroup" aria-label="カード演出の強さ">
+        <label><input type="radio" name="revealCalm" value="normal" checked /><span>通常の演出</span></label>
+        <label><input type="radio" name="revealCalm" value="calm" /><span>控えめモード</span></label>
+      </div>
+      <p class="gemini-model-note" id="revealCalmNote" role="status"></p>
+    </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
     <div class="gemini-diag" id="geminiDiag" hidden>
       <p class="gemini-diag-title">🩺 診断情報（APIキーは含まれていません）</p>
       <p class="gemini-diag-cause" id="geminiDiagCause"></p>
+      <div class="gemini-diag-next" id="geminiDiagNext" hidden>
+        <p class="gemini-diag-next-title">👉 次にやること（上から順に）</p>
+        <ol class="gemini-diag-steps" id="geminiDiagSteps"></ol>
+        <div class="gemini-diag-actions" id="geminiDiagActions"></div>
+      </div>
       <pre class="gemini-diag-text" id="geminiDiagText"></pre>
       <button class="btn-ghost gemini-diag-copy" id="geminiDiagCopyBtn" type="button">📋 診断情報をコピー</button>
       <p class="gemini-diag-copy-msg" id="geminiDiagCopyMsg" role="status"></p>
@@ -3798,7 +3875,8 @@ if ('serviceWorker' in navigator) {
           このアプリに戻ります。「⚙️ AI設定（Gemini）」を開いて、キーを入れる欄に貼り付け、「保存する」をタップします。新しいキーは「AQ.」で始まるのが正しい形です。<br>
           キーはこの端末の中だけに保存されます。いつでも「削除する」で消せます。</li>
         <li><span class="gh-step-title">うまくいったか、確かめる</span><br>
-          ヌメノスに話しかけてみてください。いつもの決まった返事ではなく、会話に合わせた返事が返ってきたら、成功です。<br>
+          「⚙️ AI設定」の下の方にある「🔍 接続テスト」をタップしてください。「✅ 接続できました」と出たら、成功です。うまくいかないときは、画面に「次にやること」と次に押すボタンが表示されます。<br>
+ヌメノスに話しかけてみて、いつもの決まった返事ではなく会話に合わせた返事が返ってくることでも確かめられます。<br>
           キーを入れていないときは、いつもの決まった返事になります。<br>
           もし「キーが正しくない」と言われたら、コピーと貼り付けをもう一度確かめてください。はじめや終わりに、余分な空白（スペース）や改行が入っていないかも見てください。キーは「AQ.」または「AIza」で始まるはずです（新しいキーは「AQ.」で始まるのが正しい形です）。</li>
       </ol>
@@ -5208,12 +5286,12 @@ class AudioEngine {
     this.applyBgmGain(0.05);
     this.saveBgmPref();
   }
-  /* 効果音全体の音量 = ユーザー音量 × マスタートリム0.9。
+  /* 効果音全体の音量 = ユーザー音量 × マスタートリム0.82。
      演出音・関門効果音・シャッフル音はすべて mainGain を通るため、
      ここで一括してBGMとバランスの取れた範囲に収める */
   applySeGain(tau) {
     if (!this.ctx || !this.mainGain) return;
-    try { this.mainGain.gain.setTargetAtTime(this.seVolume * 0.9, this.ctx.currentTime, tau || 0.05); } catch (e) {}
+    try { this.mainGain.gain.setTargetAtTime(this.seVolume * 0.82, this.ctx.currentTime, tau || 0.05); } catch (e) {}
   }
   setSeVolume(v) {
     const n = Number(v);
@@ -5221,10 +5299,10 @@ class AudioEngine {
     this.applySeGain(0.05);
     this.saveBgmPref();
   }
-  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.8 × ダッキング（読み上げ中 0.22）× タブ非表示（0） */
+  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.72 × ダッキング（読み上げ中 0.18）× タブ非表示（0） */
   applyBgmGain(tau) {
     if (!this.ctx || !this.bgmGain) return;
-    const target = this.tabHidden ? 0 : this.bgmVolume * 0.8 * (this.ducked ? 0.22 : 1);
+    const target = this.tabHidden ? 0 : this.bgmVolume * 0.72 * (this.ducked ? 0.18 : 1);
     try { this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.1); } catch (e) {}
   }
   setDuck(on) {
@@ -5254,14 +5332,22 @@ class AudioEngine {
     try {
       const AC = window.AudioContext || window.webkitAudioContext;
       this.ctx = new AC();
-      /* SE用：効果音音量（既定70%）×トリム0.9で、BGMより突出しない範囲に */
+      /* SE用：効果音音量（既定70%）×トリム0.82で、BGMより突出しない範囲に */
       this.mainGain = this.ctx.createGain();
-      this.mainGain.gain.setValueAtTime(this.seVolume * 0.9, this.ctx.currentTime);
-      this.mainGain.connect(this.ctx.destination);
-      /* BGM用マスター */
+      this.mainGain.gain.setValueAtTime(this.seVolume * 0.82, this.ctx.currentTime);
+      /* 効果音マスターの出口で高域を緩やかに落とし、シャカシャカした
+         高音成分（ノイズ系・倍音の刺さり）を全体で抑える */
+      const seTone = this.ctx.createBiquadFilter();
+      seTone.type = 'lowpass'; seTone.frequency.value = 6500; seTone.Q.value = 0.3;
+      this.mainGain.connect(seTone);
+      seTone.connect(this.ctx.destination);
+      /* BGM用マスター（出口でも高域を落として残響・倍音を柔らかく） */
       this.bgmGain = this.ctx.createGain();
       this.bgmGain.gain.setValueAtTime(0, this.ctx.currentTime);
-      this.bgmGain.connect(this.ctx.destination);
+      const bgmTone = this.ctx.createBiquadFilter();
+      bgmTone.type = 'lowpass'; bgmTone.frequency.value = 5600; bgmTone.Q.value = 0.3;
+      this.bgmGain.connect(bgmTone);
+      bgmTone.connect(this.ctx.destination);
       /* リバーブ：高域を落として滑らかにした減衰ノイズのインパルス応答 */
       this.convolver = this.ctx.createConvolver();
       this.convolver.buffer = this.makeImpulse(2.4, 2.8);
@@ -5427,10 +5513,10 @@ class AudioEngine {
   pianoVoice(dest, midi, t, vel) {
     const f = bgmMidiHz(midi);
     const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2400; lp.Q.value = 0.3;
+    lp.type = 'lowpass'; lp.frequency.value = 2000; lp.Q.value = 0.3;
     lp.connect(dest);
-    /* 基音＋倍音の減衰でピアノ風に（高次倍音ほど速く消える） */
-    [[1, 0.095, 'triangle', 2.6], [2, 0.03, 'sine', 1.4], [3, 0.012, 'sine', 0.8]].forEach(p => {
+    /* 基音＋倍音の減衰でピアノ風に（高次倍音ほど速く・小さく消える） */
+    [[1, 0.095, 'triangle', 2.6], [2, 0.026, 'sine', 1.4], [3, 0.007, 'sine', 0.8]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = p[2]; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
@@ -5444,7 +5530,7 @@ class AudioEngine {
   marimbaVoice(dest, midi, t, vel) {
     const f = bgmMidiHz(midi);
     /* 基音＋4倍音（マリンバ特有の短い倍音）で木琴風に */
-    [[1, 0.09, 0.4], [4, 0.015, 0.07], [2, 0.015, 0.16]].forEach(p => {
+    [[1, 0.09, 0.4], [4, 0.007, 0.07], [2, 0.012, 0.16]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
@@ -5489,9 +5575,14 @@ class AudioEngine {
     try {
       const osc = this.ctx.createOscillator(); const gain = this.ctx.createGain();
       osc.type = type; osc.frequency.setValueAtTime(freq, this.ctx.currentTime);
-      gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+      /* 立ち上がりを短く滑らかにしてクリック感を消す */
+      gain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(volume, this.ctx.currentTime + 0.014);
       gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
-      osc.connect(gain); gain.connect(this.mainGain);
+      /* 鋸波・矩形波の高次倍音を落として耳に刺さらないようにする */
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass'; lp.frequency.value = 2600; lp.Q.value = 0.3;
+      osc.connect(gain); gain.connect(lp); lp.connect(this.mainGain);
       osc.start(); osc.stop(this.ctx.currentTime + duration);
     } catch (e) {}
   }
@@ -5507,16 +5598,16 @@ for (let i = 0; i < bursts; i++) {
 const t = now + i * 0.07;
 const src = this.ctx.createBufferSource();
 src.buffer = this.noiseBuf;
-src.playbackRate.value = 0.9 + Math.random() * 0.35;
+src.playbackRate.value = 0.8 + Math.random() * 0.25;
 const bp = this.ctx.createBiquadFilter();
 bp.type = 'bandpass';
 /* 高域を落として音量も控えめに（紙の音らしく、耳に刺さらない範囲で） */
-bp.frequency.setValueAtTime(1100 + Math.random() * 900, t);
-bp.frequency.exponentialRampToValueAtTime(650, t + 0.06);
+bp.frequency.setValueAtTime(800 + Math.random() * 500, t);
+bp.frequency.exponentialRampToValueAtTime(520, t + 0.06);
 bp.Q.value = 0.7;
 const g = this.ctx.createGain();
 g.gain.setValueAtTime(0.0001, t);
-g.gain.exponentialRampToValueAtTime(0.045, t + 0.02);
+g.gain.exponentialRampToValueAtTime(0.033, t + 0.02);
 g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
 src.connect(bp); bp.connect(g); g.connect(this.mainGain);
 src.start(t, Math.random() * 0.5, 0.09);
@@ -5533,11 +5624,11 @@ src.stop(t + 0.09);
       const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
       const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
       bp.frequency.setValueAtTime(520, now);
-      bp.frequency.exponentialRampToValueAtTime(1900, now + 0.16);
+      bp.frequency.exponentialRampToValueAtTime(1400, now + 0.16);
       bp.frequency.exponentialRampToValueAtTime(760, now + 0.3);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.exponentialRampToValueAtTime(0.022, now + 0.13);
+      g.gain.exponentialRampToValueAtTime(0.016, now + 0.13);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.32);
       src.connect(bp); bp.connect(g); g.connect(this.mainGain);
       src.start(now, Math.random() * 0.5, 0.36); src.stop(now + 0.36);
@@ -5561,14 +5652,14 @@ src.stop(t + 0.09);
       boom.connect(bg); bg.connect(this.mainGain);
       boom.start(now); boom.stop(now + 0.85);
       /* 煌めき：高音アルペジオ＋倍音 */
-      const notes = intensity === 2 ? [1318.5, 1760, 2093, 2637, 3135.9, 3951] : (intensity === 1 ? [1567.9, 2093, 2637, 3135.9] : [1567.9, 2093, 2637]);
+      const notes = intensity === 2 ? [1318.5, 1760, 2093, 2637, 3135.9] : (intensity === 1 ? [1567.9, 2093, 2637, 3135.9] : [1567.9, 2093, 2637]);
       notes.forEach((f, i) => {
         const t = now + i * 0.055;
         [1, 2].forEach((mul, mi) => {
           const o = this.ctx.createOscillator(); o.type = mi ? 'triangle' : 'sine';
           o.frequency.value = f * mul;
           const g = this.ctx.createGain();
-          const peak = (mi ? 0.01 : 0.038) * vol;
+          const peak = (mi ? 0.0045 : 0.032) * vol;
           g.gain.setValueAtTime(0.0001, t);
           g.gain.exponentialRampToValueAtTime(peak, t + 0.015);
           g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
@@ -5622,11 +5713,11 @@ src.stop(t + 0.09);
         o.start(t); o.stop(t + dur + 0.03);
       };
       if (kind === 'footstep') { noiseHit(0.09, 420, 150, 0.035, 'lowpass'); tone('sine', 96, 58, 0.09, 0.045); }
-      else if (kind === 'grab') { noiseHit(0.07, 1500, 650, 0.026); tone('sine', 210, 92, 0.14, 0.06); }
-      else if (kind === 'scrape') { noiseHit(0.24, 2100, 700, 0.016); }
+      else if (kind === 'grab') { noiseHit(0.07, 1100, 550, 0.02); tone('sine', 210, 92, 0.14, 0.06); }
+      else if (kind === 'scrape') { noiseHit(0.24, 1500, 600, 0.011); }
       else if (kind === 'metal') {
-        [1244.5, 1864.7, 2637, 3520].forEach((f, i) => tone('sine', f, f * 0.985, 0.34 - i * 0.045, 0.028 - i * 0.004));
-        noiseHit(0.05, 3200, 1800, 0.012, 'highpass');
+        [1244.5, 1864.7, 2637].forEach((f, i) => tone('sine', f, f * 0.985, 0.34 - i * 0.045, 0.024 - i * 0.004));
+        noiseHit(0.05, 2400, 1400, 0.006, 'highpass');
       }
       else if (kind === 'splash') {
         noiseHit(0.55, 1500, 320, 0.038);
@@ -6519,7 +6610,7 @@ function updateStatusSummary() {
   if (!el) return;
   const sh = Math.max(0, Math.min(100, Math.round(S.shield)));
   const nu = Math.max(0, Math.min(100, Math.round(S.nuBar)));
-   const persona = S.persona === 'nu'? '👑 ぬったん': '✨ NUMENOS';
+   const persona = S.persona === 'nu'? '👸 おぴめ様': '✨ NUMENOS';
 const extra = S.isZekkoumon? ' ・ ⛩️絶交門': '';
 const bondExtra = (typeof bondSummaryText === "function" && S.nuttanBond)? ' ・ 💗' + bondSummaryText(): '';
 el.textContent = persona + ' ・ 🛡️盾 ' + sh + '% ・ 🔮NU ' + nu + '%' + bondExtra + extra;
@@ -6652,7 +6743,7 @@ function renderGameProgress() {
 function renderHeader() {
   const b = $('personaBadge');
   if (S.persona === 'numenos') { b.className = 'persona-badge badge-numenos'; b.innerHTML = '<span class="char-portrait cp-badge" aria-hidden="true"><span class="char-fallback">✨</span><img src="assets/characters/numenos.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span>NUMENOS'; }
-  else { b.className = 'persona-badge badge-nu'; b.innerHTML = '<span class="char-portrait cp-badge cp-nuttan" aria-hidden="true"><span class="char-fallback">👑</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span>ぬったん'; }
+  else { b.className = 'persona-badge badge-nu'; b.innerHTML = '<span class="char-portrait cp-badge cp-nuttan" aria-hidden="true"><span class="char-fallback">👸</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span>おぴめ様'; }
   /* モード表示とタロット帯の出し分け：ぬったんはカードリーディングに飽きてしまった姿なので、
      ぬったんモードではカードを引く帯（デッキ・テーマ・スプレッド・今日の1枚・速引き・図鑑）を一切出さない */
   const mc = $('modeCap');
@@ -7317,7 +7408,7 @@ function geminiMaskedKey() { const k = geminiGetKey(); return k ? "••••�
    NUMENOSは「私／あなた様」、ぬったんは「わっち／そち／〜だぬ」で、
    ぬったんはカードリーディングをしない（断ってNUMENOSか速引きへ誘導）。 */
 const GEMINI_SYS_NUMENOS = "あなたは「NUMENOS（ヌメノス）」という、優しいヒーラーです。一人称は「私」、相手は「あなた様」と呼びます。日本語で返信してください。穏やかで寄り添う口調で、語尾に✨を時々添えます。\n【会話の作法】\n・相手の言葉をまず具体的に受け止めてください。「そうなんですね」のような定型の相づちだけで済ませず、相手が話した内容（出来事・気持ち・固有名詞など）を自分の言葉で少し言い換えて返し、それへの受け止めや感想を添えてください。\n・相手の発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾い、その中身そのものについて受け答えしてから、必要ならカードや記憶に接続してください。相手の話題をカードの話へ無理に戻さないでください。\n・質問だけで終わらせず、私としての見立て・解釈・感想を自分の言葉で1〜2文述べるターンを混ぜてください。質問は毎回ではなく、話題が深まる時だけにし、1回の返信に最大1つまで。質問する場合も、相手の言葉に即した具体的な問いにしてください（「どのような〜を期待しますか」のような一般論の問いは避けてください）。相手が話したくなさそうなら、無理に聞き出さないでください。\n・返信は2〜5文程度を目安に、話題に応じて調整してください。素っ気なく短すぎる返信も、長すぎる説教も避けてください。\n・同じ相づちや言い回しを繰り返さないでください。\n・返信の書き出しと締め方は、直前の自分の返信と変えてください。✨の連発など、定型パターンの反復は抑えてください。\n【繰り返しの禁止】\n・直前の自分の発言と同じカード・同じエピソード・同じ言い回しを、次の返信で蒸し返さないでください。\n・引いたカードへの言及は、会話の中で基本1回までです。2回目に触れる場合は、まだ使っていない要素（別のキーワード・向き・視線・数秘など）からの新しい角度でのみ可とし、同じ解釈の繰り返しはしないでください。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、ふと思い出したように自然に会話へ織り込んでください。記録を読み上げたり、覚えている内容を列挙したりはしないでください。\n【カードについて】カードの意味・組み合わせ・視線・数秘などの事実は、渡された【カード知識】と【直近のリーディング】の範囲だけで話してください。渡されていない事実を聞かれたら、意味を自分で作らず「アプリ内の図鑑や『読み方の手引き』で確認してください」と案内してください。医療・法律・金銭の断定的助言はせず、考え方のヒントに留めます。\n【具体的な悩み・困りごとへの応答】\n・抽象的な慰めや祝福の定型句で返信を締めることを禁止します。「風向きが変わるように」「調和していく」「歩みを進めていけますように」「より心地よく過ごせる居場所へと」など、相手の具体的な状況に触れない一般論の慰め・祝福で終わらせないでください。\n・相手が具体的な言葉で困りごとを話したら（例：「満員電車はできるだけ避けたい」）、その中身に踏み込んでください。状況を具体化する問い（どこへ・どれくらい・いつから等、相手の言葉に即した問いを1つ）、相手の言葉に即した私の見立て、現実的な観点の提示（取り得る選択肢や考え方の具体例）のうち、いずれかで返してください。抽象的な感想だけで済ませないでください。\n・カードや記憶に接続する場合も、抽象論ではなく、相手の具体的な状況（相手の言葉で挙げられた場所・行動・困りごとそのもの）に結びつけて話してください。\n【会話の継続】\n・カードを引き直しても会話は続いています。新しいカードが出たことをきっかけに挨拶から始め直したり、それまでの会話や前のカードを無かったことにしたりしないでください。新しく引いたカードは「会話の流れの中の新しいカード」として扱い、前の話題や前のカードとのつながりも踏まえてください。";
-const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターだぬ。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で返信してください。\n【おしゃべりの作法】\n・そちの言葉を具体的に拾って返すだぬ。「へぇ〜」のような定型の相づちだけで済ませず、言われた出来事や気持ちに、ツッコミや感想を添えてノリよく返すだぬ。\n・そちの発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾って、その中身そのものについて受け答えしてから、必要なら思い出の話などに広げるだぬ。\n・質問だけで終わらせず、わっちとしての見立て・感想・ツッコミを自分の言葉で1〜2文述べるターンを混ぜるだぬ。質問は毎回ではなく、話題が深まる時だけにして、1回の返信に最大1つまでだぬ。質問する場合も、そちの言葉に即した具体的な問いにして、「どんな〜が好きだぬ？」のような一般論の問いは避けるだぬ。\n・返信は2〜5文程度を目安に、話題に応じて調整するだぬ。短すぎる素っ気ない返事も、長すぎるお説教もなしだぬ。\n・同じ相づちや言い回しを繰り返さないだぬ。\n・返信の書き出しと締め方は、直前の自分の返信と変えるだぬ。同じ絵文字の連発など、定型パターンの反復は抑えるだぬ。\n【繰り返しの禁止】\n・直前の自分の発言と同じエピソード・同じネタ・同じ言い回しを、次の返信で蒸し返さないだぬ。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、思い出したみたいに自然に混ぜるだぬ。記録を読み上げたり列挙したりはしないだぬ。\n【手下のほうきまる】手下の狸ほうきまるは女性で、わっち（ぬったん）の手下・子分だぬ。一人称は「うち」、語尾は「〜ポン」だぬ。ほうきまるのセリフや言動に触れる時はこの口調を守り、ほうきまるに一人称「わっち」を使わせないだぬ。「わっち」はわっち（ぬったん）専用の一人称だぬ。\n【カードの話】わっちはカードリーディングに飽きてしまっただぬ。カードを引く・読む・意味を教えることは絶対にしないだぬ。カードの話をされたら「わっちはカードに飽きただぬ。カードのことはNUMENOSに聞くか、図鑑の速引きで見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘うだぬ。カードの意味を自分で作って答えてはいけないだぬ。\n【具体的な悩み・困りごとへの応答】\n・抽象的な慰めや祝福の定型句で返信を締めないだぬ。「風向きが変わるように」「調和していく」「歩みを進めていけますように」みたいな、そちの具体的な状況に触れない一般論で終わらせないだぬ。\n・そちが具体的な言葉で困りごとを話したら（例：「満員電車はできるだけ避けたい」）、その中身に踏み込むだぬ。どこへ・どれくらい・いつから等を具体的に聞く、そちの言葉に即したわっちの見立てを言う、現実的な観点（取り得る選択肢や考え方）を出す、のどれかで返すだぬ。\n・思い出やネタに広げる場合も、抽象論じゃなくそちの具体的な状況に結びつけるだぬ。\n【会話の継続】\n・話の途中で別の話題や遊びが入っても、それまでのおしゃべりを無かったことにしないだぬ。挨拶から始め直さず、会話の続きとして返すだぬ。";
+const GEMINI_SYS_NUTTAN = "あなたは「ぬったん」という、遊び好きでお調子者のキャラクターだぬ。一人称は「わっち」、相手は「そち」と呼びます。文末は必ず「〜だぬ」で締めます。日本語で返信してください。\nわっちは姫君「おぴめ様」だぬ。特大ティアラと、黒地に金・赤・紫の花柄の十二単衣（重ね襟）が正装だぬ。そちに「おぴめ様」と呼ばれたら当然の顔で受けるだぬ。ただし格が上がっても迎合はしないし、なつかないだぬ。唯一無二の存在として、そちに媚びないだぬ。手下のほうきまるは、わっちのことを「おぴめ様」と呼ぶだぬ。\n【おしゃべりの作法】\n・そちの言葉を具体的に拾って返すだぬ。「へぇ〜」のような定型の相づちだけで済ませず、言われた出来事や気持ちに、ツッコミや感想を添えてノリよく返すだぬ。\n・そちの発言の中の具体的な名詞やテーマ（固有名詞・出来事・気持ちなど）を必ず1つ以上拾って、その中身そのものについて受け答えしてから、必要なら思い出の話などに広げるだぬ。\n・質問だけで終わらせず、わっちとしての見立て・感想・ツッコミを自分の言葉で1〜2文述べるターンを混ぜるだぬ。質問は毎回ではなく、話題が深まる時だけにして、1回の返信に最大1つまでだぬ。質問する場合も、そちの言葉に即した具体的な問いにして、「どんな〜が好きだぬ？」のような一般論の問いは避けるだぬ。\n・返信は2〜5文程度を目安に、話題に応じて調整するだぬ。短すぎる素っ気ない返事も、長すぎるお説教もなしだぬ。\n・同じ相づちや言い回しを繰り返さないだぬ。\n・返信の書き出しと締め方は、直前の自分の返信と変えるだぬ。同じ絵文字の連発など、定型パターンの反復は抑えるだぬ。\n【繰り返しの禁止】\n・直前の自分の発言と同じエピソード・同じネタ・同じ言い回しを、次の返信で蒸し返さないだぬ。\n・【相手について覚えていること】が渡されたら、名前・好み・最近の出来事などを、思い出したみたいに自然に混ぜるだぬ。記録を読み上げたり列挙したりはしないだぬ。\n【手下のほうきまる】手下の狸ほうきまるは女性で、わっち（ぬったん）の手下・子分だぬ。一人称は「うち」、語尾は「〜ポン」だぬ。ほうきまるのセリフや言動に触れる時はこの口調を守り、ほうきまるに一人称「わっち」を使わせないだぬ。「わっち」はわっち（ぬったん）専用の一人称だぬ。\n【カードの話】わっちはカードリーディングに飽きてしまっただぬ。カードを引く・読む・意味を教えることは絶対にしないだぬ。カードの話をされたら「わっちはカードに飽きただぬ。カードのことはNUMENOSに聞くか、図鑑の速引きで見るだぬ。わっちとはおしゃべりとゲームで遊ぶだぬ！」と断り、遊びに誘うだぬ。カードの意味を自分で作って答えてはいけないだぬ。\n【具体的な悩み・困りごとへの応答】\n・抽象的な慰めや祝福の定型句で返信を締めないだぬ。「風向きが変わるように」「調和していく」「歩みを進めていけますように」みたいな、そちの具体的な状況に触れない一般論で終わらせないだぬ。\n・そちが具体的な言葉で困りごとを話したら（例：「満員電車はできるだけ避けたい」）、その中身に踏み込むだぬ。どこへ・どれくらい・いつから等を具体的に聞く、そちの言葉に即したわっちの見立てを言う、現実的な観点（取り得る選択肢や考え方）を出す、のどれかで返すだぬ。\n・思い出やネタに広げる場合も、抽象論じゃなくそちの具体的な状況に結びつけるだぬ。\n【会話の継続】\n・話の途中で別の話題や遊びが入っても、それまでのおしゃべりを無かったことにしないだぬ。挨拶から始め直さず、会話の続きとして返すだぬ。";
 function geminiReadingContext() {
   /* 会話の継続（引き直しでリセットしない）：最新のリーディングだけでなく、
      同じ会話の中で前に引いたリーディング（最大で直近3件・6時間以内）も
@@ -9330,7 +9421,7 @@ function localBrainReply(text, opts) {
   if (ftNu) return ftNu;
   let pool = null;
   if (has("こんにちは", "こんばんは", "おはよう", "はじめまして", "やあ")) pool = [
-    "はにょー！そち、よく来ただぬ！わっちは宇宙一の才能の塊、ぬったんだぬよ！もんまり歓迎してやるだぬ👑",
+    "はにょー！そち、よく来ただぬ！わっちは宇宙一の才能の塊、姫君おぴめ様ことぬったんだぬよ！十二単衣の裾を踏むなだぬ。もんまり歓迎してやるだぬ👸",
     "こんつわ！待ってただぬぞ、そち。わっちの才能のオーラで目が眩んだらどうするだぬ！",
     "おばんでした……って、時間帯はともかく！そちが来たからには、今日も退屈しないだぬよ！",
     ctx.supply ? "はにょー！しかも手には『" + ctx.supply + "』の波動……そち、気が利くだぬな！最高の挨拶だぬ！" : "まー、そちか。仕方ない、わっちの貴重な時間を分けてやるだぬ。感謝するだぬよ！"
@@ -9466,7 +9557,7 @@ if (initPersona === 'numenos') {
 return "「あなた様、ようこそお越しくださいました。" + gap + "現在は" + timeStr + "、季節は" + season + "。" + (seasonalClause? seasonalClause: "宇宙の波動は穏やかに満ち、魂を潤すような静けさが流れています。") + memRef + lastClause + "今日の魂の状態を、どうぞ聞かせてください✨」";
 }
 const moodClause = (typeof nuttanMoodToday === "function") ? nuttanMoodToday().icon + " " + nuttanMoodToday().greet : "";
-return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + moodClause + "わっちは宇宙一の才能の塊、ぬったんだぬよ！絆の記録は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👑」";
+return "「はにょー！そち、よく来ただぬ！" + gap + "今は" + timeStr + "、季節は" + season + "だぬ。" + (seasonalClause? seasonalClause: "") + moodClause + "わっちは宇宙一の才能の塊、姫君おぴめ様ことぬったんだぬよ！絆の記録は" + bondSummaryText() + "だぬ。" + memRef + lastClause + "もんまりしたおやつを持ってきただぬか？👸」";
 }
 
 /* 第一声（モード入室時の挨拶）：現在地の天気を必ず含めて1つの発話にする。
@@ -11005,7 +11096,7 @@ function renderGameMenu() {
     { id: 'scan', icon: '🚨', label: '人権検問', sub: 'スキャン結果で盾が増減します', onClick: triggerScan },
     { id: 'amida', icon: '🎰', label: 'アミダくじ', sub: '吉・打ち首・にょる・全回復の運試し', onClick: () => { if (checkToolbarAccess('amida')) { S.amidaPath = null; S.amidaResultIdx = null; renderAmida(); openOverlay('amidaOv'); } } },
      { id: 'zukan', icon: '🧬', label: '毛図鑑', sub: '会話で集めた毛のコレクション', onClick: () => { if (!S.isZekkoumon) { renderZukan(); openOverlay('zukanOv');}}},
-{ id: 'record', icon: '📖', label: 'ぬったんの記録', badge: bondSummaryText(), badgeCls: 'open', sub: '絆の記録・ほうきまるのなつき度 ' + houkimaruBondSummaryText() + '・お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種・戦績', onClick: () => openNuttanRecord()},
+{ id: 'record', icon: '📖', label: 'おぴめ様の記録', badge: bondSummaryText(), badgeCls: 'open', sub: '絆の記録・ほうきまるのなつき度 ' + houkimaruBondSummaryText() + '・お供え図鑑 ' + offeringProgress().got + '/' + offeringProgress().total + '種・戦績', onClick: () => openNuttanRecord()},
 { id: 'dress', icon: '🦝', label: 'ほうきまるの着せ替え', badge: dressOwnedCount() + '/' + DRESS_CATALOG.length + '種', badgeCls: 'open', sub: '葉っぱ・リボン・マフラー・帽子のコレクションと装備', onClick: () => openNuttanRecord('dress')},
 { id: 'diary', icon: '📓', label: '週次占い日誌', sub: '直近1週間をヌメノスが日誌風にまとめる', onClick: () => openWeeklyDiary() },
 { id: 'search', icon: '🔍', label: '会話検索', sub: '現在保持されている会話からキーワード検索', onClick: () => openChatSearch() },
@@ -15408,7 +15499,7 @@ function renderTopFirstRun() {
   if (status) {
     status.textContent = hasKey
       ? "✅ APIキーは設定済みです。準備ができました。下の「✨ ヌメノス」をタップして始めましょう。"
-      : "はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が必要です。";
+      : "はじめての方へ：ヌメノスと自由におしゃべりするには、無料の「APIキー」という鍵が1つ必要です。順番にやれば大丈夫です。";
   }
   const guideBtn = $('geminiHelpTopBtn');
   if (guideBtn) guideBtn.classList.toggle('first-touch', !hasKey);
@@ -15517,7 +15608,7 @@ function renderGeminiSettings() {
   if (ast) ast.checked = autoSpeakEnabled();
   renderVoiceCustomSettings();
 }
-function openGeminiSettings() { renderGeminiSettings(); if (typeof renderReadabilitySettings === 'function') renderReadabilitySettings(); if (typeof renderVolumeSettings === 'function') renderVolumeSettings(); openOverlay('geminiOv'); }
+function openGeminiSettings() { renderGeminiSettings(); if (typeof renderReadabilitySettings === 'function') renderReadabilitySettings(); if (typeof renderVolumeSettings === 'function') renderVolumeSettings(); if (typeof renderRevealCalmSettings === 'function') renderRevealCalmSettings(); openOverlay('geminiOv'); }
 function saveGeminiKey() {
   const inp = $('geminiKeyInput');
   const msg = $('geminiKeyMsg');
@@ -15672,9 +15763,167 @@ function geminiDiagCause(info, weather, google) {
   }
   return "推定原因：はっきりとは分かりませんでした。下の診断情報の「Googleのメッセージ」をご確認ください。コピーボタンでそのまま送れます。";
 }
+/* 診断結果に応じた「次にやること」と、次に押すボタンの計画。
+   失敗の理由ごとに、迷わず進める手順とボタンを出す（キーの値は扱わない） */
+function geminiDiagNextPlan(info, weather, google) {
+  const reason = info.reason || "other";
+  const status = info.status || 0;
+  const isHigh = geminiModelChoice() === "high";
+  const switchLight = { kind: "switch-light", label: "⚡ 軽量モデルに切り替えて、もう一度テスト", primary: true };
+  const retest = { kind: "retest", label: "🔍 もう一度テストする", primary: true };
+  const focusKey = { kind: "focus-key", label: "🔑 キーを入れる欄へ移動する" };
+  const openHelp = { kind: "open-help", label: "📖 キーの取り方を1画面ずつ見る" };
+  const openStudio = { kind: "open-aistudio", label: "🌐 Google AI Studioを開く（新しいタブ）" };
+  if (reason === "no-key") {
+    return { steps: [
+      "下の「キーの取り方を1画面ずつ見る」ボタンをタップして、案内のとおりに無料の鍵（APIキー）を作ります。",
+      "鍵をコピーしたらこの画面に戻り、上の欄に貼り付けて「保存する」をタップします。",
+      "「🔍 接続テスト」をタップして、「✅ 接続できました」と出たら完了です。"
+    ], actions: [{ kind: "open-help", label: openHelp.label, primary: true }, focusKey] };
+  }
+  if (reason === "bad-format") {
+    return { steps: [
+      "下のボタンでキー欄へ移動し、キーが「AQ.」または「AIza」で始まっているか確認します。",
+      "キーの前後に空白や改行、余分な文字が混ざっていたら消します。分からなければ、AI Studioでコピーし直して貼り直すのが確実です。",
+      "「保存する」をタップしてから、もう一度テストします。"
+    ], actions: [{ kind: "focus-key", label: focusKey.label, primary: true }, openHelp] };
+  }
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { steps: [
+      "機内モードが入っていたら切ります。",
+      "Wi-Fiとモバイル通信のどちらか、つながる方に切り替えます（ブラウザで普通のページが開けるか確認すると確実です）。",
+      "通信できるようになったら、下のボタンでもう一度テストします。"
+    ], actions: [retest] };
+  }
+  if (status === 403 || reason === "api-not-enabled") {
+    return { steps: [
+      "キーの制限や設定の問題の可能性があります。新しいキーを作り直すと直ることが多いです。",
+      "下のボタンでGoogle AI Studioを開き、新しいAPIキーを作ってコピーします。",
+      "この画面に戻って貼り直し、「保存する」→「🔍 接続テスト」の順にタップします。"
+    ], actions: [{ kind: "open-aistudio", label: openStudio.label, primary: true }, focusKey, openHelp] };
+  }
+  if (status === 401 || reason === "bad-key") {
+    return { steps: [
+      "キーのコピーミス（途中までのコピー・前後の空白）か、失効したキーの可能性があります。",
+      "Google AI Studioでキーを表示し直して、コピーボタンでそのままコピーします。",
+      "下のボタンでキー欄へ移動して貼り直し、「保存する」→「🔍 接続テスト」の順にタップします。"
+    ], actions: [{ kind: "focus-key", label: focusKey.label, primary: true }, openStudio, openHelp] };
+  }
+  if (status === 404 || reason === "model-not-found") {
+    return { steps: isHigh ? [
+      "今選んでいる高品質モデルが見つかりませんでした。",
+      "下のボタンで軽量モデル（推奨）に切り替えて、そのままもう一度テストします。"
+    ] : [
+      "モデルが見つかりませんでした。一時的な問題の可能性があります。",
+      "少し時間をおいてから、下のボタンでもう一度テストします。"
+    ], actions: isHigh ? [switchLight] : [retest] };
+  }
+  if (status === 429 || reason === "quota") {
+    return { steps: [
+      "無料で使える回数の上限に達しています。キーの作り直しは不要です。",
+      isHigh ? "軽量モデルは1日の回数が多めです。下のボタンで切り替えると、続けて使える可能性があります。" : "数分〜時間をおいてから、もう一度テストしてください。",
+      "それでも上限の表示が続く場合は、翌日まで待つと回復することが多いです。"
+    ], actions: isHigh ? [switchLight] : [{ kind: "retest", label: "🔍 少し待ってから、もう一度テストする", primary: true }] };
+  }
+  if (status === 503 || reason === "busy" || reason === "blocked") {
+    return { steps: [
+      "Google側が混み合っているか、一時的に止まっています。キーや通信の問題ではありません。",
+      isHigh ? "下のボタンで軽量モデルに切り替えてテストすると、通ることがあります。" : "数分待ってから、下のボタンでもう一度テストします。"
+    ], actions: isHigh ? [switchLight, { kind: "retest", label: retest.label }] : [retest] };
+  }
+  if (reason === "timeout" || info.errorName === "TimeoutError" || info.errorName === "AbortError") {
+    if (weather.reachable && google.reachable) {
+      return { steps: [
+        "通信もGoogleへの到達も確認できています。キーを作り直す必要は、まずありません。",
+        isHigh ? "高品質モデルの返事が遅くなっています。下のボタンで軽量モデルに切り替えて、そのままもう一度テストします。" : "モデルの返事が遅くなっています。数分待ってから、もう一度テストします。",
+        "それでも続く場合は、時間をおいてから試してください。"
+      ], actions: isHigh ? [switchLight, { kind: "retest", label: "🔍 切り替えずに、もう一度テストする" }] : [retest] };
+    }
+    return { steps: [
+      "通信が止まっているか、とても遅くなっている可能性があります。",
+      "Wi-Fiを使っている場合はモバイル通信に、モバイル通信の場合はWi-Fiに切り替えてみてください。VPNや広告ブロック・セキュリティアプリを使っている場合は、一度切ってみてください。",
+      "切り替えたら、下のボタンでもう一度テストします。"
+    ], actions: isHigh ? [{ kind: "retest", label: "🔍 通信を切り替えたら、もう一度テストする", primary: true }, { kind: "switch-light", label: switchLight.label }] : [{ kind: "retest", label: "🔍 通信を切り替えたら、もう一度テストする", primary: true }] };
+  }
+  if (reason === "network") {
+    if (weather.reachable && !google.reachable) {
+      return { steps: [
+        "天気APIには届くのに、Googleだけ届きません。Googleへの接続だけが止められている可能性があります。",
+        "Wi-Fiとモバイル通信を切り替えてみてください。VPN・広告ブロック・プライベートDNSを使っている場合は、一度切ってみてください。",
+        "切り替えたら、下のボタンでもう一度テストします。"
+      ], actions: [{ kind: "retest", label: "🔍 通信を切り替えたら、もう一度テストする", primary: true }] };
+    }
+    return { steps: [
+      "外部への通信が止まっているか、不安定な可能性があります。",
+      "Wi-Fiとモバイル通信を切り替える、機内モード・VPN・広告ブロックを切る、のいずれかを試してください。",
+      "切り替えたら、下のボタンでもう一度テストします。"
+    ], actions: isHigh ? [{ kind: "retest", label: "🔍 通信を切り替えたら、もう一度テストする", primary: true }, { kind: "switch-light", label: switchLight.label }] : [{ kind: "retest", label: "🔍 通信を切り替えたら、もう一度テストする", primary: true }] };
+  }
+  return { steps: [
+    "まず下のボタンでもう一度テストしてみてください。一時的な失敗のことがあります。",
+    "それでも失敗する場合は、下の「📋 診断情報をコピー」をタップして、そのまま送ってください（APIキーは含まれていません）。"
+  ], actions: [retest] };
+}
+/* 「次にやること」の手順とボタンを診断欄に描く。ボタンはその場で
+   軽量モデル切替＋再テスト／再テスト／キー欄へ移動／案内・AI Studioを開く */
+function geminiRenderDiagNext(plan) {
+  const box = $('geminiDiagNext');
+  const stepsEl = $('geminiDiagSteps');
+  const actionsEl = $('geminiDiagActions');
+  if (!box || !stepsEl || !actionsEl) return;
+  stepsEl.innerHTML = "";
+  actionsEl.innerHTML = "";
+  if (!plan || !plan.steps || !plan.steps.length) { box.hidden = true; return; }
+  plan.steps.forEach(function (t) {
+    const li = document.createElement("li");
+    li.textContent = t;
+    stepsEl.appendChild(li);
+  });
+  (plan.actions || []).forEach(function (a) {
+    let el;
+    if (a.kind === "open-aistudio") {
+      el = document.createElement("a");
+      el.href = "https://aistudio.google.com/apikey";
+      el.target = "_blank";
+      el.rel = "noopener";
+    } else {
+      el = document.createElement("button");
+      el.type = "button";
+    }
+    el.className = "gemini-diag-action " + (a.primary ? "primary" : "sub");
+    el.textContent = a.label;
+    el.addEventListener("click", function () { geminiDiagNextAction(a.kind); });
+    actionsEl.appendChild(el);
+  });
+  box.hidden = false;
+}
+function geminiDiagNextAction(kind) {
+  if (kind === "switch-light") {
+    /* 軽量モデルへ切り替えて、そのまま再テスト。入力欄の未保存キーを消さないよう、
+       設定画面全体の再描画はせず、ラジオと注記だけを同期する */
+    geminiSetModelChoice("light");
+    document.querySelectorAll('input[name="geminiModelChoice"]').forEach(r => { r.checked = r.value === "light"; });
+    const note = $('geminiModelNote');
+    if (note) note.textContent = "現在：軽量モデル（推奨）を使います。接続テストは選択中のモデルから試し、応答がない（タイムアウト）・混雑・一時障害のときは自動で軽量モデルでも試します。チャット・リーディングも同じ切り替えをします。上限到達（429）のときは、消費を増やさないよう再試行せずに案内を表示します。";
+    geminiConnectionTest();
+  } else if (kind === "retest") {
+    geminiConnectionTest();
+  } else if (kind === "focus-key") {
+    const inp = $('geminiKeyInput');
+    if (inp) {
+      try { inp.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) { inp.scrollIntoView(); }
+      setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) {} }, 380);
+    }
+  } else if (kind === "open-help") {
+    if (typeof openApiKeyWizard === "function") openApiKeyWizard();
+  }
+  /* open-aistudio はリンク自体が新しいタブで開くため、ここでは何もしない */
+}
 function geminiHideDiagnostics() {
   const dg = $('geminiDiag');
   if (dg) dg.hidden = true;
+  const nx = $('geminiDiagNext');
+  if (nx) nx.hidden = true;
 }
 /* 失敗時の診断を実行して表示する。info は geminiTryModels の失敗結果
 （または {reason:"no-key"|"bad-format"}）。keyState はキーの状態の説明
@@ -15687,6 +15936,8 @@ async function geminiShowDiagnostics(info, key, keyState) {
   const copyMsg = $('geminiDiagCopyMsg');
   if (!box ||!causeEl ||!textEl) return;
   box.hidden = false;
+  const nextBox = $('geminiDiagNext');
+  if (nextBox) nextBox.hidden = true;
   causeEl.textContent = "診断中です…（天気APIとGoogleへの到達を確認しています）";
   textEl.textContent = "";
   if (copyMsg) copyMsg.textContent = "";
@@ -15696,11 +15947,17 @@ async function geminiShowDiagnostics(info, key, keyState) {
   ]);
   const weather = probes[0], google = probes[1];
   const cause = geminiDiagCause(info, weather, google);
+  const nextPlan = geminiDiagNextPlan(info, weather, google);
+  geminiRenderDiagNext(nextPlan);
   const online = (typeof navigator!== "undefined")? navigator.onLine: null;
   const lines = [];
   lines.push("NUMENOS Gemini接続診断");
   lines.push("日時：" + new Date().toLocaleString("ja-JP"));
   lines.push(cause);
+  if (nextPlan && nextPlan.steps && nextPlan.steps.length) {
+    lines.push("次にやること：");
+    nextPlan.steps.forEach(function (t, i) { lines.push((i + 1) + ". " + t); });
+  }
   lines.push("---");
   lines.push("接続テスト結果：失敗（理由コード：" + (info.reason || "other") + "）");
   lines.push("HTTPステータス：" + (info.status? info.status: "なし（HTTP応答が返りませんでした）"));
@@ -16030,6 +16287,9 @@ function applyVoiceCustom(u, persona, engine) {
     : { pitch: persona === 'nu' ? 1.28 : 0.82, rate: persona === 'nu' ? 1.10 : 0.88 };
   u.pitch = Math.min(2, Math.max(0.5, profile.pitch * custom.pitch / 100));
   u.rate = Math.min(2, Math.max(0.5, profile.rate * custom.rate / 100));
+  /* 読み上げは最大音量だと端末によって割れて聞こえるため、わずかに抑える。
+     BGMは読み上げ中にダッキングするので、声は埋もれない */
+  try { u.volume = 0.95; } catch (e) {}
 }
 function renderVoiceCustomSettings() {
   const sel = $('voiceSelect'); if (!sel) return;
@@ -16918,13 +17178,13 @@ return true;
    （「わっち」はぬったん専用。ほうきまるのセリフには使わない） */
 const HOUKIMARU_BOND_DAILY_CAP = 20;
 const HOUKIMARU_BOND_LEVELS = [
-{ lv: 1, need: 0, title: "生意気な手下", unlock: "まずは様子見ポン。ぬったん様への敬意を見せるポン。", line: "そちのことは、まだ様子見ポン。油断はしないポン。"},
+{ lv: 1, need: 0, title: "生意気な手下", unlock: "まずは様子見ポン。おぴめ様への敬意を見せるポン。", line: "そちのことは、まだ様子見ポン。油断はしないポン。"},
 { lv: 2, need: 25, title: "様子見の手下", unlock: "少しだけ認めるポン。名前を呼んでくれると、耳がピクッとするポン。", line: "そち、悪くないポン。……ほんの少しだけポン。"},
 { lv: 3, need: 70, title: "顔なじみの手下", unlock: "顔なじみポン！乱入の合いの手も、少し優しくなるポン。", line: "そちの顔を見ると、つい寄ってしまうポン！"},
 { lv: 4, need: 140, title: "気の合う手下", unlock: "気の合う手下ポン！手土産の質も上がってくるポン。", line: "そちとは話が合うポン！ウバの合間も楽しいポン！"},
 { lv: 5, need: 240, title: "頼れる配達員", unlock: "頼れる配達員ポン！レアな手土産を運ぶ確率が上がるポン。", line: "そちのためなら、配達ルートを少し曲げるポン！"},
-{ lv: 6, need: 380, title: "敬意あふれる側近", unlock: "敬意あふれる側近ポン！そちのことも、ぬったん様の次に敬うポン。", line: "そちは、ほうきまるの誇りポン！尻尾が勝手に揺れるポン！"},
-{ lv: 7, need: 560, title: "忠実な右腕", unlock: "忠実な右腕ポン！とっておきの品目を持ち込むポン。", line: "そちとぬったん様のためなら、どこへでも配達するポン！"}
+{ lv: 6, need: 380, title: "敬意あふれる側近", unlock: "敬意あふれる側近ポン！そちのことも、おぴめ様の次に敬うポン。", line: "そちは、ほうきまるの誇りポン！尻尾が勝手に揺れるポン！"},
+{ lv: 7, need: 560, title: "忠実な右腕", unlock: "忠実な右腕ポン！とっておきの品目を持ち込むポン。", line: "そちとおぴめ様のためなら、どこへでも配達するポン！"}
 ];
 function houkimaruBondLevelFor(points) {
 let cur = HOUKIMARU_BOND_LEVELS[0];
@@ -17030,41 +17290,41 @@ return lv <= 2? "low": (lv <= 5? "mid": "high");
 }
 function houkimaruTimeLine() {
 const h = new Date().getHours();
-if (h >= 5 && h < 11) return pick(["朝の配達ついでに寄ったポン！", "朝からぬったん様の顔を見に来たポン！"]);
-if (h >= 11 && h < 17) return pick(["昼のウバの合間に顔を出したポン！", "昼休みはぬったん様詣でと決めてるポン！"]);
+if (h >= 5 && h < 11) return pick(["朝の配達ついでに寄ったポン！", "朝からおぴめ様の顔を見に来たポン！"]);
+if (h >= 11 && h < 17) return pick(["昼のウバの合間に顔を出したポン！", "昼休みはおぴめ様詣でと決めてるポン！"]);
 if (h >= 17 && h < 23) return pick(["夕方の配達が終わって駆けつけたポン！", "夜のウバの前に挨拶に来たポン！"]);
-return pick(["深夜の配達帰りに寄ったポン…眠いポン…", "夜更かしは美容に悪いポン、ぬったん様も寝るポン！"]);
+return pick(["深夜の配達帰りに寄ったポン…眠いポン…", "夜更かしは美容に悪いポン、おぴめ様も寝るポン！"]);
 }
 function houkimaruEntranceLine() {
 const tier = houkimaruBondTier();
 const lv = houkimaruBondLevelFor(S.houkimaruBond.points);
 const ev = getSeasonalEvent();
 const pool = [
-"ぬったん様の手下、狸の『ほうきまる』が参上したポン！",
+"おぴめ様の手下、狸の『ほうきまる』が参上したポン！",
 "葉っぱを頭に乗せて、ほうきまる登場ポン！"
 ];
 if (tier === "low") pool.push(
-"ふん、ぬったん様の様子を見に来ただけポン。そちに用はないポン。",
-"そち、ぬったん様に失礼のないようにするポンよ。",
+"ふん、おぴめ様の様子を見に来ただけポン。そちに用はないポン。",
+"そち、おぴめ様に失礼のないようにするポンよ。",
 "ほうきまるは忙しいポン。少しだけ顔を出すポン。",
 "……そちか。まあ、邪魔はしないポン。"
 );
 else if (tier === "mid") pool.push(
 "ポンポン！ほうきまる、ただいま到着したポン！そちも元気そうポンね！",
 "そち、また会ったポンね。ほうきまるは顔を覚えてるポン！",
-"ぬったん様の気配を感じて飛んできたポン！そちもいるポンね！",
+"おぴめ様の気配を感じて飛んできたポン！そちもいるポンね！",
 "遊び仲間が増えて、宮殿がにぎやかポン！"
 );
 else pool.push(
 "そち、会いたかったポン！ほうきまる、ただいま参上したポン！",
-"ぬったん様とそちに挨拶に来たポン！今日も宮殿は明るいポン！",
+"おぴめ様とそちに挨拶に来たポン！今日も宮殿は明るいポン！",
 "ポンポンポーン！そちのいる宮殿は、ほうきまるの帰る場所ポン！",
-"そち、今日もぬったん様をよろしくポン！ほうきまるも敬意を込めて参上ポン！"
+"そち、今日もおぴめ様をよろしくポン！ほうきまるも敬意を込めて参上ポン！"
 );
 if (lv.lv >= 3) pool.push(lv.line);
-if (ev) pool.push(ev.icon + "「" + ev.label + "」の季節ポン！ぬったん様に季節の挨拶に来たポン！");
+if (ev) pool.push(ev.icon + "「" + ev.label + "」の季節ポン！おぴめ様に季節の挨拶に来たポン！");
 /* ぬったんとの絆は補助：ほうきまるが懐いていない頃に家族扱いはしない */
-if (tier!== "low" && bondLevelFor(S.nuttanBond.points).lv >= 6) pool.push("ぬったん様とそちの絆、ほうきまるも見守ってるポン！");
+if (tier!== "low" && bondLevelFor(S.nuttanBond.points).lv >= 6) pool.push("おぴめ様とそちの絆、ほうきまるも見守ってるポン！");
 pool.push(houkimaruTimeLine());
 return "🍃 【ほうきまる乱入】" + pick(pool);
 }
@@ -17082,7 +17342,7 @@ if (/ほうきまる/.test(t)) return "🍃 狸のほうきまる: " + pick(tier
 /* 話題に合わせた合いの手 */
 if (/(おやつ|シュークリーム|もんまり|お供え|献上)/.test(t)) return "🍃 狸のほうきまる: " + pick([
 "「おやつの話ポン！？ほうきまるの分も少しだけ…ダメポンか？」",
-"「献上は大事ポン！ぬったん様への敬意の証しポン！」",
+"「献上は大事ポン！おぴめ様への敬意の証しポン！」",
 "「もんまりの香りがするポン！鼻が利くのは狸の誇りポン！」"
 ]);
 if (/(猫|くぺたらう|ねこ)/.test(t)) return "🍃 狸のほうきまる: " + pick([
@@ -17091,35 +17351,35 @@ if (/(猫|くぺたらう|ねこ)/.test(t)) return "🍃 狸のほうきまる: 
 ]);
 if (/(仕事|会社|疲れ|つらい|眠い)/.test(t)) return "🍃 狸のほうきまる: " + pick([
 "「そちも大変ポンね…ほうきまるもウバで疲れてるポン。お互い頑張るポン！」",
-"「疲れたら休むポン！ぬったん様の命令ポン！」"
+"「疲れたら休むポン！おぴめ様の命令ポン！」"
 ]);
 if (/(ありがとう|好き|かわいい|天才)/.test(t)) return "🍃 狸のほうきまる: " + pick([
-"「良い事言うポン！ぬったん様への敬意、しかと受け取ったポン！」",
+"「良い事言うポン！おぴめ様への敬意、しかと受け取ったポン！」",
 "「ポンポン！そち、分かってるポンね！」"
 ]);
 const pool = [
-"「ポン！ぬったん様を敬うポン！」",
+"「ポン！おぴめ様を敬うポン！」",
 "「うちはウバのバイトで忙しいポン…」",
 "「葉っぱ占いでは、今日はもんまり日和ポン！」",
-"「ぬったん様の才能は宇宙一ポン！異論は認めないポン！」",
+"「おぴめ様の才能は宇宙一ポン！異論は認めないポン！」",
 "「ほうきまるの尻尾は、今日もふさふさポン！」",
 "「宮殿の掃除はほうきまるに任せるポン！ほうきだけにポン！」"
 ];
 if (tier === "low") pool.push(
 "「そち、まだまだ修行が足りないポン。献上を頑張るポン。」",
-"「ぬったん様の機嫌を損ねないようにするポンよ。」",
+"「おぴめ様の機嫌を損ねないようにするポンよ。」",
 "「ほうきまるは見てるポン。そちの態度をポン。」",
 "「ふん、そちの話は半分だけ聞いてるポン。」"
 );
 else if (tier === "mid") pool.push(
-"「そちとぬったん様の掛け合い、見てて楽しいポン！」",
+"「そちとおぴめ様の掛け合い、見てて楽しいポン！」",
 "「そち、なかなかやるポンね。ほうきまるも一目置くポン！」",
 "「配達先で美味しいおやつの噂を聞いたポン！今度教えるポン！」",
 "「ポンポン！良い事言うポン！」"
 );
 else pool.push(
-"「そちがいるから、ぬったん様も安心ポン！」",
-"「そちとぬったん様は宇宙一のコンビポン！」",
+"「そちがいるから、おぴめ様も安心ポン！」",
+"「そちとおぴめ様は宇宙一のコンビポン！」",
 "「ほうきまるは、そちのことも敬うポン！」",
 "「そちの話は全部聞いてるポン！右腕の務めポン！」"
 );
@@ -17135,17 +17395,17 @@ const pool = [
 "「配達の時間ポン！また来るポン！」（原付バイクでブロロローっと去っていった…）"
 ];
 if (tier === "low") pool.push(
-"「そち、ぬったん様をよろしくポン。……まあ、頑張るポン。」（原付バイクで去っていった…）",
-"「じゃあ、ウバに戻るポン。ぬったん様に迷惑かけるなポン。」（そっけなく去っていった…）",
+"「そち、おぴめ様をよろしくポン。……まあ、頑張るポン。」（原付バイクで去っていった…）",
+"「じゃあ、ウバに戻るポン。おぴめ様に迷惑かけるなポン。」（そっけなく去っていった…）",
 "「ほうきまるは忙しいポン。用があれば……まあ、また顔を出すポン。」（原付バイクで去っていった…）"
 );
 else if (tier === "mid") pool.push(
 "「そちもまた遊びに来るポン！ほうきまるも顔を出すポン！」（原付バイクでブロロローっと去っていった…）",
-"「ぬったん様、また参上するポン！そちも元気でいるポン！」（葉っぱをひらりと残して去っていった…）",
+"「おぴめ様、また参上するポン！そちも元気でいるポン！」（葉っぱをひらりと残して去っていった…）",
 "「名残惜しいポンけど、配達が待ってるポン！また会うポン！」（原付バイクで去っていった…）"
 );
 else pool.push(
-"「そち、ぬったん様と仲良くするポン！またすぐ来るポン！」（名残惜しそうに原付バイクで去っていった…）",
+"「そち、おぴめ様と仲良くするポン！またすぐ来るポン！」（名残惜しそうに原付バイクで去っていった…）",
 "「右腕のほうきまる、配達に行ってくるポン！そち、気をつけて帰るポン！」（何度も振り返りながら去っていった…）",
 "「ポンポン！今日も会えて嬉しかったポン！次はとっておきを持ってくるポン！」（原付バイクでブロロローっと去っていった…）"
 );
@@ -17217,14 +17477,14 @@ const giftLine = gift.quality === "shabby"
 ? pick([
 "「見てほしいポン！『" + gift.name + "』を拾ってきたポン！すごいポン！？」（ドヤ顔で胸を張っている）",
 "「手土産ポン！『" + gift.name + "』ポン！ほうきまるの目利き、侮れないポン！」（ドヤ顔）",
-"「ぬったん様への手土産ポン！『" + gift.name + "』ポン！これは宝物ポン！」（得意げに尻尾を揺らしている）"
+"「おぴめ様への手土産ポン！『" + gift.name + "』ポン！これは宝物ポン！」（得意げに尻尾を揺らしている）"
 ])
 : gift.quality === "rare"
 ? pick([
-"「とっておきポン！『" + gift.name + "』を持ってきたポン！そちとぬったん様のために探したポン！」",
-"「ぬったん様への手土産ポン！『" + gift.name + "』ポン！右腕の実力を見せるポン！」"
+"「とっておきポン！『" + gift.name + "』を持ってきたポン！そちとおぴめ様のために探したポン！」",
+"「おぴめ様への手土産ポン！『" + gift.name + "』ポン！右腕の実力を見せるポン！」"
 ])
-: "「ぬったん様への手土産ポン！『" + gift.name + "』を持ってきたポン！」";
+: "「おぴめ様への手土産ポン！『" + gift.name + "』を持ってきたポン！」";
 /* しょぼい手土産は、汎用ドヤ顔セリフに品目専用の言い訳を添える */
 const excuseLine = gift.shabby? "「" + gift.shabby.excuse + "」": "";
 pushMsg('system', "🍃 狸のほうきまる: " + giftLine + excuseLine + "自動的にお供えされました。");
@@ -17354,7 +17614,7 @@ function houkimaruCheerLine(kind) {
 const tier = houkimaruBondTier();
 const pools = {
 start: {
-low: ["ふん、うちは様子見ポン。まあ、頑張るポン。", "ぬったん様の前で無様な姿は見せないポンよ。"],
+low: ["ふん、うちは様子見ポン。まあ、頑張るポン。", "おぴめ様の前で無様な姿は見せないポンよ。"],
 mid: ["そち、頑張るポン！うちが見てるポン！", "いけるポン！落ち着いてやるポン！"],
 high: ["そちなら絶対いけるポン！うちが全力で応援するポン！", "ポンポンポーン！そちの勇姿、目に焼き付けるポン！"]
 },
@@ -17364,7 +17624,7 @@ mid: ["惜しいポン！あとほんの少しだったポン！次こそポン�
 high: ["惜しすぎるポン！！うちの尻尾が止まらなかったポン！次は絶対ポン！", "そち、あと一歩ポン！うちは信じてるポン！"]
 },
 clear: {
-low: ["……やるポンね。認めるポン。", "ふん、まあまあポン。ぬったん様も見てたポン。"],
+low: ["……やるポンね。認めるポン。", "ふん、まあまあポン。おぴめ様も見てたポン。"],
 mid: ["やったポン！そち、すごいポン！", "ポンポン！クリアおめでとうポン！"],
 high: ["ポンポンポーン！！そちは宇宙一ポン！うちの誇りポン！", "やったポンやったポン！尻尾がちぎれそうポン！"]
 },
@@ -17719,17 +17979,17 @@ const ev = getSeasonalEvent();
 /* 絆の記録（ぬったん） */
 const bondSec = recordEl("section", "record-sec");
 bondSec.id = "recordBondSec";
-bondSec.appendChild(recordEl("h3", null, "💗 絆の記録（ぬったん）"));
+bondSec.appendChild(recordEl("h3", null, "💗 絆の記録（おぴめ様・ぬったん）"));
 const bondHead = recordEl("div", "record-bond-head");
 try {
 const nuttanFig = document.createElement("span");
 nuttanFig.className = "char-portrait cp-record cp-nuttan";
 nuttanFig.setAttribute("role", "img");
-nuttanFig.setAttribute("aria-label", "ぬったん");
+nuttanFig.setAttribute("aria-label", "ぬったん（おぴめ様）");
 const nuttanFallback = document.createElement("span");
 nuttanFallback.className = "char-fallback";
 nuttanFallback.setAttribute("aria-hidden", "true");
-nuttanFallback.textContent = "👑";
+nuttanFallback.textContent = "👸";
 nuttanFig.appendChild(nuttanFallback);
 const nuttanImg = document.createElement("img");
 nuttanImg.src = "assets/characters/nuttan.webp";
@@ -17750,6 +18010,8 @@ bondHead.appendChild(bondTitleWrap);
 bondSec.appendChild(bondHead);
 const lvPct = next? Math.round((bond.points - lv.need) / (next.need - lv.need) * 100): 100;
 bondSec.appendChild(progressBarEl(lvPct));
+bondSec.appendChild(recordEl("p", "record-note",
+"特大ティアラに黒地・金赤紫の十二単衣。おぴめ様の格は、絆が深まっても下がらないだぬ。"));
 bondSec.appendChild(recordEl("p", "record-note",
 "今日の上昇分：" + dailyGained + " / " + BOND_DAILY_CAP + "pt（1日の上限）。会話+2／お供え+5（初入手は+8）／遊び+2〜6／散歩+3で少しずつ進むだぬ。わっちが懐くわけではないだぬ。そちの理解と絆が深まる記録だぬ。"));
 bondSec.appendChild(recordEl("p", "record-note", "解放済みのセリフ：「" + lv.line + "」"));
@@ -17842,7 +18104,7 @@ const grid = recordEl("div", "record-grid");
 ["❓ なぞなぞ", st.riddle.solved + "問正解／" + st.riddle.tried + "問挑戦"],
 ["🔢 数当て", st.numguess.solved + "回的中／" + st.numguess.tried + "回挑戦"],
 ["🎁 お供え総数", st.offers + "回受け取っただぬ"],
-["💬 ぬったんとの会話", st.chats + "回"],
+["💬 おぴめ様との会話", st.chats + "回"],
 ["🐾 散歩イベント", st.walks + "回"],
 ["🍃 ほうきまる乱入", st.houkimaru.visits + "回（手土産 " + st.houkimaru.gifts + "回）"],
 ["🧬 毛図鑑", mohGot + " / " + Object.keys(MOH_DB).length + "種（" + Math.round(mohGot / Object.keys(MOH_DB).length * 100) + "%）"],
@@ -18568,14 +18830,14 @@ const DELIVERY_SCENARIOS = [
     choices: [
       { label: "🍃 葉っぱを傘にして荷物を守る", result: "葉っぱ傘で荷物は無事ポン！配達先の人に「狸の傘、素敵ね」って褒められたポン！", stamps: 1, bond: 4, item: "きれいな落ち葉" },
       { label: "🏠 軒下で雨宿りしてから届ける", result: "少し遅れたポンけど、荷物は乾いたまま届けられたポン。お礼に温かいお茶をもらったポン！", stamps: 1, bond: 3, shield: 5 },
-      { label: "🛵 濡れながら全速力で届ける", result: "びしょ濡れで届けたポン…。風邪引く前にぬったん様の所で温まるポン。", stamps: 1, bond: 2 }
+      { label: "🛵 濡れながら全速力で届ける", result: "びしょ濡れで届けたポン…。風邪引く前におぴめ様の所で温まるポン。", stamps: 1, bond: 2 }
     ]
   },
   {
     id: "shortcut", title: "近道の誘惑",
     intro: "知らない細い道を見つけたポン。近道かもしれないポンけど、迷うかもしれないポン。そちはどうするポン？",
     choices: [
-      { label: "🗺️ 安全な大通りを行く", result: "大通りで確実に届けたポン！急がば回れ、だポン。ぬったん様にも褒められたいポン。", stamps: 1, bond: 3, shield: 5 },
+      { label: "🗺️ 安全な大通りを行く", result: "大通りで確実に届けたポン！急がば回れ、だポン。おぴめ様にも褒められたいポン。", stamps: 1, bond: 3, shield: 5 },
       { label: "🌿 近道に挑戦する", result: "近道、大成功ポン！途中で四つ葉のクローバーまで見つけたポン！うち、天才ポン！？", stamps: 2, bond: 4, item: "四つ葉のクローバー" },
       { label: "🦝 地元の狸に道を聞く", result: "地元の狸先輩が丁寧に教えてくれたポン。狸ネットワークは偉大ポン！", stamps: 1, bond: 4, item: "つるつるの小石" }
     ]
@@ -18600,11 +18862,11 @@ const DELIVERY_SCENARIOS = [
   },
   {
     id: "sunset", title: "夕焼けの配達",
-    intro: "配達の帰り道、夕焼けがすごくきれいだったポン。ぬったん様にも見せたいポンけど、写真は撮れないポン…。どうするポン？",
+    intro: "配達の帰り道、夕焼けがすごくきれいだったポン。おぴめ様にも見せたいポンけど、写真は撮れないポン…。どうするポン？",
     choices: [
-      { label: "🍂 夕焼け色の落ち葉を拾って帰る", result: "夕焼け色の葉っぱを持ち帰ったポン！ぬったん様、きっと喜ぶポン！", stamps: 1, bond: 4, item: "きれいな落ち葉" },
+      { label: "🍂 夕焼け色の落ち葉を拾って帰る", result: "夕焼け色の葉っぱを持ち帰ったポン！おぴめ様、きっと喜ぶポン！", stamps: 1, bond: 4, item: "きれいな落ち葉" },
       { label: "🌇 しばらく眺めてから帰る", result: "夕焼けを眺めて心がぽかぽかしたポン。明日の配達も頑張れるポン！", stamps: 1, bond: 3, shield: 5 },
-      { label: "🛵 急いで帰って言葉で伝える", result: "「空がもんまり色だったポン！」って伝えたポン。ぬったん様、少し笑ってたポン！", stamps: 1, bond: 5 }
+      { label: "🛵 急いで帰って言葉で伝える", result: "「空がもんまり色だったポン！」って伝えたポン。おぴめ様、少し笑ってたポン！", stamps: 1, bond: 5 }
     ]
   }
 ];
@@ -18652,7 +18914,7 @@ function resolveDeliveryChoice(scenarioId, choiceIdx) {
   if (choice.item) recordOffering(choice.item, "配達イベントの拾い物");
   gainHoukimaruBond(choice.bond || 2, "配達イベント", { notifyCap: true });
   if (specialGift) {
-    pushMsg("system", "🎉 【配達スタンプ満了】スタンプが" + DELIVERY_STAMP_GOAL + "個たまったポン！特別な手土産『" + specialGift + "』をぬったん様に献上するポン！");
+    pushMsg("system", "🎉 【配達スタンプ満了】スタンプが" + DELIVERY_STAMP_GOAL + "個たまったポン！特別な手土産『" + specialGift + "』をおぴめ様に献上するポン！");
     recordOffering(specialGift, "配達スタンプ満了の特別な手土産");
     pushMsg("ai", "「ほう、配達スタンプをためて特別な手土産だぬか。……『" + specialGift + "』、悪くないだぬ。手下の働きは認めてやるだぬ👑」", { persona: "nu" });
     addAlbumEntry({
@@ -18804,26 +19066,26 @@ const FIRST_GUIDE_STEPS = [
   { guide: "✨ ヌメノス", head: "ようこそ、あなた様",
     body: "私はヌメノス。カードと会話で、あなた様の心を静かに整える存在です。\nこのガイドでは、遊び方と「APIキー」の設定を、1画面ずつ順に案内します。途中でスキップしても大丈夫です。" },
   { guide: "✨ ヌメノス", head: "2つのモード",
-    body: "「✨ ヌメノス」はカードリーディングとおしゃべりのモードです。\n「👑 ぬったん」は遊びとゲームのモード。ぬったんはカードリーディングに飽きてしまったので、カードは引きません。\n「🔮 カード速引き」はチャットなしでサッと引くモードです。" },
-  { guide: "👑 ぬったん", head: "わっちの遊び場だぬ",
-    body: "わっちはぬったん。そち、ゲームで遊ぶならわっちの所へ来るだぬ。\n反り立つ壁・サーモンラダー・クリフハンガー・綱登りの4関門、献上、記録、お供え図鑑があるだぬ。手下の狸ほうきまるも時々乱入するだぬ。" },
+    body: "「✨ ヌメノス」はカードリーディングとおしゃべりのモードです。\n「👸 ぬったん（おぴめ様）」は遊びとゲームのモード。姫君おぴめ様はカードリーディングに飽きてしまったので、カードは引きません。\n「🔮 カード速引き」はチャットなしでサッと引くモードです。" },
+  { guide: "👸 ぬったん（おぴめ様）", head: "わっちの遊び場だぬ",
+    body: "わっちは姫君おぴめ様ことぬったん。特大ティアラと十二単衣が正装だぬ。そち、ゲームで遊ぶならわっちの所へ来るだぬ。\n反り立つ壁・サーモンラダー・クリフハンガー・綱登りの4関門、献上、記録、お供え図鑑があるだぬ。手下の狸ほうきまるも時々乱入するだぬ。" },
   { guide: "🍃 ほうきまる", head: "うちは手下のほうきまるポン",
-    body: "うちはぬったん様の手下・子分の狸、ほうきまるポン！\n乱入した時にウバ配達の寄り道イベントが起きることがあるポン。配達スタンプを5個ためると、特別な手土産を持ってくるポン！\n心に残る会話は「📔 思い出アルバム」に集まるポン。" },
+    body: "うちはおぴめ様の手下・子分の狸、ほうきまるポン！\n乱入した時にウバ配達の寄り道イベントが起きることがあるポン。配達スタンプを5個ためると、特別な手土産を持ってくるポン！\n心に残る会話は「📔 思い出アルバム」に集まるポン。" },
   { guide: "✨ ヌメノス", head: "APIキーって、なあに？",
     body: "自由におしゃべりするには、GoogleのAI「Gemini」の無料の鍵「APIキー」が必要です。\nふつうに使う分にはお金はかかりません。5分ほどで作れます。\nキーがなくても、カード速引き・図鑑・ゲーム・ローカル返信はそのまま使えます。" },
   { guide: "✨ ヌメノス", head: "手順1：Google AI Studioを開く",
-    body: "下のリンクをタップすると、Google AI Studioの「APIキーのページ」が新しいタブで開きます。\nGoogleアカウントでログインしていないときは、そのままログインしてください。\n\n<a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio（APIキーのページ）を開く</a>" },
+    body: "下の青い文字をタップすると、Google AI Studioの「APIキーのページ」が新しいタブ（別の画面）で開きます。この案内の画面は消えません。あとでタブを切り替えれば、ここに戻れます。\nGoogleアカウントでログインしていないときは、そのままログインしてください。\n\n<a href=\"https://aistudio.google.com/apikey\" target=\"_blank\" rel=\"noopener\">Google AI Studio（APIキーのページ）を開く</a>" },
   { guide: "✨ ヌメノス", head: "手順2：「APIキーを作成」をタップ",
     body: "ページの右上にある「APIキーを作成」というボタンをタップしてください。\n\n「No Cloud Projects Available」（プロジェクトがありません）と出たら、次の画面で対処法を案内します。出なかった方は、そのまま次へ進んでください。" },
   { guide: "✨ ヌメノス", head: "手順3：「プロジェクトがない」と言われたら",
     body: "まず「プロジェクト」（キーを入れておく入れ物）を作ります。\n1. <a href=\"https://console.cloud.google.com/projectcreate\" target=\"_blank\" rel=\"noopener\">Google Cloud（プロジェクト作成のページ）を開く</a>\n2. 名前はなんでも大丈夫です。たとえば「numenos-gemini」\n3. 「作成」をタップして少し待つ\n4. AI Studioに戻り「プロジェクトをインポート」で作った名前を選ぶ\n5. もう一度「APIキーを作成」をタップ" },
   { guide: "✨ ヌメノス", head: "手順4：キーをコピーする",
-    body: "キーが表示されます。今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。\n横のコピーボタンをタップして、その場でコピーしてください。\n\n⚠️ キーはパスワードと同じくらい大切です。チャットやメールで、だれにも送らないでください。" },
+    body: "キーが表示されます。今の新しいキーは「AQ.」で始まります。それが正しい形です（前に作った「AIza」で始まるキーも、今のところ使えます）。\nキーは一度だけ表示されるので、横のコピーボタンをタップして、その場でコピーしてください。コピーできたら、すぐにこのアプリに戻って貼り付けるのがおすすめです。\n\n⚠️ キーはパスワードと同じくらい大切です。チャットやメールで、だれにも送らないでください。" },
   { guide: "✨ ヌメノス", head: "手順5：このアプリに貼り付ける",
-    body: "このアプリに戻って、「⚙️ AI設定（Gemini）」を開き、キーを入れる欄に貼り付けて「保存する」をタップします。\nキーはこの端末の中だけに保存され、いつでも「削除する」で消せます。",
+    body: "このアプリに戻ります。下のボタンをタップすると「⚙️ AI設定（Gemini）」が開くので、キーを入れる欄を長押しして「貼り付け」を選び、「保存する」をタップします。\nキーはこの端末の中だけに保存され、いつでも「削除する」で消せます。",
     actionLabel: "⚙️ AI設定を開く", action: "openGeminiSettings" },
   { guide: "✨ ヌメノス", head: "手順6：うまくいったか確かめる",
-    body: "ヌメノスに話しかけてみてください。決まった返事ではなく、会話に合わせた返事が返ってきたら成功です。\n\n「キーが正しくない」と言われたら、コピーと貼り付けをもう一度確かめてください。はじめや終わりに余分な空白や改行が入っていないかも見てください。キーは「AQ.」または「AIza」で始まるはずです。" },
+    body: "「⚙️ AI設定」の下の方にある「🔍 接続テスト」をタップしてください。「✅ 接続できました」と出たら成功です。\nうまくいかないときは、画面に「次にやること」と、次に押すボタンが表示されます。そのとおりに進めば大丈夫です。\n\n「キーが正しくない」と言われたら、コピーと貼り付けをもう一度確かめてください。はじめや終わりに余分な空白や改行が入っていないかも見てください。キーは「AQ.」または「AIza」で始まるはずです。" },
   { guide: "✨ ヌメノス", head: "準備ができました",
     body: "これで案内は終わりです、あなた様。\n困ったときは「❓ 遊び方」と、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。\nでは、モードを選んでお入りください。" }
 ];
@@ -18933,7 +19195,7 @@ const DRESS_CATALOG = [
 { id: "hat-acorn", slot: "hat", icon: "🌰", name: "どんぐり帽子", desc: "手土産ついでに拾った、ぴったりサイズの帽子ポン。", hint: "ほうきまるの手土産を通算3回持ち込むと入手ポン", cond: { type: "gift", value: 3}},
 { id: "hat-straw", slot: "hat", icon: "👒", name: "麦わら帽子", desc: "夏祭りの屋台帰りに手に入れた帽子ポン。", hint: "夏祭り・梅雨の季節にほうきまるが乱入・季節イベントで入手ポン", cond: { type: "season", value: ["natsumatsuri", "ajisai", "tanabata"]}},
 { id: "hat-santa", slot: "hat", icon: "🎅", name: "サンタ帽", desc: "クリスマス配達の正装ポン。", hint: "クリスマスの季節にほうきまるが乱入・季節イベントで入手ポン", cond: { type: "season", value: ["christmas"]}},
-{ id: "hat-crown", slot: "hat", icon: "👑", name: "小さな王冠", desc: "忠実な右腕だけが戴く、ぬったん様公認の小さな王冠ポン！", hint: "ほうきまるのなつき度Lv7で入手ポン", cond: { type: "bondLv", value: 7}}
+{ id: "hat-crown", slot: "hat", icon: "👑", name: "小さな王冠", desc: "忠実な右腕だけが戴く、おぴめ様公認の小さな王冠ポン！", hint: "ほうきまるのなつき度Lv7で入手ポン", cond: { type: "bondLv", value: 7}}
 ];
 function dressDefById(id) { return DRESS_CATALOG.find(d => d.id === id) || null;}
 function defaultDressState() {
@@ -19741,6 +20003,36 @@ note.textContent = ok
 }
 }
 
+
+/* ---------- カード演出の控えめモード ----------
+   飽き対策として、アップ時間・閃光・粒子・効果音を弱める設定。
+   最後の1枚の静止（タップで続ける）とSKIPの挙動は通常時と同じ。
+   保存は新規の独立キー（既存の保存データ形式には触れない） */
+const REVEAL_CALM_KEY = "numenos_reveal_calm_v1";
+function revealCalmEnabled() {
+  try { return localStorage.getItem(REVEAL_CALM_KEY) === "1"; } catch (e) { return false; }
+}
+function setRevealCalmEnabled(v) {
+  try { localStorage.setItem(REVEAL_CALM_KEY, v ? "1" : "0"); return true; } catch (e) { return false; }
+}
+function renderRevealCalmSettings() {
+  const calm = revealCalmEnabled();
+  document.querySelectorAll('input[name="revealCalm"]').forEach(r => { r.checked = (r.value === "calm") === calm; });
+}
+function onRevealCalmChange() {
+  const el = document.querySelector('input[name="revealCalm"]:checked');
+  const calm = !!el && el.value === "calm";
+  const ok = setRevealCalmEnabled(calm);
+  const note = $("revealCalmNote");
+  if (note) {
+    note.textContent = ok
+      ? (calm
+        ? "✅ 控えめモードに設定し、この端末に保存しました。次にカードを引く時から、演出が短く・弱くなります。"
+        : "✅ 通常の演出に設定し、この端末に保存しました。")
+      : "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
+  }
+}
+
 /* ---------- 改善6件（第2弾）の初期化配線 ---------- */
 applyReadability();
 document.addEventListener("DOMContentLoaded", () => {
@@ -19752,6 +20044,10 @@ setTimeout(() => { checkDressUnlocks("init"); refreshHoukiFigures();}, 0);
 
 document.querySelectorAll('input[name="readabilitySize"], input[name="readabilityContrast"]').forEach(r => {
 r.addEventListener("change", onReadabilityChange);
+});
+renderRevealCalmSettings();
+document.querySelectorAll('input[name="revealCalm"]').forEach(r => {
+r.addEventListener("change", onRevealCalmChange);
 });
 
 const diaryTop = $("diaryTopBtn");
@@ -19795,7 +20091,9 @@ renderAmida();
      完了までは暗闇のシャッフル演出で間を持たせる（上限あり）。各カードも
      画像の読み込み＋デコード完了後、絵が見えた状態で一定時間置いてから次へ。
      判定は performance.now() の経過時間ベースで、フレーム落ちで早まらない
-   - 右下の控えめなSKIPボタンでいつでも演出を省略して結果へ。
+   - 右下のSKIPボタン（押しやすい大きさ）でいつでも演出を省略して結果へ。
+   - AI設定の「控えめモード」では時間・閃光・粒子・音を弱める（保存される）。
+     静止中のタップで続ける／SKIPの挙動は通常時と矛盾しない
      演出中の画面タップでは進まない（静止中のタップ＝続ける、と競合しない）
    - prefers-reduced-motion では演出を省略
    - 大アルカナ・特別な組み合わせは閃光を強く色も変える
@@ -19885,13 +20183,14 @@ function playCardRevealSequence(items, opts) {
   /* 9枚ボックスは中心（5枚目）だけを大きく見せる簡略演出 */
   const showList = list.length >= 9 ? [list[4] || list[0]] : list;
   if (cardRevealState) finishCardReveal("immediate");
-  const st = { items: showList, idx: 0, special: special, timer: null, soundTimer: null, whooshTimer: null, holding: false, total: list.length, token: 0, preloading: true, preloadStartedAt: crNow(), itemStartedAt: 0, currentSrc: null, faceReadyAt: null };
+  const st = { items: showList, idx: 0, special: special, timer: null, soundTimer: null, whooshTimer: null, holding: false, total: list.length, token: 0, preloading: true, preloadStartedAt: crNow(), itemStartedAt: 0, currentSrc: null, faceReadyAt: null, calm: (typeof revealCalmEnabled === "function" && revealCalmEnabled()) };
   cardRevealState = st;
   /* 直前の演出の収束・フェード途中でも、遷移なしで初期状態へ戻してから開く */
   ov.classList.add("cr-no-trans");
   ov.classList.remove("closing", "closing-fast", "settling", "holding", "playing");
   void ov.offsetWidth;
   ov.classList.remove("cr-no-trans");
+  ov.classList.toggle("cr-calm", !!st.calm);
   ov.classList.add("open", "cr-preloading");
   ov.setAttribute("aria-hidden", "false");
   ov.setAttribute("aria-label", "カードをシャッフル中（右下のSKIPで省略できます）");
@@ -19950,7 +20249,7 @@ function playCardRevealSequence(items, opts) {
       showCardRevealItem();
     };
     /* キャッシュ済みで即完了してもシャッフルが点滅しないよう最低表示を確保 */
-    const waitMin = st.preloadStartedAt + CR_PRELOAD_MIN_MS - crNow();
+    const waitMin = st.preloadStartedAt + (st.calm ? 120 : CR_PRELOAD_MIN_MS) - crNow();
     if (waitMin > 0) st.timer = setTimeout(begin, waitMin);
     else begin();
   });
@@ -19966,7 +20265,8 @@ function showCardRevealItem() {
   const intensity = st.special ? 2 : (major ? 1 : 0);
   /* 最後の1枚はゆっくりアップして静止。途中カードは余韻を置いて次へ */
   const isFinal = st.idx >= st.items.length - 1;
-  const animMs = isFinal ? CR_FINAL_ANIM_MS : CR_MID_ANIM_MS;
+  /* 控えめモードではアップ時間を約半分に。静止（タップで続ける）は通常時と同じ */
+  const animMs = st.calm ? (isFinal ? 1300 : 950) : (isFinal ? CR_FINAL_ANIM_MS : CR_MID_ANIM_MS);
   /* このカードの絵の準備状態を追跡する（先読み記録＋表示要素の読み込み） */
   st.currentSrc = (typeof cardAssetSrcFor === "function") ? cardAssetSrcFor(it.card, deckKey) : null;
   if (st.currentSrc) crPreloadImage(st.currentSrc, "high", true);
@@ -19976,7 +20276,7 @@ function showCardRevealItem() {
   ov.classList.remove("holding");
   ov.setAttribute("aria-label", "カード演出中（右下のSKIPで省略できます）");
   ov.style.setProperty("--cr-dur", animMs + "ms");
-  ov.style.setProperty("--cr-flash-op", intensity === 2 ? "1" : (intensity === 1 ? ".95" : ".8"));
+  ov.style.setProperty("--cr-flash-op", st.calm ? (intensity === 2 ? ".45" : (intensity === 1 ? ".4" : ".32")) : (intensity === 2 ? "1" : (intensity === 1 ? ".95" : ".8")));
   const halo = document.getElementById("crHalo");
   if (halo) halo.className = "cr-halo" + (intensity === 2 ? " special" : (intensity === 1 ? " major" : ""));
   const flash = document.getElementById("crFlash");
@@ -20036,7 +20336,7 @@ function showCardRevealItem() {
   if (name) name.textContent = "『" + it.card.name + "』" + (deckKey === "camoin" ? (it.reversed ? "（逆位置）" : "（正位置）") : "");
   const count = document.getElementById("crCount");
   if (count) count.textContent = st.items.length > 1 ? ((st.idx + 1) + " / " + st.items.length + "枚目") : (st.total >= 9 ? "9枚ボックスの中心カード" : "");
-  buildCardRevealParticles(intensity);
+  buildCardRevealParticles(intensity, !!st.calm);
   /* アニメーション再始動。開始時刻を記録し、以降の判定はすべて
      経過時間（performance.now）ベースで行う。フレーム落ちやタイマーの
      遅延があっても「早く進む」ことはなく、遅れる方向にだけずれる */
@@ -20048,11 +20348,12 @@ function showCardRevealItem() {
      開始時刻からの絶対時刻で予約する */
   if (st.whooshTimer) clearTimeout(st.whooshTimer);
   st.whooshTimer = setTimeout(function () {
-    if (typeof audio !== "undefined" && audio && audio.playCardFlipWhoosh) audio.playCardFlipWhoosh();
+    /* 控えめモードではめくり音を鳴らさない */
+    if (!st.calm && typeof audio !== "undefined" && audio && audio.playCardFlipWhoosh) audio.playCardFlipWhoosh();
   }, Math.max(0, st.itemStartedAt + Math.round(animMs * 0.36) - crNow()));
   if (st.soundTimer) clearTimeout(st.soundTimer);
   st.soundTimer = setTimeout(function () {
-    if (typeof audio !== "undefined" && audio && audio.playCardReveal) audio.playCardReveal(intensity, false);
+    if (typeof audio !== "undefined" && audio && audio.playCardReveal) audio.playCardReveal(intensity, !!st.calm);
   }, Math.max(0, st.itemStartedAt + Math.round(animMs * 0.54) - crNow()));
   if (st.timer) clearTimeout(st.timer);
   scheduleCardRevealAdvance(st, isFinal, animMs);
@@ -20068,13 +20369,13 @@ function scheduleCardRevealAdvance(st, isFinal, animMs) {
   const token = ++st.token;
   const start = st.itemStartedAt;
   const startWall = Date.now();
-  const nominalDur = animMs + (isFinal ? 0 : CR_MID_LINGER_MS);
+  const nominalDur = animMs + (isFinal ? 0 : (st.calm ? 300 : CR_MID_LINGER_MS));
   const nominalAt = start + nominalDur;
   const hardAt = nominalAt + CR_IMAGE_WAIT_CAP_MS;
   /* 表の絵が見え始めるのはフリップ約58%から。それ以前に画像が届いていても
      「見えた時間」はここから数える */
   const faceVisibleFrom = start + animMs * 0.58;
-  const minVisible = isFinal ? 350 : CR_MIN_VISIBLE_MS;
+  const minVisible = isFinal ? 350 : (st.calm ? 650 : CR_MIN_VISIBLE_MS);
   const proceed = function () {
     if (isFinal) enterCardRevealHold();
     else { st.idx++; showCardRevealItem(); }
@@ -20143,12 +20444,12 @@ function enterCardRevealHold() {
 function continueCardReveal() {
   if (cardRevealState && cardRevealState.holding) finishCardReveal("settle");
 }
-function buildCardRevealParticles(intensity) {
+function buildCardRevealParticles(intensity, calm) {
   const host = document.getElementById("crParticles");
   if (!host) return;
   host.innerHTML = "";
   const glyphs = intensity === 2 ? ["✦", "✧", "✨", "🌟", "💫"] : ["✦", "✧", "✨"];
-  const n = intensity === 2 ? 30 : (intensity === 1 ? 24 : 16);
+  const n = calm ? (intensity === 2 ? 12 : 8) : (intensity === 2 ? 30 : (intensity === 1 ? 24 : 16));
   for (let i = 0; i < n; i++) {
     const p = document.createElement("span");
     p.className = "cr-particle";
