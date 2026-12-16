@@ -1488,6 +1488,9 @@ if ('serviceWorker' in navigator) {
 .char-portrait.cp-card { width: 54px; height: 54px; font-size: 26px;}
 .char-portrait.cp-author { width: 42px; height: 42px; font-size: 22px;}
 .char-portrait.cp-badge { width: 22px; height: 22px; font-size: 12px; border-width: 1px; margin-right: 6px;}
+/* ぬったん（おぴめ様）：黒紫×ピンクの悪そうな配色でヌメノスと対にする */
+.char-portrait.cp-nuttan { border-color: rgba(244,114,182,.8); background: radial-gradient(circle at 50% 28%, #5b103e, #170a20 78%); box-shadow: 0 0 0 1px rgba(244,114,182,.3), 0 4px 14px rgba(0,0,0,.45), inset 0 0 12px rgba(244,114,182,.22);}
+.char-portrait.cp-record { width: 64px; height: 64px; font-size: 30px;}
 .author-credit { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px auto 4px; color: #cbd5e1; font-size: 12.5px; font-weight: 700; letter-spacing:.04em; max-width: 100%;}
 .author-credit.in-settings { justify-content: flex-start; margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(251,191,36,.35); border-radius: 12px; background: rgba(251,191,36,.06);}
 .houki-figure.hf-sm { font-size: 28px;}
@@ -3225,7 +3228,7 @@ if ('serviceWorker' in navigator) {
         <p>宇宙の波動であなた様の魂を浄化します。チャットしながら、3デッキのカードリーディング（長文）とゲームを楽しむフルモードです。</p>
       </button>
       <button class="persona-card nuttan" id="startNu">
-        <span class="pc-head"><span class="pc-icon">👑</span><span><h3 style="color:#f472b6">ぬったん</h3><span class="pc-role">なんてたって宇宙一の才能の塊</span></span></span>
+        <span class="pc-head"><span class="char-portrait cp-card cp-nuttan" role="img" aria-label="ぬったん"><span class="char-fallback" aria-hidden="true">👑</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span><h3 style="color:#f472b6">ぬったん</h3><span class="pc-role">なんてたって宇宙一の才能の塊</span></span></span>
         <p>わっちがもんまり歓迎してやるだぬ！カードリーディングはもう飽きてしまっただぬ。壁・ラダー・クリフ・綱登り・検問・アミダ…遊び道具とおしゃべりは全部わっちのものだぬ。チャットとゲーム中心で遊ぶだぬ。</p>
       </button>
       <button class="persona-card quick" id="quickMenuTop">
@@ -6649,7 +6652,7 @@ function renderGameProgress() {
 function renderHeader() {
   const b = $('personaBadge');
   if (S.persona === 'numenos') { b.className = 'persona-badge badge-numenos'; b.innerHTML = '<span class="char-portrait cp-badge" aria-hidden="true"><span class="char-fallback">✨</span><img src="assets/characters/numenos.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span>NUMENOS'; }
-  else { b.textContent = '👑 ぬったん'; b.className = 'persona-badge badge-nu'; }
+  else { b.className = 'persona-badge badge-nu'; b.innerHTML = '<span class="char-portrait cp-badge cp-nuttan" aria-hidden="true"><span class="char-fallback">👑</span><img src="assets/characters/nuttan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span>ぬったん'; }
   /* モード表示とタロット帯の出し分け：ぬったんはカードリーディングに飽きてしまった姿なので、
      ぬったんモードではカードを引く帯（デッキ・テーマ・スプレッド・今日の1枚・速引き・図鑑）を一切出さない */
   const mc = $('modeCap');
@@ -17718,6 +17721,27 @@ const bondSec = recordEl("section", "record-sec");
 bondSec.id = "recordBondSec";
 bondSec.appendChild(recordEl("h3", null, "💗 絆の記録（ぬったん）"));
 const bondHead = recordEl("div", "record-bond-head");
+try {
+const nuttanFig = document.createElement("span");
+nuttanFig.className = "char-portrait cp-record cp-nuttan";
+nuttanFig.setAttribute("role", "img");
+nuttanFig.setAttribute("aria-label", "ぬったん");
+const nuttanFallback = document.createElement("span");
+nuttanFallback.className = "char-fallback";
+nuttanFallback.setAttribute("aria-hidden", "true");
+nuttanFallback.textContent = "👑";
+nuttanFig.appendChild(nuttanFallback);
+const nuttanImg = document.createElement("img");
+nuttanImg.src = "assets/characters/nuttan.webp";
+nuttanImg.alt = "";
+nuttanImg.width = 512;
+nuttanImg.height = 640;
+nuttanImg.loading = "lazy";
+nuttanImg.decoding = "async";
+nuttanImg.onerror = function () { this.remove();};
+nuttanFig.appendChild(nuttanImg);
+bondHead.appendChild(nuttanFig);
+} catch (e) { /* 画像表示に失敗しても記録は従来どおり */}
 bondHead.appendChild(recordEl("span", "record-bond-lv", "Lv" + lv.lv));
 const bondTitleWrap = recordEl("span", null);
 bondTitleWrap.appendChild(recordEl("b", "record-bond-title", "「" + lv.title + "」"));
