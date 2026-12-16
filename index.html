@@ -3337,7 +3337,7 @@ if ('serviceWorker' in navigator) {
       <div class="bar-row2">
         <button class="hbtn" id="karmaBtn">🧠 記憶</button>
         <button class="hbtn on-bgm" id="bgmBtn">🎵 BGM</button>
-        <label class="bgm-vol" title="BGM音量"><span aria-hidden="true">🔊</span><input type="range" id="bgmVol" min="0" max="100" step="1" value="50" aria-label="BGM音量"></label>
+        <label class="bgm-vol" title="BGM音量"><span aria-hidden="true">🔊</span><input type="range" id="bgmVol" min="0" max="100" step="1" value="35" aria-label="BGM音量"></label>
         <button class="hbtn on-voice" id="voiceBtn">🗣️ Voice ON</button>
         <button class="hbtn" id="voiceTestBtn" aria-label="音声テスト">🔊 テスト</button>
         <button class="hbtn" id="guideBtn">❓ 遊び方</button>
@@ -3780,8 +3780,8 @@ if ('serviceWorker' in navigator) {
       <p class="gemini-usage-text">BGMと効果音（カード演出・シャッフル・関門の音）の音量を、別々に調整できます。設定はこの端末に保存され、次回も維持されます。読み上げの声の大きさは端末の音量で調整してください。</p>
       <div class="volume-row">
         <label for="bgmVolSettings">🎵 BGM音量</label>
-        <input type="range" id="bgmVolSettings" min="0" max="100" step="1" value="50" aria-label="BGM音量" />
-        <span class="volume-val" id="bgmVolSettingsVal">50%</span>
+        <input type="range" id="bgmVolSettings" min="0" max="100" step="1" value="35" aria-label="BGM音量" />
+        <span class="volume-val" id="bgmVolSettingsVal">35%</span>
       </div>
       <div class="volume-row">
         <label for="seVolSettings">✦ 効果音音量</label>
@@ -5167,7 +5167,7 @@ function createCardBack(deckKey, size) {
    BGM/SE は Web Audio API、読み上げはブラウザ標準の
    Web Speech API (speechSynthesis・日本語音声優先)。
    外部TTSサービスには一切接続しない。
-   BGMは作曲ループ（ヌメノス=アンビエント／ぬったん=マリンバ／
+   BGMは作曲ループ（ヌメノス=静かなアンビエント／ぬったん=琴で「うれしいひなまつり」／
    絶交門=低音パルス）を先読みスケジューラで再生し、モード切替は
    クロスフェード、読み上げ中はダッキングする。ON/OFF・音量は
    localStorage（numenos_bgm_v1）に保存する。
@@ -5207,40 +5207,68 @@ const BGM_SETTINGS_KEY = "numenos_bgm_v1";
 const bgmMidiHz = (m) => 440 * Math.pow(2, (m - 69) / 12);
 
 /* ヌメノスBGM：Cmaj7→Am7→Fmaj7→G6 の4小節アンビエント・ループ。
-   1小節=8ステップ（8分音符）／テンポ56。旋律は五音階中心の作曲フレーズ */
+   「雑音で酷い」との指摘を受け、雑音感の元を徹底的に排除した構成：
+   - パッドは1和音につきルート＋2音だけ（旧：ルート＋3音×デチューン2本＝8本が
+     次の小節へ2秒重なり、うなりと濁りの元になっていた）
+   - 波形はサイン波のみ（三角波の倍音・デチューンのうなりを排除）
+   - 旋律は1ループ（約17秒）に6音だけ、柔らかい立ち上がり
+   - リバーブ送りは 0.26→0.07 と薄く（残響ノイズの洗い流し感を消す）
+   - セッション全体のトリムも下げ、初期音量も小さめ（下記 loadBgmPref）
+   1小節=8ステップ（8分音符）／テンポ56 */
 const BGM_NUMENOS = {
   stepDur: 60 / 56 / 2,
-  wet: 0.26, /* リバーブは控えめに（強すぎるとノイズっぽく聞こえる） */
-  chords: [ /* [ルート, パッド構成音] */
-    [48, [55, 59, 64]], /* Cmaj7 */
-    [45, [52, 55, 60]], /* Am7 */
-    [41, [57, 60, 64]], /* Fmaj7 */
-    [43, [59, 62, 64]], /* G6 */
+  wet: 0.07, /* リバーブは薄く（厚いと残響がノイズの膜に聞こえる） */
+  chords: [ /* [ルート, パッド構成音2つ] */
+    [48, [59, 64]], /* Cmaj7 */
+    [45, [55, 60]], /* Am7 */
+    [41, [57, 64]], /* Fmaj7 */
+    [43, [59, 64]], /* G6 */
   ],
-  melody: { /* step(0-31): [midi, velocity] */
-    2: [76, 0.9], 5: [74, 0.7], 7: [72, 0.55],
-    8: [69, 0.8], 12: [72, 0.65], 14: [76, 0.5], 15: [79, 0.3],
-    18: [69, 0.75], 20: [67, 0.6], 22: [69, 0.65],
-    24: [74, 0.8], 27: [71, 0.6], 29: [67, 0.55], 31: [76, 0.35],
+  melody: { /* step(0-31): [midi, velocity]。音数は最小限に */
+    2: [74, 0.8], 7: [72, 0.6],
+    12: [69, 0.7],
+    18: [72, 0.65],
+    24: [71, 0.7], 29: [67, 0.55],
   },
 };
-/* ぬったんBGM：C→Am→F→G の4小節、マリンバ旋律＋ベース。
-   ノイズ系リズム（シェイカー／手拍子）は「ガサガサ」雑音に聞こえたため廃止。
-   テンポ132、1小節=8ステップ（8分音符）。旋律 0 は休符 */
+/* ぬったんBGM：琴（箏）の音色で「うれしいひなまつり」1番の全旋律。
+   イ短調・2/4拍子、1ステップ=8分音符、全64ステップ（約22秒）でループ。
+   最終音の後は2ステップの余韻＋休符を置き、頭へ自然に戻る。
+   伴奏は低い弦の合いの手だけ（1ループに7音）。ノイズ成分は一切入れない。
+   notes / low の値は [midi, velocity]。37ステップ目だけ16分音符2つ
+   （「やし」の F→E）なので、後半の音は extra で半ステップ遅らせて鳴らす */
 const BGM_NU = {
-  stepDur: 60 / 132 / 2,
-  wet: 0.08,
-  melody: [
-    76, 79, 84, 79, 81, 79, 76, 74,
-    76, 0, 72, 76, 81, 79, 76, 0,
-    77, 81, 84, 81, 79, 77, 76, 77,
-    74, 79, 83, 79, 81, 79, 76, 74,
-  ],
-  bass: [ /* 小節ごとの4分音符（ルートと5度） */
-    [48, 55, 48, 55], [45, 52, 45, 52], [41, 48, 41, 48], [43, 50, 43, 50],
-  ],
+  stepDur: 60 / 88 / 2, /* 四分音符=88。琴らしく落ち着いた速さ */
+  steps: 64,
+  wet: 0.10, /* 琴の余韻が少し広がる程度に薄く */
+  notes: {
+    /* あかりをつけましょ ぼんぼりに */
+    0: [64, 1.0], 1: [64, 0.85], 2: [64, 0.9], 3: [62, 0.85],
+    4: [64, 0.95], 5: [64, 0.85], 6: [69, 1.0], 7: [65, 0.9],
+    8: [64, 0.95], 9: [64, 0.85], 10: [65, 0.9], 11: [65, 0.85],
+    12: [64, 0.95],
+    /* おはなをあげましょ もものはな */
+    16: [60, 1.0], 17: [60, 0.85], 18: [60, 0.9], 19: [59, 0.85],
+    20: [60, 0.95], 21: [60, 0.85], 22: [64, 1.0], 23: [60, 0.9],
+    24: [59, 0.95], 25: [59, 0.85], 26: [60, 0.9], 27: [59, 0.85],
+    28: [57, 0.95],
+    /* ごにんばやしの ふえたいこ */
+    32: [69, 1.0], 34: [69, 0.9], 35: [71, 0.95], 36: [69, 0.9],
+    37: [65, 0.85],
+    38: [60, 0.95], 39: [60, 0.85], 40: [64, 0.95], 41: [64, 0.85],
+    42: [69, 1.0], 43: [65, 0.9], 44: [64, 0.95],
+    46: [57, 0.85], 47: [59, 0.9],
+    /* きょうはたのしい ひなまつり */
+    48: [60, 1.0], 50: [59, 0.9], 51: [57, 0.85], 52: [59, 0.9],
+    53: [60, 0.95], 54: [64, 1.0], 55: [69, 1.0], 56: [65, 0.9],
+    57: [64, 0.95], 58: [60, 0.9], 59: [59, 0.85], 60: [57, 1.0],
+  },
+  extra: { 37: [64, 0.8] }, /* 16分音符の後半（半ステップ遅れ） */
+  low: { /* 低い弦の合いの手（フレーズの頭と継ぎ目だけ） */
+    0: [45, 0.5], 14: [52, 0.38], 30: [45, 0.42],
+    32: [41, 0.45], 44: [52, 0.38], 48: [45, 0.45], 60: [45, 0.55],
+  },
 };
-
 class AudioEngine {
   constructor() {
     this.ctx = null; this.mainGain = null;
@@ -5268,13 +5296,13 @@ class AudioEngine {
         const sv = Number(o.seVolume);
         return {
           on: o.on !== false,
-          volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.5,
+          volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.35,
           /* 効果音音量は後から追加した項目。旧保存データに無ければ控えめな既定値 */
           seVolume: isFinite(sv) ? Math.min(1, Math.max(0, sv)) : 0.7
         };
       }
     } catch (e) {}
-    return { on: true, volume: 0.5, seVolume: 0.7 }; /* 初期音量は控えめに */
+    return { on: true, volume: 0.35, seVolume: 0.7 }; /* 初期音量は小さめに（保存済みの設定はそのまま尊重する） */
   }
   saveBgmPref() {
     try { localStorage.setItem(BGM_SETTINGS_KEY, JSON.stringify({ on: this.bgmOnPref, volume: this.bgmVolume, seVolume: this.seVolume })); } catch (e) {}
@@ -5382,25 +5410,36 @@ class AudioEngine {
   }
   /* ---- BGMセッション（モードごとの再生単位。切替時はクロスフェード） ---- */
   bgmStepDur(mode) { return mode === 'numenos' ? BGM_NUMENOS.stepDur : mode === 'nu' ? BGM_NU.stepDur : 2.0; }
-  bgmSteps(mode) { return mode === 'zekkoumon' ? 1 : 32; }
+  bgmSteps(mode) { return mode === 'zekkoumon' ? 1 : mode === 'nu' ? BGM_NU.steps : 32; }
   bgmWet(mode) { return mode === 'numenos' ? BGM_NUMENOS.wet : mode === 'nu' ? BGM_NU.wet : 0.15; }
+  /* モードごとの音量トリム：ヌメノスは静かなアンビエントとして一段小さく。
+     ぬったん（琴の旋律）と絶交門は従来どおり */
+  bgmTrim(mode) { return mode === 'numenos' ? 0.65 : 1; }
+  /* モードごとの高域の落とし方：ヌメノスは高域をしっかり落として澄んだ音に、
+     ぬったんは琴の撥弦のきらめきを残す。絶交門は実質そのまま */
+  bgmToneFreq(mode) { return mode === 'numenos' ? 2400 : mode === 'nu' ? 6800 : 18000; }
+  bgmWetLpFreq(mode) { return mode === 'numenos' ? 1300 : mode === 'nu' ? 3000 : 2400; }
   newSession(mode, fadeIn) {
     const now = this.ctx.currentTime;
     const input = this.ctx.createGain();
     const gain = this.ctx.createGain();
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + fadeIn);
+    gain.gain.linearRampToValueAtTime(this.bgmTrim(mode), now + fadeIn);
     const wet = this.ctx.createGain();
     wet.gain.value = this.bgmWet(mode);
     /* リバーブ送りの高域を落として、残響がノイズっぽくならないようにする */
     const wetLp = this.ctx.createBiquadFilter();
-    wetLp.type = 'lowpass'; wetLp.frequency.value = 2400; wetLp.Q.value = 0.3;
-    input.connect(gain);
+    wetLp.type = 'lowpass'; wetLp.frequency.value = this.bgmWetLpFreq(mode); wetLp.Q.value = 0.3;
+    /* セッション入口の音色フィルタ（モードごとに高域の扱いを変える） */
+    const tone = this.ctx.createBiquadFilter();
+    tone.type = 'lowpass'; tone.frequency.value = this.bgmToneFreq(mode); tone.Q.value = 0.3;
+    input.connect(tone);
+    tone.connect(gain);
     gain.connect(this.bgmGain);
     gain.connect(wet);
     wet.connect(wetLp);
     wetLp.connect(this.convolver);
-    const s = { mode: mode, input: input, gain: gain, wet: wet, wetLp: wetLp, step: 0, nextTime: now + 0.06, dying: false, fadeEnd: 0 };
+    const s = { mode: mode, input: input, tone: tone, gain: gain, wet: wet, wetLp: wetLp, step: 0, nextTime: now + 0.06, dying: false, fadeEnd: 0 };
     this.sessions.push(s);
     return s;
   }
@@ -5454,7 +5493,7 @@ class AudioEngine {
     const now = this.ctx.currentTime;
     this.sessions = this.sessions.filter(s => {
       if (s.dying && now > s.fadeEnd) {
-        try { s.input.disconnect(); s.gain.disconnect(); s.wet.disconnect(); if (s.wetLp) s.wetLp.disconnect(); } catch (e) {}
+        try { s.input.disconnect(); if (s.tone) s.tone.disconnect(); s.gain.disconnect(); s.wet.disconnect(); if (s.wetLp) s.wetLp.disconnect(); } catch (e) {}
         return false;
       }
       return true;
@@ -5475,86 +5514,84 @@ class AudioEngine {
   }
   scheduleStep(s, step, t) {
     if (s.mode === 'zekkoumon') { this.lowPulse(s.input, t); return; }
-    const bar = Math.floor(step / 8);
-    const inBar = step % 8;
     if (s.mode === 'numenos') {
+      const bar = Math.floor(step / 8);
+      const inBar = step % 8;
       if (inBar === 0) {
         const chord = BGM_NUMENOS.chords[bar];
-        const dur = BGM_NUMENOS.stepDur * 8 + 2.0; /* 次の小節へ重ねて和音を継ぐ */
-        this.padVoice(s.input, chord[0], t, dur, 0.05);
-        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.038));
+        const dur = BGM_NUMENOS.stepDur * 8 + 0.9; /* 次の小節へ少しだけ重ねて和音を継ぐ */
+        this.padVoice(s.input, chord[0], t, dur, 0.016); /* ルートは控えめに */
+        chord[1].forEach(m => this.padVoice(s.input, m, t, dur, 0.02));
       }
       const mel = BGM_NUMENOS.melody[step];
-      if (mel) this.pianoVoice(s.input, mel[0], t, mel[1]);
-    } else { /* nu */
-      const mel = BGM_NU.melody[step];
-      if (mel) this.marimbaVoice(s.input, mel, t, inBar % 4 === 0 ? 1 : 0.85);
-      if (inBar % 2 === 0) this.bassVoice(s.input, BGM_NU.bass[bar][inBar / 2], t);
-      /* ノイズ系リズム（シェイカー／手拍子）は雑音に聞こえたため鳴らさない */
+      if (mel) this.softVoice(s.input, mel[0], t, mel[1]);
+    } else { /* nu：琴で「うれしいひなまつり」 */
+      const note = BGM_NU.notes[step];
+      if (note) this.kotoVoice(s.input, note[0], t, note[1]);
+      const extra = BGM_NU.extra[step];
+      if (extra) this.kotoVoice(s.input, extra[0], t + BGM_NU.stepDur / 2, extra[1]);
+      const low = BGM_NU.low[step];
+      if (low) this.kotoVoice(s.input, low[0], t, low[1]);
     }
   }
   /* ---- BGM用ボイス ---- */
+  /* ヌメノスのパッド：サイン波1本だけ。デチューンした三角波を重ねると
+     うなりと倍音で濁って雑音っぽく聞こえるため、一切重ねない。
+     立ち上がり・終わりとも長く滑らかにして継ぎ目を消す */
   padVoice(dest, midi, t, dur, vol) {
-    const f = bgmMidiHz(midi);
+    const o = this.ctx.createOscillator();
+    o.type = 'sine'; o.frequency.value = bgmMidiHz(midi);
     const g = this.ctx.createGain();
+    const attack = Math.min(2.4, dur * 0.4);
+    const release = Math.min(2.2, dur * 0.4);
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(vol, t + 1.8);
-    g.gain.setValueAtTime(vol, t + dur - 1.6);
+    g.gain.linearRampToValueAtTime(vol, t + attack);
+    g.gain.setValueAtTime(vol, Math.max(t + attack, t + dur - release));
     g.gain.linearRampToValueAtTime(0, t + dur);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 720; lp.Q.value = 0.4;
-    [-5, 5].forEach(cents => {
-      const o = this.ctx.createOscillator();
-      o.type = 'triangle'; o.frequency.value = f; o.detune.value = cents;
-      o.connect(lp); o.start(t); o.stop(t + dur + 0.1);
-    });
-    lp.connect(g); g.connect(dest);
+    o.connect(g); g.connect(dest);
+    o.start(t); o.stop(t + dur + 0.1);
   }
-  pianoVoice(dest, midi, t, vel) {
+  /* ヌメノスの旋律：サイン波の基音＋ごく弱い2倍音だけ。
+     立ち上がりを25msかけて滑らかにし、クリックや刺さる高域を出さない */
+  softVoice(dest, midi, t, vel) {
     const f = bgmMidiHz(midi);
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 2000; lp.Q.value = 0.3;
-    lp.connect(dest);
-    /* 基音＋倍音の減衰でピアノ風に（高次倍音ほど速く・小さく消える） */
-    [[1, 0.095, 'triangle', 2.6], [2, 0.026, 'sine', 1.4], [3, 0.007, 'sine', 0.8]].forEach(p => {
-      const o = this.ctx.createOscillator();
-      o.type = p[2]; o.frequency.value = f * p[0];
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.005);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + p[3]);
-      o.connect(g); g.connect(lp);
-      o.start(t); o.stop(t + p[3] + 0.05);
-    });
-  }
-  marimbaVoice(dest, midi, t, vel) {
-    const f = bgmMidiHz(midi);
-    /* 基音＋4倍音（マリンバ特有の短い倍音）で木琴風に */
-    [[1, 0.09, 0.4], [4, 0.007, 0.07], [2, 0.012, 0.16]].forEach(p => {
+    [[1, 0.05, 3.2], [2, 0.008, 1.6]].forEach(p => {
       const o = this.ctx.createOscillator();
       o.type = 'sine'; o.frequency.value = f * p[0];
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.003);
+      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.025);
       g.gain.exponentialRampToValueAtTime(0.0001, t + p[2]);
       o.connect(g); g.connect(dest);
       o.start(t); o.stop(t + p[2] + 0.05);
     });
   }
-  bassVoice(dest, midi, t) {
+  /* ぬったんの琴（箏）：撥弦音を倍音の減衰で合成する。ノイズは使わない。
+     - 急なアタック（6ms）＋長い減衰で「爪で弾く」感じを出す
+     - 高次倍音ほど小さく速く消え、倍音には僅かな不調和（+数セント）で
+       弦らしいきらめきを足す
+     - ローパスを弾いた瞬間だけ開いてすぐ閉じ、明るさが自然に落ちる
+     低い弦ほど長く響かせる */
+  kotoVoice(dest, midi, t, vel) {
     const f = bgmMidiHz(midi);
     const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = 600; lp.Q.value = 0.4;
+    lp.type = 'lowpass'; lp.Q.value = 0.4;
+    lp.frequency.setValueAtTime(3800, t);
+    lp.frequency.exponentialRampToValueAtTime(1400, t + 0.35);
     lp.connect(dest);
-    [['triangle', 0.065], ['sine', 0.045]].forEach(p => {
+    const ring = midi < 50 ? 1.6 : midi < 60 ? 1.15 : 1; /* 低い弦ほど長く */
+    /* [倍音, 音量, 減衰秒, デチューン(cent)] */
+    [[1, 0.115, 2.4, 0], [2, 0.042, 1.25, 2], [3, 0.017, 0.7, 4],
+     [4, 0.0075, 0.4, 6], [5, 0.0032, 0.24, 8]].forEach(p => {
       const o = this.ctx.createOscillator();
-      o.type = p[0]; o.frequency.value = f;
+      o.type = 'sine'; o.frequency.value = f * p[0]; o.detune.value = p[3];
       const g = this.ctx.createGain();
+      const dur = p[2] * ring;
       g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime(p[1], t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+      g.gain.linearRampToValueAtTime(p[1] * vel, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       o.connect(g); g.connect(lp);
-      o.start(t); o.stop(t + 0.4);
+      o.start(t); o.stop(t + dur + 0.05);
     });
   }
   /* 絶交門：50Hzの低音パルス（わずかなうなりと倍音で重さを足す） */
