@@ -3056,6 +3056,228 @@ if ('serviceWorker' in navigator) {
     .cface:has(.cf-img:not(.cf-loaded)) .cf-sheen,
     .cface-back:has(.cf-back-img:not(.cf-loaded)) .cf-sheen { animation: none; }
   }
+  /* ===== キャラ登場演出（共通レイヤー #charEntranceOv） =====
+     ヌメノス降臨をはじめ、ぬったん登場・ほうきまる登場・変身にも
+     kind クラスと CSS 変数の切替で再利用できる土台。
+     世界観はスプラッシュ／カード演出と同じ「真夜中の宮殿・金箔の祭壇」。
+     z-index はスプラッシュ(200)の下、カード演出(94)の上。 */
+  #charEntranceOv {
+    position: fixed; inset: 0; z-index: 190; overflow: hidden; display: none;
+    cursor: pointer; opacity: 1; transition: opacity .5s ease;
+    -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    --ce-dur: 4.2s;          /* 総尺（JSが控えめ時に差し替える） */
+    --ce-drop: 44dvh;        /* 降下距離 */
+    --ce-light: 1;           /* 光・粒子・カードの強さ（控えめで弱める） */
+    --ce-accent: #f6d492;    /* kind別の主色（金箔） */
+    --ce-accent2: #a78bfa;   /* kind別の副色 */
+  }
+  #charEntranceOv.open { display: block; }
+  #charEntranceOv.ce-leaving { opacity: 0; pointer-events: none; }
+  #charEntranceOv.ce-leaving-fast { transition-duration: .18s; }
+  #charEntranceOv.ce-calm { --ce-drop: 12dvh; --ce-light: .45; }
+  #charEntranceOv.kind-numenos-descent { --ce-accent: #f6d492; --ce-accent2: #a78bfa; }
+  /* 暗転：トップ画面から夜の宮殿へ沈む */
+  #charEntranceOv .ce-veil {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #251e63 0%, #130e36 46%, #04020f 100%);
+  }
+  #charEntranceOv.playing .ce-veil { animation: ceVeil var(--ce-dur) ease both; }
+  @keyframes ceVeil { 0% { opacity: 0; } 12%, 100% { opacity: 1; } }
+  /* 金色の光の柱 */
+  #charEntranceOv .ce-pillar {
+    position: absolute; left: 50%; top: -6%; z-index: 1; pointer-events: none; opacity: 0;
+    width: min(46vw, 260px); height: 90%; transform: translateX(-50%) scaleY(.55); transform-origin: top center;
+    background: linear-gradient(180deg, transparent, rgba(246,212,146,.34) 18%, rgba(255,243,214,.52) 52%, rgba(246,212,146,.16) 82%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 28%, #000 72%, transparent);
+    filter: blur(6px);
+  }
+  #charEntranceOv.playing .ce-pillar { animation: cePillar var(--ce-dur) ease both; }
+  @keyframes cePillar {
+    0%, 8% { opacity: 0; transform: translateX(-50%) scaleY(.55); }
+    28% { opacity: calc(var(--ce-light) * .95); transform: translateX(-50%) scaleY(1); }
+    72% { opacity: calc(var(--ce-light) * .8); transform: translateX(-50%) scaleY(1); }
+    100% { opacity: calc(var(--ce-light) * .6); transform: translateX(-50%) scaleY(1); }
+  }
+  /* 光輪（にじみ＋金環＋ゆっくり回る破線環） */
+  #charEntranceOv .ce-halo {
+    position: absolute; left: 50%; top: 43%; z-index: 1; pointer-events: none; opacity: 0;
+    width: min(92vw, 520px); aspect-ratio: 1; border-radius: 50%;
+    transform: translate(-50%, -50%) scale(.7);
+    background: radial-gradient(circle, rgba(246,212,146,.36), rgba(167,139,250,.16) 48%, transparent 70%);
+  }
+  #charEntranceOv.playing .ce-halo { animation: ceHalo var(--ce-dur) ease both; }
+  @keyframes ceHalo {
+    0%, 8% { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
+    30% { opacity: calc(var(--ce-light) * .95); transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: calc(var(--ce-light) * .7); transform: translate(-50%, -50%) scale(1.06); }
+  }
+  #charEntranceOv .ce-ring {
+    position: absolute; left: 50%; top: 43%; z-index: 2; pointer-events: none; opacity: 0;
+    width: min(80vw, 410px); aspect-ratio: 1; border-radius: 50%;
+    border: 1px solid rgba(246,212,146,.55);
+    box-shadow: 0 0 24px rgba(246,212,146,.35), inset 0 0 24px rgba(246,212,146,.22);
+    transform: translate(-50%, -50%) scale(.78);
+  }
+  #charEntranceOv .ce-ring::after {
+    content: ""; position: absolute; inset: 14px; border-radius: 50%;
+    border: 1px dashed rgba(246,212,146,.4);
+  }
+  #charEntranceOv.playing .ce-ring { animation: ceRing var(--ce-dur) ease both; }
+  #charEntranceOv.playing .ce-ring::after { animation: ceRingSpin calc(var(--ce-dur) * 1.8) linear both; }
+  @keyframes ceRing {
+    0%, 8% { opacity: 0; transform: translate(-50%, -50%) scale(.78); }
+    30% { opacity: calc(var(--ce-light) * .9); transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: calc(var(--ce-light) * .65); transform: translate(-50%, -50%) scale(1.04); }
+  }
+  @keyframes ceRingSpin { from { transform: rotate(0deg); } to { transform: rotate(120deg); } }
+  /* 小さな金箔カードのシルエット（CSS図形のみ） */
+  #charEntranceOv .ce-minis { position: absolute; inset: 0; z-index: 3; pointer-events: none; perspective: 800px; }
+  #charEntranceOv .ce-mini {
+    position: absolute; aspect-ratio: 2 / 3; opacity: 0; will-change: transform, opacity;
+    left: calc(50% + var(--x, 0vw)); top: var(--y, 20%); width: var(--w, 38px); margin-left: calc(var(--w, 38px) / -2);
+    border-radius: 7% / 4.7%; border: 1px solid rgba(232,196,118,.7);
+    background: linear-gradient(160deg, #3a2d7d, #1d1650 58%, #120d38);
+    box-shadow: 0 12px 28px rgba(0,0,0,.55), inset 0 0 16px rgba(232,196,118,.2);
+  }
+  #charEntranceOv .ce-mini::after {
+    content: "✦"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: calc(var(--w, 38px) * .4); color: rgba(246,212,146,.9);
+    text-shadow: 0 0 12px rgba(246,212,146,.8);
+  }
+  #charEntranceOv.playing .ce-mini {
+    animation: ceMini calc(var(--ce-dur) * .5) ease-in-out both;
+    animation-delay: calc(var(--ce-dur) * var(--dl, 0));
+  }
+  @keyframes ceMini {
+    0% { opacity: 0; transform: translateY(34px) rotate(var(--r, 0deg)) rotateY(55deg); }
+    22% { opacity: calc(var(--ce-light) * .92); }
+    55% { transform: translateY(-14px) rotate(calc(var(--r, 0deg) * -.6)) rotateY(-38deg); }
+    82% { opacity: calc(var(--ce-light) * .75); }
+    100% { opacity: 0; transform: translateY(-36px) rotate(var(--r, 0deg)) rotateY(24deg); }
+  }
+  /* 星屑 */
+  #charEntranceOv .ce-dust { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
+  #charEntranceOv .ce-dust span {
+    position: absolute; line-height: 1; opacity: 0; will-change: transform, opacity;
+    color: #f6d492; text-shadow: 0 0 10px rgba(246,212,146,.95), 0 0 22px rgba(246,212,146,.5);
+  }
+  #charEntranceOv.playing .ce-dust span {
+    animation: ceDust calc(var(--ce-dur) * var(--dd, .45)) ease-out both;
+    animation-delay: calc(var(--ce-dur) * var(--dl, 0));
+  }
+  @keyframes ceDust {
+    0% { opacity: 0; transform: translateY(10px) scale(.6) rotate(0deg); }
+    30% { opacity: calc(var(--ce-light) * .95); }
+    100% { opacity: 0; transform: translateY(-32px) scale(1.15) rotate(70deg); }
+  }
+  /* 本体：降下するキャラ＋金箔の名前 */
+  #charEntranceOv .ce-stage {
+    position: relative; z-index: 4; height: 100%; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    padding: 24px 16px calc(84px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    text-align: center;
+  }
+  #charEntranceOv .ce-char {
+    position: relative; flex: 0 1 auto; opacity: 0;
+    width: min(62vw, 300px, calc(52dvh * .8)); aspect-ratio: 512 / 640; max-height: 52dvh;
+    border-radius: 26px; border: 2px solid rgba(246,212,146,.85);
+    background: linear-gradient(180deg, #fffdf4, #f3e8ff);
+    box-shadow: 0 0 0 1px rgba(246,212,146,.3), 0 22px 48px rgba(0,0,0,.6), 0 0 52px rgba(167,139,250,.5), inset 0 0 0 1px rgba(255,255,255,.65);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #charEntranceOv .ce-char::before {
+    content: ""; position: absolute; inset: -30%; z-index: -1; border-radius: 50%;
+    background: radial-gradient(circle, rgba(246,212,146,.42), rgba(167,139,250,.2) 46%, transparent 70%);
+  }
+  #charEntranceOv .ce-fallback {
+    line-height: 1; font-size: clamp(76px, 20vw, 118px);
+    filter: drop-shadow(0 0 22px rgba(246,212,146,.75));
+  }
+  #charEntranceOv .ce-char img {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: contain; object-position: center bottom; border-radius: inherit; display: block;
+  }
+  #charEntranceOv .ce-char img.ce-img-hidden { display: none; }
+  #charEntranceOv.playing .ce-char { animation: ceDescend var(--ce-dur) cubic-bezier(.22,.9,.28,1) both; }
+  @keyframes ceDescend {
+    0%, 16% { opacity: 0; transform: translateY(calc(var(--ce-drop) * -1)) scale(.94); }
+    34% { opacity: 1; }
+    62% { opacity: 1; transform: translateY(0) scale(1); }
+    78% { transform: translateY(-8px) scale(1.005); }
+    90% { transform: translateY(0) scale(1); }
+    100% { opacity: 1; transform: translateY(-4px) scale(1); }
+  }
+  #charEntranceOv.ce-calm.playing .ce-char { animation-name: ceDescendCalm; }
+  @keyframes ceDescendCalm {
+    0%, 6% { opacity: 0; transform: translateY(calc(var(--ce-drop) * -1)) scale(.98); }
+    42%, 100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  #charEntranceOv .ce-caption { opacity: 0; max-width: min(92vw, 460px); }
+  #charEntranceOv.playing .ce-caption { animation: ceCaption var(--ce-dur) ease both; }
+  @keyframes ceCaption {
+    0%, 57% { opacity: 0; transform: translateY(16px); }
+    76%, 100% { opacity: 1; transform: translateY(0); }
+  }
+  #charEntranceOv.ce-calm.playing .ce-caption { animation-name: ceCaptionCalm; }
+  @keyframes ceCaptionCalm {
+    0%, 34% { opacity: 0; transform: translateY(10px); }
+    58%, 100% { opacity: 1; transform: translateY(0); }
+  }
+  #charEntranceOv .ce-name {
+    margin: 0; padding-left: .18em; font-family: var(--serif); font-weight: 700;
+    font-size: clamp(38px, 11.5vw, 62px); line-height: 1.15; letter-spacing: .18em; color: #f6d492;
+    background: linear-gradient(100deg, #c7d2fe 0%, #f6d492 26%, #fff7dd 42%, #f6d492 54%, #f9a8d4 78%, #c7d2fe 100%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text; background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  @supports not ((background-clip: text) or (-webkit-background-clip: text)) {
+    #charEntranceOv .ce-name { background: none; -webkit-text-fill-color: #f6d492; }
+  }
+  #charEntranceOv .ce-line {
+    position: relative; width: min(186px, 60vw); height: 2px; margin: 14px auto 12px;
+    background: linear-gradient(90deg, transparent, var(--gold) 32%, #fff3d6 50%, var(--gold) 68%, transparent);
+    box-shadow: 0 0 14px rgba(232,196,118,.65);
+  }
+  #charEntranceOv .ce-line::after {
+    content: ""; position: absolute; left: 50%; top: 50%; width: 8px; height: 8px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    background: #fff3d6; box-shadow: 0 0 10px rgba(246,212,146,.9);
+  }
+  #charEntranceOv .ce-sub {
+    margin: 0; padding-left: .24em; font-family: var(--serif);
+    font-size: clamp(13px, 3.8vw, 16px); letter-spacing: .24em; color: #e9ddba;
+    text-shadow: 0 2px 14px rgba(2,0,12,.85); overflow-wrap: anywhere;
+  }
+  /* SKIP：スプラッシュ／カード演出と同じ佇まい・大きさ（52px以上） */
+  #charEntranceOv .ce-skip {
+    position: absolute; right: 16px; z-index: 6;
+    bottom: calc(16px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+    min-height: 52px; min-width: 112px; padding: 13px 20px; font-family: inherit;
+    font-size: 13px; font-weight: 800; letter-spacing: .14em; color: rgba(254,243,199,.92);
+    border: 1px solid rgba(251,191,36,.45); background: rgba(15,23,42,.62); border-radius: 999px;
+    cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+    animation: ceSkipIn .4s var(--ease-out) .15s both;
+  }
+  @keyframes ceSkipIn { from { opacity: 0; } to { opacity: 1; } }
+  #charEntranceOv .ce-skip:active { color: #fef3c7; border-color: rgba(251,191,36,.55); background: rgba(30,27,75,.65); }
+  #charEntranceOv.ce-leaving .ce-skip { pointer-events: none; }
+  @media (max-height: 560px) {
+    #charEntranceOv .ce-stage { gap: 10px; }
+    #charEntranceOv .ce-char { width: min(52vw, 220px, calc(44dvh * .8)); max-height: 44dvh; }
+    #charEntranceOv .ce-name { font-size: clamp(30px, 9vw, 42px); }
+    #charEntranceOv .ce-line { margin: 9px auto 8px; }
+  }
+  /* くっきり設定では粒子とカードの舞いを退かせ、名前を最優先する */
+  body.contrast-strong #charEntranceOv .ce-dust,
+  body.contrast-strong #charEntranceOv .ce-minis { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    #charEntranceOv, #charEntranceOv .ce-veil, #charEntranceOv .ce-pillar,
+    #charEntranceOv .ce-halo, #charEntranceOv .ce-ring, #charEntranceOv .ce-ring::after,
+    #charEntranceOv .ce-mini, #charEntranceOv .ce-dust span, #charEntranceOv .ce-char,
+    #charEntranceOv .ce-caption, #charEntranceOv .ce-skip { animation: none; transition: none; }
+  }
 </style>
 </head>
 <body>
@@ -3200,6 +3422,20 @@ if ('serviceWorker' in navigator) {
     }
   })();
   </script>
+<!-- ===== キャラ登場演出（共通レイヤー）：ヌメノス降臨など。配線は playCharacterEntrance ===== -->
+  <div id="charEntranceOv" role="dialog" aria-modal="true" aria-label="ヌメノス降臨中。タップするとスキップできます" aria-hidden="true" tabindex="-1">
+    <div class="ce-veil" aria-hidden="true"></div>
+    <div class="ce-pillar" aria-hidden="true"></div>
+    <div class="ce-halo" aria-hidden="true"></div>
+    <div class="ce-ring" aria-hidden="true"></div>
+    <div class="ce-minis" id="ceMinis" aria-hidden="true"></div>
+    <div class="ce-dust" id="ceDust" aria-hidden="true"></div>
+    <div class="ce-stage" aria-hidden="true">
+      <div class="ce-char"><span class="ce-fallback" id="ceFallback">✨</span><img id="ceCharImg" class="ce-img-hidden" alt="" width="512" height="640" decoding="async"></div>
+      <div class="ce-caption"><p class="ce-name" id="ceName">NUMENOS</p><div class="ce-line"></div><p class="ce-sub" id="ceSub">ヌメノス ― ナチュラルボーンヒーラー</p></div>
+    </div>
+    <button type="button" class="ce-skip" id="ceSkipBtn" aria-label="降臨演出をスキップ">SKIP&nbsp;≫</button>
+  </div>
 <div id="app">
   <!-- ===== TOP ===== -->
   <div id="topScreen">
@@ -20102,6 +20338,195 @@ function onRevealCalmChange() {
   }
 }
 
+/* ---------- キャラ登場演出（共通レイヤー） ----------
+   ヌメノス降臨をはじめ、ぬったん登場・ほうきまる登場・ヌメノス⇔ぬったん変身にも
+   kind を足して再利用できる土台。今回はヌメノス降臨（kind: 'numenos-descent'）のみ。
+   options: kind / imageSrc / fallbackEmoji / name / subtitle / ariaLabel /
+            durationMs（通常の総尺）/ calmDurationMs（控えめ時の総尺）/ fadeMs /
+            allowCalm（既存の控えめモードに連動するか）/
+            onFadeStart（フェードアウト開始時。ここで次の画面を用意する）/ onDone（完了時）
+   終了・スキップ・例外のいずれでもタイマーとリスナーを片付け、必ず onFadeStart→onDone を呼ぶ。
+   prefers-reduced-motion では演出を省略して即コールバックする。 */
+let charEntranceState = null;
+function playCharacterEntrance(options) {
+  options = options || {};
+  if (charEntranceState) return false; /* 演出中の二重タップ・再入ガード */
+  const ov = document.getElementById("charEntranceOv");
+  const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (!ov || reduced) {
+    try { if (options.onFadeStart) options.onFadeStart(); } catch (e) {}
+    try { if (options.onDone) options.onDone(); } catch (e) {}
+    return true;
+  }
+  const calm = options.allowCalm !== false &&
+    (typeof revealCalmEnabled === "function" && revealCalmEnabled());
+  const totalMs = calm ? (options.calmDurationMs || 1800) : (options.durationMs || 4200);
+  const fadeMs = options.fadeMs || (calm ? 320 : 500);
+  const fadeStartMs = Math.max(0, totalMs - fadeMs);
+  const state = {
+    timers: [], done: false, fading: false, faded: false, skipByPointer: false,
+    onKey: null, onPointer: null
+  };
+  charEntranceState = state;
+  function fireFadeStart() {
+    if (state.faded) return;
+    state.faded = true;
+    try { if (options.onFadeStart) options.onFadeStart(); } catch (e) {}
+  }
+  function cleanup() {
+    state.timers.forEach(t => clearTimeout(t));
+    state.timers = [];
+    if (state.onPointer) ov.removeEventListener("pointerdown", state.onPointer);
+    if (state.onKey) document.removeEventListener("keydown", state.onKey, true);
+    ov.className = "";
+    ov.setAttribute("aria-hidden", "true");
+    if (document.activeElement === ov) { try { ov.blur(); } catch (e) {} }
+    if (charEntranceState === state) charEntranceState = null;
+  }
+  function finish() {
+    if (state.done) return;
+    state.done = true;
+    fireFadeStart(); /* 念のため：フェード開始コールバック未発火ならここで必ず呼ぶ */
+    const swallowClick = state.skipByPointer;
+    cleanup();
+    if (swallowClick) {
+      /* スキップのタップが、消えたレイヤーの下のチャットへ click として抜けないようにする */
+      const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+      document.addEventListener("click", swallow, true);
+      setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+    }
+    try { if (options.onDone) options.onDone(); } catch (e) {}
+  }
+  function beginFade(fast) {
+    if (state.done || state.fading) return;
+    state.fading = true;
+    fireFadeStart(); /* レイヤーの下で次の画面（チャット）を用意し、隙間を作らない */
+    ov.classList.add("ce-leaving");
+    if (fast) ov.classList.add("ce-leaving-fast");
+    state.timers.push(setTimeout(finish, fast ? 200 : fadeMs + 40));
+  }
+  function skip() { beginFade(true); }
+  try {
+    /* 名前・肩書き・フォールバック絵文字・aria-label を kind ごとに差し替える */
+    const nameEl = document.getElementById("ceName");
+    const subEl = document.getElementById("ceSub");
+    const fbEl = document.getElementById("ceFallback");
+    if (nameEl) nameEl.textContent = options.name || "";
+    if (subEl) subEl.textContent = options.subtitle || "";
+    if (fbEl) fbEl.textContent = options.fallbackEmoji || "✨";
+    ov.setAttribute("aria-label", options.ariaLabel || "登場演出中。タップするとスキップできます");
+    /* 画像：失敗したら既存作法どおり除去し、絵文字と光だけで成立させる */
+    const img = document.getElementById("ceCharImg");
+    if (img) {
+      img.classList.add("ce-img-hidden");
+      img.onload = () => img.classList.remove("ce-img-hidden");
+      img.onerror = () => img.classList.add("ce-img-hidden");
+      if (options.imageSrc) img.src = options.imageSrc;
+      if (img.complete && img.naturalWidth > 0) img.classList.remove("ce-img-hidden");
+    }
+    /* 金箔カードのシルエット（CSS図形）：控えめ時は枚数を減らす */
+    const minisBox = document.getElementById("ceMinis");
+    if (minisBox) {
+      minisBox.innerHTML = "";
+      const presets = [
+        { x: -34, y: 16, w: 40, r: -14, dl: .30 }, { x: 30, y: 12, w: 34, r: 12, dl: .36 },
+        { x: -28, y: 58, w: 30, r: 10, dl: .42 }, { x: 33, y: 52, w: 44, r: -10, dl: .33 },
+        { x: -16, y: 8, w: 26, r: 18, dl: .48 }, { x: 18, y: 74, w: 30, r: -16, dl: .45 },
+        { x: -38, y: 78, w: 36, r: 8, dl: .38 }
+      ];
+      (calm ? presets.slice(0, 3) : presets).forEach(p => {
+        const m = document.createElement("div");
+        m.className = "ce-mini";
+        m.style.setProperty("--x", p.x + "vw");
+        m.style.setProperty("--y", p.y + "%");
+        m.style.setProperty("--w", p.w + "px");
+        m.style.setProperty("--r", p.r + "deg");
+        m.style.setProperty("--dl", String(p.dl));
+        minisBox.appendChild(m);
+      });
+    }
+    /* 星屑：控えめ時は量を減らす */
+    const dustBox = document.getElementById("ceDust");
+    if (dustBox) {
+      dustBox.innerHTML = "";
+      const dustCount = calm ? 8 : 18;
+      for (let i = 0; i < dustCount; i++) {
+        const s = document.createElement("span");
+        s.textContent = "✦";
+        s.style.left = (4 + Math.random() * 92).toFixed(1) + "%";
+        s.style.top = (6 + Math.random() * 86).toFixed(1) + "%";
+        s.style.fontSize = (8 + Math.random() * 8).toFixed(1) + "px";
+        s.style.setProperty("--dl", (0.28 + Math.random() * 0.32).toFixed(3));
+        s.style.setProperty("--dd", (0.35 + Math.random() * 0.2).toFixed(3));
+        dustBox.appendChild(s);
+      }
+    }
+    ov.style.setProperty("--ce-dur", totalMs + "ms");
+    ov.className = "open kind-" + (options.kind || "generic") + (calm ? " ce-calm" : "");
+    ov.setAttribute("aria-hidden", "false");
+    state.onPointer = () => { state.skipByPointer = true; skip(); };
+    ov.addEventListener("pointerdown", state.onPointer);
+    state.onKey = (e) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        skip();
+      }
+    };
+    document.addEventListener("keydown", state.onKey, true);
+    try { ov.focus({ preventScroll: true }); } catch (e) { try { ov.focus(); } catch (e2) {} }
+    /* 1フレーム置いてからアニメーション開始（暗転がトップ画面から始まるように） */
+    requestAnimationFrame(() => {
+      if (state.done || charEntranceState !== state) return;
+      ov.classList.add("playing");
+    });
+    state.timers.push(setTimeout(() => beginFade(false), fadeStartMs));
+    state.timers.push(setTimeout(finish, totalMs + 900)); /* 安全網：何があっても必ず進む */
+  } catch (e) {
+    finish(); /* JSエラー時も必ずチャットへ進む */
+  }
+  return true;
+}
+/* 最初のタップ（ユーザー操作）のうちに AudioContext の生成／resume だけ済ませる。
+   BGM・読み上げは開始しない（startGame 側が演出後に従来どおり開始する）。 */
+function primeEntranceAudio() {
+  try {
+    if (typeof audio !== "undefined" && audio) {
+      if (!audio.ctx && typeof audio.init === "function") audio.init();
+      if (typeof audio.resumeCtx === "function") audio.resumeCtx();
+    }
+  } catch (e) {}
+}
+/* ヌメノスモード選択時：降臨演出（通常約4.2秒／控えめ約1.8秒）→ チャット。
+   チャット開始はフェードアウト開始時にレイヤーの下で実行する。 */
+function startNumenosWithEntrance() {
+  if (charEntranceState) return; /* 演出中の二重タップ防止 */
+  primeEntranceAudio();
+  let started = false;
+  const startOnce = () => {
+    if (started) return;
+    started = true;
+    startGame("numenos");
+  };
+  try {
+    playCharacterEntrance({
+      kind: "numenos-descent",
+      imageSrc: "assets/characters/numenos.webp",
+      fallbackEmoji: "✨",
+      name: "NUMENOS",
+      subtitle: "ヌメノス ― ナチュラルボーンヒーラー",
+      ariaLabel: "ヌメノス降臨中。タップするとスキップできます",
+      durationMs: 4200,
+      calmDurationMs: 1800,
+      allowCalm: true,
+      onFadeStart: startOnce,
+      onDone: startOnce
+    });
+  } catch (e) {
+    startOnce();
+  }
+}
+
 /* ---------- 改善6件（第2弾）の初期化配線 ---------- */
 applyReadability();
 document.addEventListener("DOMContentLoaded", () => {
@@ -20677,7 +21102,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const statusToggleBtn = $('statusToggle');
   if (statusToggleBtn) statusToggleBtn.addEventListener('click', () => setHeaderCollapsed(!headerCollapsed));
 
-  $('startNumenos').addEventListener('click', () => startGame('numenos'));
+  $('startNumenos').addEventListener('click', () => startNumenosWithEntrance());
   $('startNu').addEventListener('click', () => startGame('nu'));
   const quickMenuTop = $('quickMenuTop');
   if (quickMenuTop) quickMenuTop.addEventListener('click', () => openQuickMode());
