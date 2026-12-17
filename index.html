@@ -3263,6 +3263,33 @@ if ('serviceWorker' in navigator) {
   @keyframes ceSkipIn { from { opacity: 0; } to { opacity: 1; } }
   #charEntranceOv .ce-skip:active { color: #fef3c7; border-color: rgba(251,191,36,.55); background: rgba(30,27,75,.65); }
   #charEntranceOv.ce-leaving .ce-skip { pointer-events: none; }
+  /* 動画版（豪華）：縦動画を全画面に収める（縦横比は崩さない）。
+     余白は暗転と同じ夜の宮殿色で埋め、動画の背景と馴染ませる。
+     読み込み中は暗転＋「降臨中」だけを見せ、再生が始まったら動画へ溶け込む。 */
+  #charEntranceOv .ce-video {
+    position: absolute; inset: 0; z-index: 1; display: none;
+    width: 100%; height: 100%; object-fit: contain; pointer-events: none;
+    opacity: 0; transition: opacity .35s ease; background: transparent;
+  }
+  #charEntranceOv .ce-video-wait {
+    position: absolute; left: 50%; top: 50%; z-index: 2; display: none;
+    transform: translate(-50%, -50%); pointer-events: none; white-space: nowrap;
+    font-family: var(--serif); font-size: clamp(15px, 4.4vw, 19px); letter-spacing: .34em;
+    padding-left: .34em; color: rgba(246,212,146,.92);
+    text-shadow: 0 0 18px rgba(246,212,146,.55), 0 2px 14px rgba(2,0,12,.85);
+  }
+  #charEntranceOv.ce-video-mode {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #251e63 0%, #130e36 46%, #04020f 100%);
+  }
+  #charEntranceOv.ce-video-mode .ce-veil, #charEntranceOv.ce-video-mode .ce-pillar,
+  #charEntranceOv.ce-video-mode .ce-halo, #charEntranceOv.ce-video-mode .ce-ring,
+  #charEntranceOv.ce-video-mode .ce-minis, #charEntranceOv.ce-video-mode .ce-dust,
+  #charEntranceOv.ce-video-mode .ce-stage { display: none; }
+  #charEntranceOv.ce-video-mode .ce-video { display: block; }
+  #charEntranceOv.ce-video-mode .ce-video-wait { display: block; animation: ceVideoWait 1.6s ease-in-out infinite; }
+  #charEntranceOv.ce-video-mode.ce-video-playing .ce-video { opacity: 1; }
+  #charEntranceOv.ce-video-mode.ce-video-playing .ce-video-wait { display: none; }
+  @keyframes ceVideoWait { 0%, 100% { opacity: .45; } 50% { opacity: 1; } }
   @media (max-height: 560px) {
     #charEntranceOv .ce-stage { gap: 10px; }
     #charEntranceOv .ce-char { width: min(52vw, 220px, calc(44dvh * .8)); max-height: 44dvh; }
@@ -3276,7 +3303,8 @@ if ('serviceWorker' in navigator) {
     #charEntranceOv, #charEntranceOv .ce-veil, #charEntranceOv .ce-pillar,
     #charEntranceOv .ce-halo, #charEntranceOv .ce-ring, #charEntranceOv .ce-ring::after,
     #charEntranceOv .ce-mini, #charEntranceOv .ce-dust span, #charEntranceOv .ce-char,
-    #charEntranceOv .ce-caption, #charEntranceOv .ce-skip { animation: none; transition: none; }
+    #charEntranceOv .ce-caption, #charEntranceOv .ce-skip,
+    #charEntranceOv .ce-video, #charEntranceOv .ce-video-wait { animation: none; transition: none; }
   }
 </style>
 </head>
@@ -3434,6 +3462,9 @@ if ('serviceWorker' in navigator) {
       <div class="ce-char"><span class="ce-fallback" id="ceFallback">✨</span><img id="ceCharImg" class="ce-img-hidden" alt="" width="512" height="640" decoding="async"></div>
       <div class="ce-caption"><p class="ce-name" id="ceName">NUMENOS</p><div class="ce-line"></div><p class="ce-sub" id="ceSub">ヌメノス ― ナチュラルボーンヒーラー</p></div>
     </div>
+    <!-- 動画版（豪華）：src は再生時に JS が kind ごとに差し込む。音声は常にミュート -->
+    <video class="ce-video" id="ceVideo" muted playsinline webkit-playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
+    <div class="ce-video-wait" aria-hidden="true">✦ 降臨中 ✦</div>
     <button type="button" class="ce-skip" id="ceSkipBtn" aria-label="降臨演出をスキップ">SKIP&nbsp;≫</button>
   </div>
 <div id="app">
@@ -4035,6 +4066,16 @@ if ('serviceWorker' in navigator) {
         <label><input type="radio" name="revealCalm" value="calm" /><span>控えめモード</span></label>
       </div>
       <p class="gemini-model-note" id="revealCalmNote" role="status"></p>
+    </div>
+    <div class="gemini-model-box" id="entranceModeBox">
+      <p class="gm-title">✨ 降臨アニメーション</p>
+      <p class="gemini-usage-text">ヌメノスモードを選んだ時の登場演出を選べます。「動画（豪華）」は約5秒の降臨動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのままチャットへ進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
+      <div class="readability-opts" role="radiogroup" aria-label="降臨アニメーション">
+        <label><input type="radio" name="entranceMode" value="video" checked /><span>動画（豪華）</span></label>
+        <label><input type="radio" name="entranceMode" value="light" /><span>軽量（アプリ内）</span></label>
+        <label><input type="radio" name="entranceMode" value="none" /><span>なし</span></label>
+      </div>
+      <p class="gemini-model-note" id="entranceModeNote" role="status"></p>
     </div>
     <button class="btn-main gemini-test-btn" id="geminiTestBtn" type="button">🔍 接続テスト</button>
     <p class="gemini-test-result" id="geminiTestResult" role="status"></p>
@@ -20338,6 +20379,40 @@ function onRevealCalmChange() {
   }
 }
 
+/* ---------- 降臨アニメーションの選択（動画／軽量／なし） ----------
+   初期値は動画（豪華）。保存は新規の独立キー（既存の保存データ形式には触れない）。
+   優先順位：端末の prefers-reduced-motion（省略）＞ この設定。
+   既存の控えめモードは軽量版の中で連動する（短く弱い演出になる）。 */
+const ENTRANCE_MODE_KEY = "numenos_entrance_mode_v1";
+function entranceMode() {
+  try {
+    const v = localStorage.getItem(ENTRANCE_MODE_KEY);
+    return (v === "light" || v === "none") ? v : "video";
+  } catch (e) { return "video"; }
+}
+function setEntranceMode(v) {
+  try { localStorage.setItem(ENTRANCE_MODE_KEY, v); return true; } catch (e) { return false; }
+}
+function renderEntranceModeSettings() {
+  const m = entranceMode();
+  document.querySelectorAll('input[name="entranceMode"]').forEach(r => { r.checked = r.value === m; });
+}
+function onEntranceModeChange() {
+  const el = document.querySelector('input[name="entranceMode"]:checked');
+  const m = el && (el.value === "light" || el.value === "none") ? el.value : "video";
+  const ok = setEntranceMode(m);
+  const note = $("entranceModeNote");
+  if (note) {
+    note.textContent = ok
+      ? (m === "video"
+        ? "✅ 動画（豪華）に設定し、この端末に保存しました。次にヌメノスモードを選ぶと降臨動画が流れます。"
+        : m === "light"
+          ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。次にヌメノスモードを選ぶと短い演出になります。"
+          : "✅ なしに設定し、この端末に保存しました。次にヌメノスモードを選ぶと演出なしでチャットへ進みます。")
+      : "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
+  }
+}
+
 /* ---------- キャラ登場演出（共通レイヤー） ----------
    ヌメノス降臨をはじめ、ぬったん登場・ほうきまる登場・ヌメノス⇔ぬったん変身にも
    kind を足して再利用できる土台。今回はヌメノス降臨（kind: 'numenos-descent'）のみ。
@@ -20487,6 +20562,159 @@ function playCharacterEntrance(options) {
   }
   return true;
 }
+/* ---------- 登場演出の振り分け（動画／軽量／なし） ----------
+   kind ごとに動画パスと軽量演出の内容を持てる共通の表。
+   ぬったん登場・ほうきまる登場・変身も、ここに kind を1件足すだけで
+   同じ選択方式（設定・スキップ・フォールバック）に乗る。 */
+const CHARACTER_ENTRANCES = {
+  "numenos-descent": {
+    ariaLabel: "ヌメノス降臨中。タップするとスキップできます",
+    videoSrc: "assets/video/numenos-descent.mp4",
+    light: {
+      imageSrc: "assets/characters/numenos.webp",
+      fallbackEmoji: "✨",
+      name: "NUMENOS",
+      subtitle: "ヌメノス ― ナチュラルボーンヒーラー",
+      durationMs: 4200,
+      calmDurationMs: 1800,
+      allowCalm: true
+    }
+  }
+  /* 将来の追加例：
+     "nuttan-entrance":     { ariaLabel: "…", videoSrc: "assets/video/nuttan-entrance.mp4", light: { … } },
+     "houkimaru-entrance":  { ariaLabel: "…", videoSrc: "assets/video/houkimaru-entrance.mp4", light: { … } },
+     "transform-to-nuttan": { ariaLabel: "…", videoSrc: "assets/video/transform-to-nuttan.mp4", light: { … } } */
+};
+let videoEntranceState = null;
+function entranceReducedMotion() {
+  try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
+  catch (e) { return false; }
+}
+/* 設定と端末の動き設定に従って、動画／軽量／省略のどれで出すかを決める。
+   callbacks: onFadeStart（フェードアウト開始時。ここで次の画面を用意する）/ onDone（完了時）。
+   どの経路でも必ず onFadeStart→onDone の順で呼ばれる。 */
+function playEntrance(kind, callbacks) {
+  callbacks = callbacks || {};
+  const def = CHARACTER_ENTRANCES[kind];
+  const fireBoth = () => {
+    try { if (callbacks.onFadeStart) callbacks.onFadeStart(); } catch (e) {}
+    try { if (callbacks.onDone) callbacks.onDone(); } catch (e) {}
+  };
+  /* 「なし」・動きを減らす設定・未定義kind は演出なしで即次へ */
+  if (!def || entranceMode() === "none" || entranceReducedMotion()) { fireBoth(); return true; }
+  if (charEntranceState || videoEntranceState) return false; /* 演出中の再入ガード */
+  const lightOpts = Object.assign({}, def.light, {
+    kind: kind,
+    ariaLabel: def.ariaLabel,
+    onFadeStart: callbacks.onFadeStart,
+    onDone: callbacks.onDone
+  });
+  if (entranceMode() === "video" && def.videoSrc) {
+    /* 動画が読み込めなければ軽量版へフォールバックする */
+    return playVideoEntrance(kind, def, callbacks, () => playCharacterEntrance(lightOpts));
+  }
+  return playCharacterEntrance(lightOpts);
+}
+/* 動画版の再生：全画面・ミュート・タップ／SKIPで即スキップ。
+   再生が始まる前に読み込み失敗・時間切れ（2.5秒）・再生拒否が起きたら fallback（軽量版）へ。
+   再生が始まった後の異常・安全タイマーでは、軽量版をやり直さずチャットへ進む。
+   挨拶・天気・読み上げ・BGM は onFadeStart（＝演出終了のフェード開始）まで始まらない。 */
+function playVideoEntrance(kind, def, callbacks, fallback) {
+  const ov = document.getElementById("charEntranceOv");
+  const video = document.getElementById("ceVideo");
+  if (!ov || !video) { fallback(); return true; }
+  const state = {
+    timers: [], listeners: [], done: false, fading: false, faded: false,
+    playing: false, skipByPointer: false, onPointer: null, onKey: null
+  };
+  videoEntranceState = state;
+  function on(el, ev, fn) { el.addEventListener(ev, fn); state.listeners.push([el, ev, fn]); }
+  function fireFadeStart() {
+    if (state.faded) return;
+    state.faded = true;
+    try { if (callbacks.onFadeStart) callbacks.onFadeStart(); } catch (e) {}
+  }
+  function cleanup() {
+    state.timers.forEach(t => clearTimeout(t));
+    state.timers = [];
+    state.listeners.forEach(pair => pair[0].removeEventListener(pair[1], pair[2]));
+    state.listeners = [];
+    if (state.onPointer) ov.removeEventListener("pointerdown", state.onPointer);
+    if (state.onKey) document.removeEventListener("keydown", state.onKey, true);
+    try { video.pause(); } catch (e) {}
+    ov.className = "";
+    ov.setAttribute("aria-hidden", "true");
+    if (document.activeElement === ov) { try { ov.blur(); } catch (e) {} }
+    if (videoEntranceState === state) videoEntranceState = null;
+  }
+  function finish() {
+    if (state.done) return;
+    state.done = true;
+    fireFadeStart(); /* 念のため：フェード開始コールバック未発火ならここで必ず呼ぶ */
+    const swallowClick = state.skipByPointer;
+    cleanup();
+    if (swallowClick) {
+      /* スキップのタップが、消えたレイヤーの下のチャットへ click として抜けないようにする */
+      const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+      document.addEventListener("click", swallow, true);
+      setTimeout(() => document.removeEventListener("click", swallow, true), 400);
+    }
+    try { if (callbacks.onDone) callbacks.onDone(); } catch (e) {}
+  }
+  function beginFade(fast) {
+    if (state.done || state.fading) return;
+    state.fading = true;
+    fireFadeStart(); /* レイヤーの下で次の画面（チャット）を用意し、隙間を作らない */
+    ov.classList.add("ce-leaving");
+    if (fast) ov.classList.add("ce-leaving-fast");
+    state.timers.push(setTimeout(finish, fast ? 200 : 540));
+  }
+  function failToLight() {
+    /* スキップ済み・再生開始後は軽量版をやり直さない */
+    if (state.done || state.fading || state.playing) return;
+    state.done = true;
+    cleanup();
+    fallback();
+  }
+  try {
+    ov.setAttribute("aria-label", def.ariaLabel || "登場演出中。タップするとスキップできます");
+    ov.className = "open kind-" + kind + " ce-video-mode";
+    ov.setAttribute("aria-hidden", "false");
+    /* 音声はBGM・読み上げと衝突しないよう常にミュート */
+    video.muted = true;
+    video.defaultMuted = true;
+    video.playsInline = true;
+    on(video, "playing", () => {
+      if (state.done) return;
+      state.playing = true;
+      ov.classList.add("ce-video-playing");
+    });
+    on(video, "ended", () => beginFade(false));
+    on(video, "error", () => { if (state.playing) beginFade(true); else failToLight(); });
+    state.onPointer = () => { state.skipByPointer = true; beginFade(true); };
+    ov.addEventListener("pointerdown", state.onPointer);
+    state.onKey = (e) => {
+      if (e.key === "Escape" || e.key === "Enter") {
+        e.preventDefault();
+        e.stopPropagation();
+        beginFade(true);
+      }
+    };
+    document.addEventListener("keydown", state.onKey, true);
+    try { ov.focus({ preventScroll: true }); } catch (e) { try { ov.focus(); } catch (e2) {} }
+    /* 読み込み待ちで固まらない：2.5秒で再生が始まらなければ軽量版へ */
+    state.timers.push(setTimeout(failToLight, 2500));
+    /* 安全網：途中停止など何があっても必ずチャットへ進む */
+    state.timers.push(setTimeout(() => beginFade(false), 9500));
+    if (video.getAttribute("src") !== def.videoSrc) video.src = def.videoSrc;
+    try { video.currentTime = 0; } catch (e) {}
+    const p = video.play();
+    if (p && typeof p.catch === "function") p.catch(() => failToLight());
+  } catch (e) {
+    failToLight(); /* JSエラー時も軽量版（それも無理ならチャット）へ進む */
+  }
+  return true;
+}
 /* 最初のタップ（ユーザー操作）のうちに AudioContext の生成／resume だけ済ませる。
    BGM・読み上げは開始しない（startGame 側が演出後に従来どおり開始する）。 */
 function primeEntranceAudio() {
@@ -20497,10 +20725,10 @@ function primeEntranceAudio() {
     }
   } catch (e) {}
 }
-/* ヌメノスモード選択時：降臨演出（通常約4.2秒／控えめ約1.8秒）→ チャット。
+/* ヌメノスモード選択時：降臨演出（動画／軽量／なしを設定で選択）→ チャット。
    チャット開始はフェードアウト開始時にレイヤーの下で実行する。 */
 function startNumenosWithEntrance() {
-  if (charEntranceState) return; /* 演出中の二重タップ防止 */
+  if (charEntranceState || videoEntranceState) return; /* 演出中の二重タップ防止 */
   primeEntranceAudio();
   let started = false;
   const startOnce = () => {
@@ -20509,19 +20737,7 @@ function startNumenosWithEntrance() {
     startGame("numenos");
   };
   try {
-    playCharacterEntrance({
-      kind: "numenos-descent",
-      imageSrc: "assets/characters/numenos.webp",
-      fallbackEmoji: "✨",
-      name: "NUMENOS",
-      subtitle: "ヌメノス ― ナチュラルボーンヒーラー",
-      ariaLabel: "ヌメノス降臨中。タップするとスキップできます",
-      durationMs: 4200,
-      calmDurationMs: 1800,
-      allowCalm: true,
-      onFadeStart: startOnce,
-      onDone: startOnce
-    });
+    playEntrance("numenos-descent", { onFadeStart: startOnce, onDone: startOnce });
   } catch (e) {
     startOnce();
   }
@@ -20542,6 +20758,10 @@ r.addEventListener("change", onReadabilityChange);
 renderRevealCalmSettings();
 document.querySelectorAll('input[name="revealCalm"]').forEach(r => {
 r.addEventListener("change", onRevealCalmChange);
+});
+renderEntranceModeSettings();
+document.querySelectorAll('input[name="entranceMode"]').forEach(r => {
+r.addEventListener("change", onEntranceModeChange);
 });
 
 const diaryTop = $("diaryTopBtn");
