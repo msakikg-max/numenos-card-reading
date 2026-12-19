@@ -3076,12 +3076,22 @@ if ('serviceWorker' in navigator) {
   #charEntranceOv.ce-leaving-fast { transition-duration: .18s; }
   #charEntranceOv.ce-calm { --ce-drop: 12dvh; --ce-light: .45; }
   #charEntranceOv.kind-numenos-descent { --ce-accent: #f6d492; --ce-accent2: #a78bfa; }
+  #charEntranceOv.kind-nuttan-entrance, #charEntranceOv.kind-numenos-to-nuttan { --ce-accent: #f9a8d4; --ce-accent2: #db2777; }
+  #charEntranceOv.kind-nuttan-to-numenos { --ce-accent: #f6d492; --ce-accent2: #a78bfa; }
+  #charEntranceOv.kind-houkimaru-entrance { --ce-accent: #bef264; --ce-accent2: #65a30d; }
   /* 暗転：トップ画面から夜の宮殿へ沈む */
   #charEntranceOv .ce-veil {
     position: absolute; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(ellipse 95% 75% at 50% 40%, #251e63 0%, #130e36 46%, #04020f 100%);
   }
   #charEntranceOv.playing .ce-veil { animation: ceVeil var(--ce-dur) ease both; }
+  /* kind別の暗転の色味：ぬったん＝桃紫の祝祭／ほうきまる＝葉っぱの緑の夜 */
+  #charEntranceOv.kind-nuttan-entrance .ce-veil, #charEntranceOv.kind-numenos-to-nuttan .ce-veil {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #4a1030 0%, #2a0a24 46%, #0d0210 100%);
+  }
+  #charEntranceOv.kind-houkimaru-entrance .ce-veil {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #1d3312 0%, #101f0c 46%, #040a02 100%);
+  }
   @keyframes ceVeil { 0% { opacity: 0; } 12%, 100% { opacity: 1; } }
   /* 金色の光の柱 */
   #charEntranceOv .ce-pillar {
@@ -3160,7 +3170,7 @@ if ('serviceWorker' in navigator) {
   #charEntranceOv .ce-dust { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
   #charEntranceOv .ce-dust span {
     position: absolute; line-height: 1; opacity: 0; will-change: transform, opacity;
-    color: #f6d492; text-shadow: 0 0 10px rgba(246,212,146,.95), 0 0 22px rgba(246,212,146,.5);
+    color: var(--ce-accent); text-shadow: 0 0 10px var(--ce-accent), 0 0 22px var(--ce-accent2);
   }
   #charEntranceOv.playing .ce-dust span {
     animation: ceDust calc(var(--ce-dur) * var(--dd, .45)) ease-out both;
@@ -3280,6 +3290,12 @@ if ('serviceWorker' in navigator) {
   }
   #charEntranceOv.ce-video-mode {
     background: radial-gradient(ellipse 95% 75% at 50% 40%, #251e63 0%, #130e36 46%, #04020f 100%);
+  }
+  #charEntranceOv.ce-video-mode.kind-nuttan-entrance, #charEntranceOv.ce-video-mode.kind-numenos-to-nuttan {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #4a1030 0%, #2a0a24 46%, #0d0210 100%);
+  }
+  #charEntranceOv.ce-video-mode.kind-houkimaru-entrance {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #1d3312 0%, #101f0c 46%, #040a02 100%);
   }
   #charEntranceOv.ce-video-mode .ce-veil, #charEntranceOv.ce-video-mode .ce-pillar,
   #charEntranceOv.ce-video-mode .ce-halo, #charEntranceOv.ce-video-mode .ce-ring,
@@ -3464,7 +3480,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <!-- 動画版（豪華）：src は再生時に JS が kind ごとに差し込む。音声は常にミュート -->
     <video class="ce-video" id="ceVideo" muted playsinline webkit-playsinline preload="none" disablepictureinpicture aria-hidden="true" tabindex="-1"></video>
-    <div class="ce-video-wait" aria-hidden="true">✦ 降臨中 ✦</div>
+    <div class="ce-video-wait" id="ceVideoWait" aria-hidden="true">✦ 降臨中 ✦</div>
     <button type="button" class="ce-skip" id="ceSkipBtn" aria-label="降臨演出をスキップ">SKIP&nbsp;≫</button>
   </div>
 <div id="app">
@@ -3973,7 +3989,7 @@ if ('serviceWorker' in navigator) {
   <div class="overlay" id="guideOv" style="background:rgba(9,12,30,.98);z-index:80">
     <div class="ov-head"><h2 style="color:#c4b5fd;font-size:18px">❓ 遊び方</h2><button class="ov-close" data-close="guideOv">✕</button></div>
     <div class="guide-item"><span class="gi-icon">🔮</span><div><h3>2つのモードとタロットの占い方</h3><p>「✨ NUMENOSモード（フル）」はペルソナとチャットしながら、タロットの長文リーディング（今日＋7日間）を楽しむモードです。「🔮 カード速引きモード」はチャットなしで、カードと短い意味だけをサッと確認するモードで、トップ画面のメニュー「🔮 カード速引き」やチャット画面上部の「⚡ カード速引き」から開けます。デッキ・テーマの選択と「今日の1枚」は、各モードの画面の中で行います。カードを引けるのはNUMENOSモードとカード速引きモードで、引いたカードは「図鑑・履歴」に残ります。ぬったんモードはカードリーディングに飽きてしまった姿なので、カードを引く機能はなく、チャットとゲーム中心です。「今日の1枚」は日付で決まる今日だけのカード（何回開いても同じ）。「3枚スプレッド」は過去・現在・未来を読み解きます。デッキはボイジャー（78枚）／ルノルマン（36枚・組み合わせ読み）／カモワン版マルセイユ（78枚・向きと視線で読む）の3種から選べ、「今日の1枚」・履歴・図鑑はデッキごとに分かれて記録されます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。モード選択時の登場、切替時の変身、ほうきまる乱入時の登場には演出が流れます（タップやSKIPで省略でき、「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／軽量／なしを選べます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び（SASUKE 4関門）</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」からSASUKE 4関門・検問・アミダ・毛図鑑で遊べます。第1関門「⛰️ 反り立つ壁」は難易度4段階（初級／中級／上級／宇宙級、カーソル速度と黄色ゾーンの幅が変わります）で、走って壁を登るアニメーション付き。クリアすると第2関門「🐟 サーモンラダー」（ステージ制で段数が増え、黄信号のフェイントあり、赤信号タップで沼落ち）が解放され、クリアで第3関門「🧗 クリフハンガー」（指の力ゲージを見ながら緑ゾーンでタップして横移動）、クリアで第4関門「🪢 綱登り（ファイナル）」（ひたすらタップのみ、10秒で20m）が解放されます。綱登りクリアで完全制覇です。連続クリア記録・自己ベスト・解放状況は保存され、画面上部の「ステータスを開く」内の進捗バーと「ぬったんの記録」で確認できます。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」「クリフハンガー」「綱登り」と話しかけても遊べます（カードリーディングはしません）。かんちょ〜は時々だけ起こるレアイベントになりました。人権検問・アミダ・毛図鑑も、関門と同じ水準の見た目になりました（検問ゲートのスキャン演出、アミダの玉が辿る軌跡、毛の採取棚と進捗バー。ぬったん👑とほうきまるが見守ります。判定・賞・記録の仕組みは従来どおりです）。新ゲーム「🍩 もんまりキャッチ」は、ほうきまるが投げるおやつをドラッグ／左右タップで籠を動かしてキャッチする30秒ゲームです（スコア・コンボ・自己ベスト保存、デイリーミッションと実績にも連携）。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>今日の機嫌・デイリーミッション・実績</h3><p>ぬったんの機嫌は日替わりで「絶好調／普通／眠い／空腹／ご機嫌ななめ」のどれかになり、挨拶・献上リアクション・ゲーム開始時のセリフに影響します（「ステータスを開く」内の進捗バーと記録画面で確認できます）。デイリーミッションは日替わりのお題3つ（献上3回、じゃんけんで1勝、壁を1回クリア、お散歩1回など）で、1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5です。進捗は保存され、日付が変わるとお題が更新されます。「ぬったんの記録」には実績バッジ（壁10回クリア、じゃんけん5連勝、完全制覇、献上100回など）と現在の称号も表示されます。解放状況・記録・ミッション・実績はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。</p></div></div>
@@ -4069,7 +4085,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="gemini-model-box" id="entranceModeBox">
       <p class="gm-title">✨ 降臨アニメーション</p>
-      <p class="gemini-usage-text">ヌメノスモードを選んだ時の登場演出を選べます。「動画（豪華）」は約5秒の降臨動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのままチャットへ進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
+      <p class="gemini-usage-text">ヌメノス／ぬったんモードを選んだ時の登場演出、モード切替時の変身演出、ほうきまる乱入時の登場演出をまとめて選べます。「動画（豪華）」は約5秒の動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのまま進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
       <div class="readability-opts" role="radiogroup" aria-label="降臨アニメーション">
         <label><input type="radio" name="entranceMode" value="video" checked /><span>動画（豪華）</span></label>
         <label><input type="radio" name="entranceMode" value="light" /><span>軽量（アプリ内）</span></label>
@@ -11171,7 +11187,12 @@ gainHoukimaruBond(2 + houkimaruKindBonus(actualText), "乱入中の会話", { no
   const randEvent = Math.random();
   if (randEvent < 0.25) {
      if (S.persona === "nu" && S.houkimaruTurnsLeft === 0) {
-triggerHoukimaruIntrusion();
+/* ほうきまる登場演出（動画／軽量／なしを設定で選択）。乱入のセリフ・手土産・
+   読み上げは演出のフェード開始時に出し、返信生成も演出終了後に回して
+   会話の順序を壊さない。タップ／SKIPで即スキップできる */
+S.busy = true; renderHeader(); renderMsgs();
+await playEntranceAsync("houkimaru-entrance", () => triggerHoukimaruIntrusion());
+S.busy = false; renderHeader(); renderMsgs();
 } else {
 const ev = walkEvent();
 pushMsg('system', ev.text);
@@ -11197,15 +11218,23 @@ missionProgress('walk', 1);
     if (!S.isAirConOn && isHarshSeason()) nuDelta += 10;
     const nextNu = S.nuBar + nuDelta;
     if (nextNu >= 100) {
-      S.persona = "nu"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
-      if (S.bgmOn) audio.setMode('nu');
-      renderHeader();
-      if (typeof animateScreenEnter === 'function') animateScreenEnter();
-      setTimeout(() => {
-         pushMsg('system', "【システム：NUMENOSのエネルギーが飽和し、ぬったんが強制降臨しただぬ！】");
-pushMsg('ai', "「ちゃんとするの飽きただぬ！おみまいするだぬ！💭(ぷす)。ありがとうは？」");
-setTimeout(() => maybeSeasonalCelebration(), 900);
-      }, 800);
+      /* ヌメノス→ぬったん変身演出。切替・BGM・セリフ・読み上げは演出の
+         フェード開始時にまとめて行う（演出なし設定時は従来どおり800ms後） */
+      const willPlay = entranceWillPlay("numenos-to-nuttan");
+      S.busy = true; renderHeader(); renderMsgs();
+      await playEntranceAsync("numenos-to-nuttan", () => {
+        S.persona = "nu"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
+        if (S.bgmOn) audio.setMode('nu');
+        renderHeader();
+        if (typeof animateScreenEnter === 'function') animateScreenEnter();
+        const announce = () => {
+           pushMsg('system', "【システム：NUMENOSのエネルギーが飽和し、ぬったんが強制降臨しただぬ！】");
+  pushMsg('ai', "「ちゃんとするの飽きただぬ！おみまいするだぬ！💭(ぷす)。ありがとうは？」");
+  setTimeout(() => maybeSeasonalCelebration(), 900);
+        };
+        if (willPlay) announce(); else setTimeout(announce, 800);
+      });
+      S.busy = false; renderHeader(); renderMsgs();
       return;
     }
     S.nuBar = nextNu; renderHeader();
@@ -11220,11 +11249,17 @@ setTimeout(() => maybeSeasonalCelebration(), 900);
     }
     /* ありがとう → 浄化復帰 */
     if (actualText.includes("ありがとう")) {
-      S.persona = "numenos"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
-      if (S.bgmOn) audio.setMode('numenos');
-      renderHeader();
-      if (typeof animateScreenEnter === 'function') animateScreenEnter();
-      pushMsg('system', "✨「ありがとう」の言霊によりぬったんの魂が浄化され、ヌメノスが還ってきました。");
+      /* ぬったん→ヌメノス変身演出。切替・BGM・告知は演出のフェード開始時に行い、
+         この後の返信生成・読み上げは演出終了後に回す */
+      S.busy = true; renderHeader(); renderMsgs();
+      await playEntranceAsync("nuttan-to-numenos", () => {
+        S.persona = "numenos"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
+        if (S.bgmOn) audio.setMode('numenos');
+        renderHeader();
+        if (typeof animateScreenEnter === 'function') animateScreenEnter();
+        pushMsg('system', "✨「ありがとう」の言霊によりぬったんの魂が浄化され、ヌメノスが還ってきました。");
+      });
+      S.busy = false; renderHeader(); renderMsgs();
     } else {
       S.nuttanTurnCount += 1;
       /* ③バランス調整：かんちょ〜はレアイベント化。通常10%／深夜20%まで、100%確定は廃止（演出・回避ゲーム自体は維持） */
@@ -20405,17 +20440,17 @@ function onEntranceModeChange() {
   if (note) {
     note.textContent = ok
       ? (m === "video"
-        ? "✅ 動画（豪華）に設定し、この端末に保存しました。次にヌメノスモードを選ぶと降臨動画が流れます。"
+        ? "✅ 動画（豪華）に設定し、この端末に保存しました。登場・変身・ほうきまる乱入で動画が流れます。"
         : m === "light"
-          ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。次にヌメノスモードを選ぶと短い演出になります。"
-          : "✅ なしに設定し、この端末に保存しました。次にヌメノスモードを選ぶと演出なしでチャットへ進みます。")
+          ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。登場・変身・ほうきまる乱入は短い演出になります。"
+          : "✅ なしに設定し、この端末に保存しました。登場・変身・ほうきまる乱入の演出なしでそのまま進みます。")
       : "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
   }
 }
 
 /* ---------- キャラ登場演出（共通レイヤー） ----------
-   ヌメノス降臨をはじめ、ぬったん登場・ほうきまる登場・ヌメノス⇔ぬったん変身にも
-   kind を足して再利用できる土台。今回はヌメノス降臨（kind: 'numenos-descent'）のみ。
+   ヌメノス降臨・ぬったん登場・ほうきまる登場・ヌメノス⇔ぬったん変身の
+   全kindがこの共通レイヤーを使う（定義は CHARACTER_ENTRANCES）。
    options: kind / imageSrc / fallbackEmoji / name / subtitle / ariaLabel /
             durationMs（通常の総尺）/ calmDurationMs（控えめ時の総尺）/ fadeMs /
             allowCalm（既存の控えめモードに連動するか）/
@@ -20490,6 +20525,8 @@ function playCharacterEntrance(options) {
     if (subEl) subEl.textContent = options.subtitle || "";
     if (fbEl) fbEl.textContent = options.fallbackEmoji || "✨";
     ov.setAttribute("aria-label", options.ariaLabel || "登場演出中。タップするとスキップできます");
+    const skipBtn = document.getElementById("ceSkipBtn");
+    if (skipBtn) skipBtn.setAttribute("aria-label", options.skipLabel || "登場演出をスキップ");
     /* 画像：失敗したら既存作法どおり除去し、絵文字と光だけで成立させる */
     const img = document.getElementById("ceCharImg");
     if (img) {
@@ -20563,12 +20600,15 @@ function playCharacterEntrance(options) {
   return true;
 }
 /* ---------- 登場演出の振り分け（動画／軽量／なし） ----------
-   kind ごとに動画パスと軽量演出の内容を持てる共通の表。
-   ぬったん登場・ほうきまる登場・変身も、ここに kind を1件足すだけで
-   同じ選択方式（設定・スキップ・フォールバック）に乗る。 */
+   kind ごとに動画パスと軽量演出の内容を持つ共通の表。
+   全kindが同じ選択方式（設定・スキップ・フォールバック）に乗る。
+   動画は assets/video/ 配下の相対パス参照のみ（未配置の間は軽量版へ落ちる）。
+   会話途中の変身・乱入は軽量版の尺を短めにして流れを止めすぎない。 */
 const CHARACTER_ENTRANCES = {
   "numenos-descent": {
     ariaLabel: "ヌメノス降臨中。タップするとスキップできます",
+    skipLabel: "降臨演出をスキップ",
+    waitText: "✦ 降臨中 ✦",
     videoSrc: "assets/video/numenos-descent.mp4",
     light: {
       imageSrc: "assets/characters/numenos.webp",
@@ -20579,11 +20619,67 @@ const CHARACTER_ENTRANCES = {
       calmDurationMs: 1800,
       allowCalm: true
     }
+  },
+  "nuttan-entrance": {
+    ariaLabel: "ぬったん登場中。タップするとスキップできます",
+    skipLabel: "登場演出をスキップ",
+    waitText: "✦ おぴめ様 登場中 ✦",
+    videoSrc: "assets/video/nuttan-entrance.mp4",
+    light: {
+      imageSrc: "assets/characters/nuttan.webp",
+      fallbackEmoji: "👸",
+      name: "おぴめ様",
+      subtitle: "ぬったん ― 姫君、降臨だぬ",
+      durationMs: 3800,
+      calmDurationMs: 1700,
+      allowCalm: true
+    }
+  },
+  "numenos-to-nuttan": {
+    ariaLabel: "ヌメノスからぬったんへ変身中。タップするとスキップできます",
+    skipLabel: "変身演出をスキップ",
+    waitText: "✦ 変身中 ✦",
+    videoSrc: "assets/video/numenos-to-nuttan.mp4",
+    light: {
+      imageSrc: "assets/characters/nuttan.webp",
+      fallbackEmoji: "👸",
+      name: "おぴめ様",
+      subtitle: "ヌメノスから変身 ― ぬったんだぬ",
+      durationMs: 3000,
+      calmDurationMs: 1500,
+      allowCalm: true
+    }
+  },
+  "nuttan-to-numenos": {
+    ariaLabel: "ぬったんからヌメノスへ変身中。タップするとスキップできます",
+    skipLabel: "変身演出をスキップ",
+    waitText: "✦ 変身中 ✦",
+    videoSrc: "assets/video/nuttan-to-numenos.mp4",
+    light: {
+      imageSrc: "assets/characters/numenos.webp",
+      fallbackEmoji: "✨",
+      name: "NUMENOS",
+      subtitle: "浄化 ― ヌメノス、還帰",
+      durationMs: 3000,
+      calmDurationMs: 1500,
+      allowCalm: true
+    }
+  },
+  "houkimaru-entrance": {
+    ariaLabel: "ほうきまる乱入中。タップするとスキップできます",
+    skipLabel: "乱入演出をスキップ",
+    waitText: "✦ ほうきまる 乱入中 ✦",
+    videoSrc: "assets/video/houkimalu-entrance.mp4",
+    light: {
+      imageSrc: "assets/characters/hokimaru.webp",
+      fallbackEmoji: "🦝",
+      name: "ほうきまる",
+      subtitle: "手下の狸 ― 乱入ポン！",
+      durationMs: 2600,
+      calmDurationMs: 1400,
+      allowCalm: true
+    }
   }
-  /* 将来の追加例：
-     "nuttan-entrance":     { ariaLabel: "…", videoSrc: "assets/video/nuttan-entrance.mp4", light: { … } },
-     "houkimaru-entrance":  { ariaLabel: "…", videoSrc: "assets/video/houkimaru-entrance.mp4", light: { … } },
-     "transform-to-nuttan": { ariaLabel: "…", videoSrc: "assets/video/transform-to-nuttan.mp4", light: { … } } */
 };
 let videoEntranceState = null;
 function entranceReducedMotion() {
@@ -20606,6 +20702,7 @@ function playEntrance(kind, callbacks) {
   const lightOpts = Object.assign({}, def.light, {
     kind: kind,
     ariaLabel: def.ariaLabel,
+    skipLabel: def.skipLabel,
     onFadeStart: callbacks.onFadeStart,
     onDone: callbacks.onDone
   });
@@ -20614,6 +20711,29 @@ function playEntrance(kind, callbacks) {
     return playVideoEntrance(kind, def, callbacks, () => playCharacterEntrance(lightOpts));
   }
   return playCharacterEntrance(lightOpts);
+}
+/* このkindの演出が実際に表示されるか（「なし」・動きを減らす設定では表示されない） */
+function entranceWillPlay(kind) {
+  return !!CHARACTER_ENTRANCES[kind] && entranceMode() !== "none" && !entranceReducedMotion();
+}
+/* 会話途中の演出（変身・ほうきまる乱入）用：onFadeStart（演出のフェード開始時）に
+   切替・セリフ・BGM切替などの「次の状態」を適用し、演出完了で解決するPromiseを返す。
+   呼び出し側は await してから返信生成へ進むことで、会話の順序と読み上げを守る。
+   演出中再入などで再生できなかった場合も、適用を1回だけ行って即解決する。 */
+function playEntranceAsync(kind, onFadeStart) {
+  return new Promise((resolve) => {
+    let applied = false;
+    const applyOnce = () => {
+      if (applied) return;
+      applied = true;
+      try { if (onFadeStart) onFadeStart(); } catch (e) {}
+    };
+    let ok = false;
+    try {
+      ok = playEntrance(kind, { onFadeStart: applyOnce, onDone: () => { applyOnce(); resolve(); } });
+    } catch (e) { ok = false; }
+    if (!ok) { applyOnce(); resolve(); }
+  });
 }
 /* 動画版の再生：全画面・ミュート・タップ／SKIPで即スキップ。
    再生が始まる前に読み込み失敗・時間切れ（2.5秒）・再生拒否が起きたら fallback（軽量版）へ。
@@ -20678,6 +20798,10 @@ function playVideoEntrance(kind, def, callbacks, fallback) {
   }
   try {
     ov.setAttribute("aria-label", def.ariaLabel || "登場演出中。タップするとスキップできます");
+    const waitEl = document.getElementById("ceVideoWait");
+    if (waitEl) waitEl.textContent = def.waitText || "✦ 登場中 ✦";
+    const skipBtn = document.getElementById("ceSkipBtn");
+    if (skipBtn) skipBtn.setAttribute("aria-label", def.skipLabel || "登場演出をスキップ");
     ov.className = "open kind-" + kind + " ce-video-mode";
     ov.setAttribute("aria-hidden", "false");
     /* 音声はBGM・読み上げと衝突しないよう常にミュート */
@@ -20725,23 +20849,26 @@ function primeEntranceAudio() {
     }
   } catch (e) {}
 }
-/* ヌメノスモード選択時：降臨演出（動画／軽量／なしを設定で選択）→ チャット。
-   チャット開始はフェードアウト開始時にレイヤーの下で実行する。 */
-function startNumenosWithEntrance() {
+/* モード選択時：登場演出（動画／軽量／なしを設定で選択）→ チャット。
+   チャット開始（挨拶・天気・読み上げ・BGM）はフェードアウト開始時に
+   レイヤーの下で実行し、演出中は始めない。 */
+function startWithEntrance(persona, kind) {
   if (charEntranceState || videoEntranceState) return; /* 演出中の二重タップ防止 */
   primeEntranceAudio();
   let started = false;
   const startOnce = () => {
     if (started) return;
     started = true;
-    startGame("numenos");
+    startGame(persona);
   };
   try {
-    playEntrance("numenos-descent", { onFadeStart: startOnce, onDone: startOnce });
+    playEntrance(kind, { onFadeStart: startOnce, onDone: startOnce });
   } catch (e) {
     startOnce();
   }
 }
+function startNumenosWithEntrance() { startWithEntrance("numenos", "numenos-descent"); }
+function startNuttanWithEntrance() { startWithEntrance("nu", "nuttan-entrance"); }
 
 /* ---------- 改善6件（第2弾）の初期化配線 ---------- */
 applyReadability();
@@ -21323,7 +21450,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (statusToggleBtn) statusToggleBtn.addEventListener('click', () => setHeaderCollapsed(!headerCollapsed));
 
   $('startNumenos').addEventListener('click', () => startNumenosWithEntrance());
-  $('startNu').addEventListener('click', () => startGame('nu'));
+  $('startNu').addEventListener('click', () => startNuttanWithEntrance());
   const quickMenuTop = $('quickMenuTop');
   if (quickMenuTop) quickMenuTop.addEventListener('click', () => openQuickMode());
   const quickModeBtn = $('quickModeBtn');
