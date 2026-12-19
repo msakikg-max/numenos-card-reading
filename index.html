@@ -1507,6 +1507,15 @@ if ('serviceWorker' in navigator) {
 /* ぬったん（おぴめ様）：金縁フレームは共通。ピンクは外側の光彩と地色だけに残し、ヌメノスと対にする */
 .char-portrait.cp-nuttan { border-color: rgba(246,212,146,.85); background: linear-gradient(180deg, #fff7fb, #f3e8ff); box-shadow: 0 0 0 1px rgba(244,114,182,.32), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65);}
 .char-portrait.cp-record { width: 64px; height: 80px; font-size: 30px;}
+/* くぅちゃん（サビ猫・穏やか）：琥珀の光彩。クペ太郎（別人格・ちょいワル）：ネオン紫の光彩 */
+.char-portrait.cp-kuuchan { background: linear-gradient(180deg, #fffaf0, #fdeeda); box-shadow: 0 0 0 1px rgba(217,119,6,.30), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65);}
+.char-portrait.cp-kupetaro { background: linear-gradient(180deg, #fdf4ff, #ede9fe); box-shadow: 0 0 0 1px rgba(147,51,234,.38), 0 5px 16px rgba(0,0,0,.42), inset 0 0 0 1px rgba(255,255,255,.65);}
+.char-portrait.cp-msg { width: 56px; height: 70px; font-size: 28px;}
+.msg-sys .char-portrait.cp-msg { display: flex; margin: 0 auto 6px;}
+.msg-char-fig { display: flex; margin: 0 0 6px 2px;}
+.record-kuuchan-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 12px;}
+.record-kuuchan-head .rk-text { flex: 1 1 180px; min-width: 0; font-size: 12.5px; line-height: 1.7; color: #fde68a;}
+.record-kuuchan-head .rk-text b { display: block; font-size: 14px; color: #fef3c7;}
 .author-credit { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 16px auto 4px; color: #cbd5e1; font-size: 12.5px; font-weight: 700; letter-spacing:.04em; max-width: 100%;}
 .author-credit.in-settings { justify-content: flex-start; margin: 14px 0 0; padding: 10px 12px; border: 1px solid rgba(251,191,36,.35); border-radius: 12px; background: rgba(251,191,36,.06);}
 .houki-figure.hf-sm { font-size: 28px;}
@@ -3079,6 +3088,8 @@ if ('serviceWorker' in navigator) {
   #charEntranceOv.kind-nuttan-entrance, #charEntranceOv.kind-numenos-to-nuttan { --ce-accent: #f9a8d4; --ce-accent2: #db2777; }
   #charEntranceOv.kind-nuttan-to-numenos { --ce-accent: #f6d492; --ce-accent2: #a78bfa; }
   #charEntranceOv.kind-houkimaru-entrance { --ce-accent: #bef264; --ce-accent2: #65a30d; }
+  #charEntranceOv.kind-kuuchan-entrance { --ce-accent: #fcd9a8; --ce-accent2: #d97706; }
+  #charEntranceOv.kind-kupetaro-entrance { --ce-accent: #f0abfc; --ce-accent2: #7c3aed; }
   /* 暗転：トップ画面から夜の宮殿へ沈む */
   #charEntranceOv .ce-veil {
     position: absolute; inset: 0; pointer-events: none; opacity: 0;
@@ -3091,6 +3102,13 @@ if ('serviceWorker' in navigator) {
   }
   #charEntranceOv.kind-houkimaru-entrance .ce-veil {
     background: radial-gradient(ellipse 95% 75% at 50% 40%, #1d3312 0%, #101f0c 46%, #040a02 100%);
+  }
+  /* くぅちゃん＝星屑の宮殿の温かい琥珀／クペ太郎＝ネオン路地の紫 */
+  #charEntranceOv.kind-kuuchan-entrance .ce-veil {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #3d2a10 0%, #241708 46%, #0d0702 100%);
+  }
+  #charEntranceOv.kind-kupetaro-entrance .ce-veil {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #2e1065 0%, #1b0a3d 46%, #070214 100%);
   }
   @keyframes ceVeil { 0% { opacity: 0; } 12%, 100% { opacity: 1; } }
   /* 金色の光の柱 */
@@ -3296,6 +3314,12 @@ if ('serviceWorker' in navigator) {
   }
   #charEntranceOv.ce-video-mode.kind-houkimaru-entrance {
     background: radial-gradient(ellipse 95% 75% at 50% 40%, #1d3312 0%, #101f0c 46%, #040a02 100%);
+  }
+  #charEntranceOv.ce-video-mode.kind-kuuchan-entrance {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #3d2a10 0%, #241708 46%, #0d0702 100%);
+  }
+  #charEntranceOv.ce-video-mode.kind-kupetaro-entrance {
+    background: radial-gradient(ellipse 95% 75% at 50% 40%, #2e1065 0%, #1b0a3d 46%, #070214 100%);
   }
   #charEntranceOv.ce-video-mode .ce-veil, #charEntranceOv.ce-video-mode .ce-pillar,
   #charEntranceOv.ce-video-mode .ce-halo, #charEntranceOv.ce-video-mode .ce-ring,
@@ -3905,6 +3929,7 @@ if ('serviceWorker' in navigator) {
 <!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
 <div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 おぴめ様の記録（ぬったん）</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
+<div class="record-kuuchan-head"><span class="char-portrait cp-record cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>サビ猫のくぅちゃんが、この記録帳の見守り役だぬ。穏やかに、そっと見守ってるだぬ。</span></div>
 <p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度と配達スタンプ・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
@@ -3961,6 +3986,7 @@ if ('serviceWorker' in navigator) {
   <!-- ===== OVERLAY: TAROT BOOK / HISTORY ===== -->
   <div class="overlay" id="tarotOv" style="background:rgba(10,12,32,.98)">
     <div class="ov-head"><h2 style="color:#c4b5fd;font-size:18px">🔮 カード図鑑・履歴（デッキ別）</h2><button class="ov-close" data-close="tarotOv">✕</button></div>
+    <div class="record-kuuchan-head"><span class="char-portrait cp-card cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>引いたカードの記録は、くぅちゃんが見守っています。</span></div>
     <div class="deck-selector" id="bookDeckSel" style="margin-bottom:12px"></div>
     <div class="tarot-progress" id="tarotProgressBox">図鑑 0 / 78 枚 ・ 履歴 0 件</div>
     <button class="btn-ghost" id="tarotGuideBtn">📚 読み方の手引き（歴史・手順）</button>
@@ -4002,6 +4028,7 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">🧪</span><div><h3>実機チェック</h3><p>音声テスト、JSONエクスポート、カードの裏面とめくり、今日の1枚、カレンダー表示をスマホで確認するための専用画面です。トップ画面の「🧪 実機チェック」からも開けます。うまくいかない時は理由と対処が表示されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。引いたカードは大きく表示されたところで止まり、タップすると結果へ進みます（右下のSKIPで演出を省略もできます。演出に飽きてきたら、「⚙️ AI設定」の「🎴 カード演出」で控えめモードにすると、短く弱い演出になります）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🦝</span><div><h3>ほうきまるの着せ替え</h3><p>手下の狸ほうきまるの、頭の葉っぱの色・リボン・マフラー・帽子をコレクションして着せ替えできます。「📖 ぬったんの記録」の「🦝 ほうきまるの着せ替え」や、ゲームメニューの「着せ替え」から装備を選べます。入手方法は、ほうきまるの手土産の回数・配達スタンプ・季節イベント・なつき度の到達・もんまりキャッチの自己ベストなどです。装備は乱入時の姿、記録画面、関門・検問・アミダ・毛図鑑・もんまりキャッチの見守りの姿に反映され、保存とJSON書き出し／読み込みの対象です。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🐱</span><div><h3>くぅちゃんとクペ太郎</h3><p>サビ猫の「くぅちゃん」は穏やかでかわいい猫で、猫日記と記録画面（「ぬったんの記録」「カード図鑑・履歴」）の顔です。猫日記をアプリを開いてから最初に開いた時に登場演出が流れます（2回目以降は日記に姿だけ添えます）（「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／軽量／なしを選べ、タップやSKIPで省略できます）。同じ猫の別人格「クペ太郎」は、ちょいワルだけど憎めない愛嬌の持ち主で、ぬったんモードの会話中にほうきまるとは別に、低確率で乱入して一言残して去っていきます。乱入回数は「ぬったんの記録」に残ります。ぬったんモードの猫日記は、くぺたらう（クペ太郎）の日記として姿が変わります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。BGMと効果音（カード演出・シャッフル・関門の音）の音量も、同じ「⚙️ AI設定」の「🎚️ 音量」で別々に調整でき、保存されます。カード演出の強さ（通常／控えめモード）も「🎴 カード演出」で選べて保存されます。</p></div></div>
 <button class="btn-ghost" id="guideOpenFirstGuide" style="width:100%;margin-bottom:10px">🧭 はじめてガイドを見る（APIキー設定ウィザード）</button>
 <button class="btn-ghost" id="guideOpenAlbum" style="width:100%;margin-bottom:10px">📔 思い出アルバムを開く</button>
@@ -4085,7 +4112,7 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="gemini-model-box" id="entranceModeBox">
       <p class="gm-title">✨ 降臨アニメーション</p>
-      <p class="gemini-usage-text">ヌメノス／ぬったんモードを選んだ時の登場演出、モード切替時の変身演出、ほうきまる乱入時の登場演出をまとめて選べます。「動画（豪華）」は約5秒の動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのまま進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
+      <p class="gemini-usage-text">ヌメノス／ぬったんモードを選んだ時の登場演出、モード切替時の変身演出、ほうきまる・クペ太郎乱入時の登場演出、猫日記をはじめて開いた時のくぅちゃん登場演出をまとめて選べます。「動画（豪華）」は約5秒の動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのまま進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
       <div class="readability-opts" role="radiogroup" aria-label="降臨アニメーション">
         <label><input type="radio" name="entranceMode" value="video" checked /><span>動画（豪華）</span></label>
         <label><input type="radio" name="entranceMode" value="light" /><span>軽量（アプリ内）</span></label>
@@ -6279,7 +6306,7 @@ const S = {
   screen: "top", persona: "numenos", isZekkoumon: false,
   msgs: [], shield: 100, nuBar: 0, nuttanTurnCount: 0,
   mood: 'normal', isAirConOn: true, airConTurns: 0,
-  kupeOccupiedBtn: null, houkimaruTurnsLeft: 0,
+  kupeOccupiedBtn: null, houkimaruTurnsLeft: 0, kupetaroTurnsLeft: 0, kuuchanEntranceShown: false,
   userWordHistory: [], comboTurns: 0,
   busy: false, overlay: null, showSupplyMenu: false, showGameMenu: false,
   wallPos: 0, wallCleared: false, wallTimeLeft: 5.0,
@@ -7164,6 +7191,9 @@ function renderMsgs() {
         }
       }
       let displayText = msg.text;
+if (msg.text && /(【クペ太郎乱入】|クペ太郎:)/.test(msg.text) && typeof charFigureEl === 'function') {
+try { d.appendChild(charFigureEl('kupetaro', 'cp-msg')); } catch (e) { /* 画像初期化前などは絵文字表示のまま */}
+}
 if (msg.text && /(【ほうきまる乱入】|狸のほうきまる:)/.test(msg.text) && typeof renderHoukiFigureInto === 'function') {
 try {
 const hfig = document.createElement('span'); hfig.className = 'houki-figure hf-sm';
@@ -7219,6 +7249,9 @@ const t = document.createElement('div'); t.textContent = displayText; d.appendCh
     wrap.className = 'msg-wrap ' + (msg.role === 'user' ? 'user' : 'ai');
     wrap.dataset.mid = msg.id; /* ストリーミング途中経過の吹き出し更新用 */
     if (msg.imagePreview) { const img = document.createElement('img'); img.src = msg.imagePreview; img.alt = '送信した画像'; img.className = 'up'; wrap.appendChild(img); }
+    if (msg.charFigure && typeof charFigureEl === 'function') {
+      try { const figWrap = document.createElement('div'); figWrap.className = 'msg-char-fig'; figWrap.appendChild(charFigureEl(msg.charFigure, 'cp-msg')); wrap.appendChild(figWrap); } catch (e) {}
+    }
     if (msg.text) {
       const bub = document.createElement('div');
       bub.className = 'bubble ' + (msg.role === 'user' ? 'user' : (S.persona === 'numenos' ? 'ai-numenos' : 'ai-nu'));
@@ -7327,7 +7360,7 @@ function pushMsg(role, text, opts) {
   if (role === 'system' && typeof houkimaruFigureText === 'function' && /^🍃/.test(String(text || '')) && /ほうきまる/.test(String(text || ''))) {
     text = houkimaruFigureText() + ' ' + text;
   }
-  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, share: opts.share || null, persona: role === 'ai' ? (opts.persona || S.persona) : null, deliveryScenario: opts.deliveryScenario || null };
+  const msg = { id: Date.now() + Math.random(), role: role, text: text, isSystem: role === 'system', imagePreview: opts.imagePreview || null, cards: opts.cards || null, share: opts.share || null, persona: role === 'ai' ? (opts.persona || S.persona) : null, deliveryScenario: opts.deliveryScenario || null, charFigure: opts.charFigure || null };
   S.msgs.push(msg);
   renderMsgs();
   /* カードを引いた瞬間のシネマ演出（暗闇→閃光→アップ）。表示・記録には影響しない */
@@ -11066,7 +11099,7 @@ function handleMenuSupply(item) {
   if (S.isZekkoumon) {
     S.showSupplyMenu = false; renderSupplyMenu();
     if (item.includes("シュークリーム")) {
-      S.shield = 30; S.persona = "nu"; S.nuttanTurnCount = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
+      S.shield = 30; S.persona = "nu"; S.nuttanTurnCount = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0; S.kupetaroTurnsLeft = 0;
       checkZekkoumon(); renderHeader();
        recordOffering(item, "絶交門の鍵");
 gainBond(5, "お供え", { notifyCap: true});
@@ -11210,6 +11243,12 @@ missionProgress('walk', 1);
     S.kupeOccupiedBtn = pick(btns);
     pushMsg('system', "🐾 ぬったんの愛猫くぺたらうがアクションツールバーに飛び乗った！きまぐれに牙を剥いている！");
     renderToolbar();
+  } else if (randEvent < 0.40 && S.persona === "nu" && !S.kupetaroTurnsLeft && S.houkimaruTurnsLeft === 0) {
+    /* クペ太郎乱入：ほうきまる（25%）とは独立の低確率抽選（5%）。
+       ほうきまる滞在中は重ねず、3ターン滞在して去る */
+    S.busy = true; renderHeader(); renderMsgs();
+    await playEntranceAsync("kupetaro-entrance", () => triggerKupetaroIntrusion());
+    S.busy = false; renderHeader(); renderMsgs();
   }
 
   /* 環境効果（空調・季節） */
@@ -11223,7 +11262,7 @@ missionProgress('walk', 1);
       const willPlay = entranceWillPlay("numenos-to-nuttan");
       S.busy = true; renderHeader(); renderMsgs();
       await playEntranceAsync("numenos-to-nuttan", () => {
-        S.persona = "nu"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
+        S.persona = "nu"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0; S.kupetaroTurnsLeft = 0;
         if (S.bgmOn) audio.setMode('nu');
         renderHeader();
         if (typeof animateScreenEnter === 'function') animateScreenEnter();
@@ -11253,7 +11292,7 @@ missionProgress('walk', 1);
          この後の返信生成・読み上げは演出終了後に回す */
       S.busy = true; renderHeader(); renderMsgs();
       await playEntranceAsync("nuttan-to-numenos", () => {
-        S.persona = "numenos"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0;
+        S.persona = "numenos"; S.nuttanTurnCount = 0; S.nuBar = 0; S.kupeOccupiedBtn = null; S.houkimaruTurnsLeft = 0; S.kupetaroTurnsLeft = 0;
         if (S.bgmOn) audio.setMode('numenos');
         renderHeader();
         if (typeof animateScreenEnter === 'function') animateScreenEnter();
@@ -11331,6 +11370,15 @@ S.houkimaruTalkedThisVisit = 0; S.houkimaruGiftGivenThisVisit = false;
         }, 1000);
       }
     } else if (S.persona !== 'nu' && S.houkimaruTurnsLeft > 0) S.houkimaruTurnsLeft = 0;
+    /* クペ太郎継続（3ターン滞在して去る） */
+    if (S.persona === 'nu' && S.kupetaroTurnsLeft > 0) {
+      const kcur = S.kupetaroTurnsLeft;
+      if (kcur === 1) {
+        setTimeout(() => { pushMsg('system', kupetaroExitLine()); S.kupetaroTurnsLeft = 0; }, 1400);
+      } else {
+        setTimeout(() => { pushMsg('system', kupetaroInterjectionLine(actualText)); S.kupetaroTurnsLeft = kcur - 1; }, 1400);
+      }
+    } else if (S.persona !== 'nu' && S.kupetaroTurnsLeft > 0) S.kupetaroTurnsLeft = 0;
   } catch (err) {
     S.busy = false;
     renderChips();
@@ -11545,9 +11593,19 @@ m.appendChild(rb);
 async function drawCatDiary() {
   if (!checkToolbarAccess('cat')) return;
   S.busy = true; renderHeader(); renderMsgs();
-  await new Promise(r => setTimeout(r, 800));
+  /* くぅちゃん登場演出：アプリを開いてから最初に猫日記を開いた時だけ流す
+     （2回目以降は日記に姿だけ添えて煩わしくしない）。動画／軽量／なしの
+     降臨アニメーション設定に連動し、タップ／SKIPで即スキップできる。
+     動画が読み込めない時は軽量版→絵文字表示へフォールバックする */
+  if (!S.kuuchanEntranceShown && typeof playEntranceAsync === 'function') {
+    S.kuuchanEntranceShown = true;
+    await playEntranceAsync("kuuchan-entrance", () => {});
+  } else {
+    await new Promise(r => setTimeout(r, 800));
+  }
   S.busy = false;
-  pushMsg('ai', buildCatDiary());
+  /* 日記の顔：ヌメノス側はくぅちゃん、ぬったん側はくぺたらう（クペ太郎）の姿を添える */
+  pushMsg('ai', buildCatDiary(), { charFigure: S.persona === "numenos" ? 'kuuchan' : 'kupetaro' });
   const react = S.persona === "numenos"
     ? variedPick([
         "「……くぅちゃんの波動は今日も美しいですね。あなた様にも高次元の癒やしが届きましたか？✨」",
@@ -17330,7 +17388,7 @@ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" +
 function defaultNuttanStats() {
 return { offers: 0, chats: 0, walks: 0,
 riddle: { tried: 0, solved: 0}, janken: { win: 0, lose: 0, draw: 0},
-numguess: { tried: 0, solved: 0}, houkimaru: { visits: 0, gifts: 0, giftsGiven: 0}};
+numguess: { tried: 0, solved: 0}, houkimaru: { visits: 0, gifts: 0, giftsGiven: 0}, kupetaro: { visits: 0}};
 }
 function ensureNuttanProgressState() {
 if (!S.offerCollection || typeof S.offerCollection!== "object") S.offerCollection = {};
@@ -17391,6 +17449,9 @@ out.janken.win = clampCount(raw.janken.win); out.janken.lose = clampCount(raw.ja
 }
 if (raw.houkimaru && typeof raw.houkimaru === "object") {
 out.houkimaru.visits = clampCount(raw.houkimaru.visits); out.houkimaru.gifts = clampCount(raw.houkimaru.gifts); out.houkimaru.giftsGiven = clampCount(raw.houkimaru.giftsGiven);
+}
+if (raw.kupetaro && typeof raw.kupetaro === "object") {
+out.kupetaro.visits = clampCount(raw.kupetaro.visits);
 }
 return out;
 }
@@ -17878,6 +17939,88 @@ if (typeof checkDressUnlocks === "function") checkDressUnlocks("gift");
 /* ウバ配達の寄り道イベント（低確率・1日1回まで） */
 if (typeof maybeStartDeliveryEvent === "function") maybeStartDeliveryEvent();
 }
+/* ---------- くぅちゃん／クペ太郎（サビ猫の2つの顔） ----------
+くぅちゃん：穏やかでかわいい。猫日記・記録画面の顔。
+クペ太郎：同じ猫の別人格。ちょいワルだけど憎めない愛嬌。ほうきまると並ぶ乱入役。
+画像は assets/characters/ の相対パス参照のみ。読み込み失敗時は絵文字フォールバック。 */
+function charFigureEl(who, sizeClass) {
+const def = who === 'kupetaro'
+? { src: 'assets/characters/kupetaro.webp', emoji: '😼', label: 'クペ太郎', cls: 'cp-kupetaro' }
+: { src: 'assets/characters/kuuchan.webp', emoji: '🐱', label: 'くぅちゃん', cls: 'cp-kuuchan' };
+const fig = document.createElement('span');
+fig.className = 'char-portrait ' + (sizeClass || 'cp-msg') + ' ' + def.cls;
+fig.setAttribute('role', 'img');
+fig.setAttribute('aria-label', def.label);
+const fb = document.createElement('span');
+fb.className = 'char-fallback';
+fb.setAttribute('aria-hidden', 'true');
+fb.textContent = def.emoji;
+fig.appendChild(fb);
+const img = document.createElement('img');
+img.src = def.src;
+img.alt = '';
+img.width = 512;
+img.height = 640;
+img.loading = 'lazy';
+img.decoding = 'async';
+img.onerror = function () { this.remove(); };
+fig.appendChild(img);
+return fig;
+}
+function kupetaroEntranceLine() {
+return "😼 【クペ太郎乱入】" + pick([
+"「よぉ、来てやったぜニャ。あたいがクペ太郎。ちょいワルだけど、噛みつきはしないニャ😼」",
+"「へへ、宮殿の警備はザルだニャ。サングラスくいっと、あたい参上だニャ😼」",
+"「おぴめ様の膝はあたいの特等席だニャ。そちは立って見てなニャ😼」",
+"「夜の路地を肩で風切って来たニャ。おやつの匂いがしたからだニャ😼」",
+"「くぅちゃんはお昼寝中だニャ。今はあたいの時間だニャ。悪さは…ほどほどにするニャ😼」",
+"「よっ、そち。今日も真面目だニャ。たまにはサボる勇気も大事だニャ😼」"
+]);
+}
+function kupetaroInterjectionLine(userText) {
+const t = String(userText || "");
+if (/クペ太郎/.test(t)) return "😼 クペ太郎: " + pick([
+"「名前を呼ぶとは、なかなか見る目があるニャ。特別に尻尾を振ってやるニャ😼」",
+"「あたいを呼んだニャ？用件はおやつとセットで頼むニャ😼」"
+]);
+if (/(おやつ|シュークリーム|もんまり|お供え|献上|ごはん)/.test(t)) return "😼 クペ太郎: " + pick([
+"「おやつの話だニャ！？あたいの分は多めで頼むニャ。ワルい猫は我慢が苦手だニャ😼」",
+"「献上はいい心がけだニャ。ついでにあたいにも一口、どうだニャ😼」"
+]);
+if (/(仕事|会社|疲れ|つらい|眠い)/.test(t)) return "😼 クペ太郎: " + pick([
+"「疲れた顔してるニャ。猫は寝るのが仕事だニャ。そちも少し真似しなニャ😼」",
+"「無理は禁物だニャ。あたいみたいに、堂々とサボる日も必要だニャ😼」"
+]);
+if (/(ありがとう|好き|かわいい)/.test(t)) return "😼 クペ太郎: " + pick([
+"「へへ、照れるニャ。ワルい猫も褒められると弱いんだニャ😼」",
+"「かわいいは知ってるニャ。でも、ありがとうは素直に受け取るニャ😼」"
+]);
+return "😼 クペ太郎: " + pick([
+"「ふん、なかなか面白い話だニャ。あたいは聞いてないフリで聞いてるニャ😼」",
+"「宮殿のソファはあたいの縄張りだニャ。座るなら許可が要るニャ😼」",
+"「爪とぎは芸術だニャ。そちにはまだ早いニャ😼」",
+"「ほうきまるには負けないニャ。もふもふ対決ならあたいの勝ちだニャ😼」",
+"「今日のあたいは機嫌がいいニャ。特別に近くにいてやるニャ😼」",
+"「段ボール箱を見たら入る。それが猫の掟だニャ😼」"
+]);
+}
+function kupetaroExitLine() {
+return "😼 クペ太郎: " + pick([
+"「じゃあな、そち。あたいは夜の路地へ帰るニャ。また気が向いたら来てやるニャ😼」（サングラスをくいっと下げて去っていった…）",
+"「くぅちゃんが起きる時間だニャ。あたいは引っ込むニャ。おやつ、忘れるなニャ😼」（尻尾を揺らして去っていった…）",
+"「満足したニャ。今日の悪さはここまでだニャ。またなニャ😼」（気まぐれに去っていった…）",
+"「おぴめ様によろしくニャ。あたいは自由な猫だニャ😼」（窓からひらりと去っていった…）"
+]);
+}
+function triggerKupetaroIntrusion() {
+ensureNuttanProgressState();
+if (!S.nuttanStats.kupetaro || typeof S.nuttanStats.kupetaro !== "object") S.nuttanStats.kupetaro = { visits: 0 };
+S.kupetaroTurnsLeft = 3;
+S.nuttanStats.kupetaro.visits += 1;
+saveGameProgress();
+pushMsg('system', kupetaroEntranceLine() + "（乱入 " + S.nuttanStats.kupetaro.visits + "回目ニャ）");
+}
+
 /* ---------- SASUKE 4関門・今日の機嫌・デイリーミッション・実績 ----------
 保存先は既存のゲーム進捗キー numenos_game_progress_v1 に sasuke 項目を追加
 （後方互換：旧データには無い項目。JSON書き出し／読み込み対象。
@@ -18446,6 +18589,7 @@ const houkiGrid = recordEl("div", "record-grid");
 ["🍃 ほうきまる乱入", S.nuttanStats.houkimaru.visits + "回"],
 ["🎁 手土産", S.nuttanStats.houkimaru.gifts + "回持ち込んだポン"],
 ["🍩 あげたおやつ", (S.nuttanStats.houkimaru.giftsGiven || 0) + "回"],
+["😼 クペ太郎乱入", ((S.nuttanStats.kupetaro && S.nuttanStats.kupetaro.visits) || 0) + "回"],
 ["💚 ほうきまるの態度", hTier === "low"? "まだ生意気でそっけないポン": (hTier === "mid"? "そちを顔なじみとして認めてるポン": "そちを敬い、親しみを込めて接するポン！")]
 ].forEach(function (pair) {
 const cell = recordEl("div", "record-stat");
@@ -20440,10 +20584,10 @@ function onEntranceModeChange() {
   if (note) {
     note.textContent = ok
       ? (m === "video"
-        ? "✅ 動画（豪華）に設定し、この端末に保存しました。登場・変身・ほうきまる乱入で動画が流れます。"
+        ? "✅ 動画（豪華）に設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんで動画が流れます。"
         : m === "light"
-          ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。登場・変身・ほうきまる乱入は短い演出になります。"
-          : "✅ なしに設定し、この端末に保存しました。登場・変身・ほうきまる乱入の演出なしでそのまま進みます。")
+          ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんは短い演出になります。"
+          : "✅ なしに設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんの演出なしでそのまま進みます。")
       : "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
   }
 }
@@ -20679,6 +20823,36 @@ const CHARACTER_ENTRANCES = {
       calmDurationMs: 1400,
       allowCalm: true
     }
+  },
+  "kuuchan-entrance": {
+    ariaLabel: "くぅちゃん登場中。タップするとスキップできます",
+    skipLabel: "登場演出をスキップ",
+    waitText: "✦ くぅちゃん 登場中 ✦",
+    videoSrc: "assets/video/kuuchan-entrance.mp4",
+    light: {
+      imageSrc: "assets/characters/kuuchan.webp",
+      fallbackEmoji: "🐱",
+      name: "くぅちゃん",
+      subtitle: "サビ猫 ― 猫日記と記録の見守り役",
+      durationMs: 3000,
+      calmDurationMs: 1500,
+      allowCalm: true
+    }
+  },
+  "kupetaro-entrance": {
+    ariaLabel: "クペ太郎乱入中。タップするとスキップできます",
+    skipLabel: "乱入演出をスキップ",
+    waitText: "✦ クペ太郎 乱入中 ✦",
+    videoSrc: "assets/video/kupetaro-entrance.mp4",
+    light: {
+      imageSrc: "assets/characters/kupetaro.webp",
+      fallbackEmoji: "😼",
+      name: "クペ太郎",
+      subtitle: "ちょいワルな別人格 ― 乱入だニャ！",
+      durationMs: 2600,
+      calmDurationMs: 1400,
+      allowCalm: true
+    }
   }
 };
 let videoEntranceState = null;
@@ -20869,6 +21043,12 @@ function startWithEntrance(persona, kind) {
 }
 function startNumenosWithEntrance() { startWithEntrance("numenos", "numenos-descent"); }
 function startNuttanWithEntrance() { startWithEntrance("nu", "nuttan-entrance"); }
+/* 動作確認用の強制発火フック（通常の操作には影響しない） */
+window.NUMENOS_DEBUG = {
+  kuuchanEntrance: function () { return playEntranceAsync("kuuchan-entrance", function () {}); },
+  kupetaroIntrusion: function () { return playEntranceAsync("kupetaro-entrance", function () { triggerKupetaroIntrusion(); }); },
+  catDiary: function () { S.kuuchanEntranceShown = false; return drawCatDiary(); }
+};
 
 /* ---------- 改善6件（第2弾）の初期化配線 ---------- */
 applyReadability();
