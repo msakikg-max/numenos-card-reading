@@ -3346,6 +3346,28 @@ if ('serviceWorker' in navigator) {
     #charEntranceOv .ce-caption, #charEntranceOv .ce-skip,
     #charEntranceOv .ce-video, #charEntranceOv .ce-video-wait { animation: none; transition: none; }
   }
+
+/* ===== 細部磨き：キャラ画像の統一＋タップ範囲44px =====
+6キャラ共通：金枠の濃さ・影・地色の明るさを揃え、白背景の縁は
+内側の淡い影（::after）で地色へ馴染ませる。サイズ体系は
+cp-record 64x80／cp-msg 56x70／cp-card 48x60／cp-author 40x50 の4:5で統一。 */
+.char-portrait.cp-kuuchan,.char-portrait.cp-kupetaro { border-color: rgba(246,212,146,.85);}
+.char-portrait::after {
+content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+border-radius: inherit; box-shadow: inset 0 0 0 1px rgba(255,255,255,.55), inset 0 -14px 18px -12px rgba(120,90,20,.28), inset 0 10px 14px -12px rgba(255,255,255,.9);
+}
+.char-portrait.cp-badge::after { box-shadow: inset 0 0 0 1px rgba(255,255,255,.5);}
+.houki-figure.has-portrait { background: linear-gradient(180deg,#fffdf4,#f3e8ff);}
+.record-kuuchan-head .rk-line { display: block; margin-top: 3px; font-size: 12px; color: #fcd9a8;}
+/* タップ範囲：44px未満だった補助ボタンを一括で44pxへ（見た目の密度は padding で維持） */
+.msg-act-btn,.dex-tools button,.import-confirm button,.confirm-box button,
+.view-toggle button,.cal-head button,.h-memo button,
+.voice-test-btn,.voice-persona-tests button,.delivery-choice-btn { min-height: 44px;}
+.dex-tools input { height: 44px;}
+#voiceNotice button { min-width: 44px; min-height: 44px; padding: 8px 10px;}
+.volume-row input[type="range"],.voice-custom-row input[type="range"] { min-height: 44px;}
+.bgm-vol input[type="range"] { min-height: 44px;}
+#entranceModeBox .readability-opts label { flex: 1 1 42%; }
 </style>
 </head>
 <body>
@@ -3929,7 +3951,7 @@ if ('serviceWorker' in navigator) {
 <!-- ===== OVERLAY: ぬったんの記録（絆の記録・ほうきまるのなつき度・お供え図鑑・戦績） ===== -->
 <div class="overlay" id="nuttanRecordOv" style="background:rgba(24,8,20,.98)">
 <div class="ov-head"><h2 style="color:#f9a8d4;font-size:18px">📖 おぴめ様の記録（ぬったん）</h2><button class="ov-close" data-close="nuttanRecordOv">✕</button></div>
-<div class="record-kuuchan-head"><span class="char-portrait cp-record cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>サビ猫のくぅちゃんが、この記録帳の見守り役だぬ。穏やかに、そっと見守ってるだぬ。</span></div>
+<div class="record-kuuchan-head"><span class="char-portrait cp-record cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>サビ猫のくぅちゃんが、この記録帳の見守り役だぬ。穏やかに、そっと見守ってるだぬ。<span class="rk-line kuuchan-line"></span></span></div>
 <p style="font-size:12.5px;color:#94a3b8;margin:0 0 14px;line-height:1.7">今日の機嫌・デイリーミッション・絆の記録・ほうきまるのなつき度と配達スタンプ・SASUKE4関門の記録・実績と称号・お供え図鑑・毛図鑑・遊びの戦績をまとめた記録だぬ。会話・お供え・遊び・散歩で絆の記録が少しずつ進み（1日の上限あり。わっちが懐くわけではないだぬ。そちの理解が深まる記録だぬ）、手下のほうきまるは乱入に付き合ったり優しく返したりすると懐くだぬ。季節限定のお供えはその季節だけ入手できるだぬ。記録はこの端末に保存され、JSON書き出しにも含まれます。「すべての記憶を初期化」では消えません。</p>
 <div id="nuttanRecordBody"></div>
 </div>
@@ -3986,7 +4008,7 @@ if ('serviceWorker' in navigator) {
   <!-- ===== OVERLAY: TAROT BOOK / HISTORY ===== -->
   <div class="overlay" id="tarotOv" style="background:rgba(10,12,32,.98)">
     <div class="ov-head"><h2 style="color:#c4b5fd;font-size:18px">🔮 カード図鑑・履歴（デッキ別）</h2><button class="ov-close" data-close="tarotOv">✕</button></div>
-    <div class="record-kuuchan-head"><span class="char-portrait cp-card cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>引いたカードの記録は、くぅちゃんが見守っています。</span></div>
+    <div class="record-kuuchan-head"><span class="char-portrait cp-record cp-kuuchan" role="img" aria-label="くぅちゃん"><span class="char-fallback" aria-hidden="true">🐱</span><img src="assets/characters/kuuchan.webp" alt="" width="512" height="640" loading="lazy" decoding="async" onerror="this.remove()"></span><span class="rk-text"><b>記録係：くぅちゃん🐱</b>引いたカードの記録は、くぅちゃんが見守っています。<span class="rk-line kuuchan-line"></span></span></div>
     <div class="deck-selector" id="bookDeckSel" style="margin-bottom:12px"></div>
     <div class="tarot-progress" id="tarotProgressBox">図鑑 0 / 78 枚 ・ 履歴 0 件</div>
     <button class="btn-ghost" id="tarotGuideBtn">📚 読み方の手引き（歴史・手順）</button>
@@ -4015,7 +4037,7 @@ if ('serviceWorker' in navigator) {
   <div class="overlay" id="guideOv" style="background:rgba(9,12,30,.98);z-index:80">
     <div class="ov-head"><h2 style="color:#c4b5fd;font-size:18px">❓ 遊び方</h2><button class="ov-close" data-close="guideOv">✕</button></div>
     <div class="guide-item"><span class="gi-icon">🔮</span><div><h3>2つのモードとタロットの占い方</h3><p>「✨ NUMENOSモード（フル）」はペルソナとチャットしながら、タロットの長文リーディング（今日＋7日間）を楽しむモードです。「🔮 カード速引きモード」はチャットなしで、カードと短い意味だけをサッと確認するモードで、トップ画面のメニュー「🔮 カード速引き」やチャット画面上部の「⚡ カード速引き」から開けます。デッキ・テーマの選択と「今日の1枚」は、各モードの画面の中で行います。カードを引けるのはNUMENOSモードとカード速引きモードで、引いたカードは「図鑑・履歴」に残ります。ぬったんモードはカードリーディングに飽きてしまった姿なので、カードを引く機能はなく、チャットとゲーム中心です。「今日の1枚」は日付で決まる今日だけのカード（何回開いても同じ）。「3枚スプレッド」は過去・現在・未来を読み解きます。デッキはボイジャー（78枚）／ルノルマン（36枚・組み合わせ読み）／カモワン版マルセイユ（78枚・向きと視線で読む）の3種から選べ、「今日の1枚」・履歴・図鑑はデッキごとに分かれて記録されます。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。モード選択時の登場、切替時の変身、ほうきまる乱入時の登場には演出が流れます（タップやSKIPで省略でき、「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／軽量／なしを選べます）。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">✨</span><div><h3>ペルソナ切替</h3><p>NUMENOSで会話を続けると🔮NUバーが溜まり、満タンで「ぬったん」が強制降臨します。ぬったんに「ありがとう」と言うと浄化されてNUMENOSに戻ります。モード選択時の登場、切替時の変身、ほうきまる乱入時の登場には演出が流れます（タップやSKIPで省略でき、「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／初回だけ動画／軽量／なしを選べます）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🛡️</span><div><h3>献上と盾の関係</h3><p>NGワードやゲームの失敗で人権盾（🛡️）が減り、0%になると絶交門が閉ざされます。「🎁 献上」でお供えをすると盾が+30%回復。絶交門を開ける鍵はシュークリームだけです。なお序盤（最初の10ターン／最初の被ダメージ3回まで）は「🌱 序盤ガード」でダメージが半減し、初めて0%になりそうな時は加護で5%残ります。盾が25%以下になると警告が出ます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🎮</span><div><h3>ゲームとその他の遊び（SASUKE 4関門）</h3><p>ぬったん降臨中は、画面左側の縦ランチャーの「🎮 ゲーム」からSASUKE 4関門・検問・アミダ・毛図鑑で遊べます。第1関門「⛰️ 反り立つ壁」は難易度4段階（初級／中級／上級／宇宙級、カーソル速度と黄色ゾーンの幅が変わります）で、走って壁を登るアニメーション付き。クリアすると第2関門「🐟 サーモンラダー」（ステージ制で段数が増え、黄信号のフェイントあり、赤信号タップで沼落ち）が解放され、クリアで第3関門「🧗 クリフハンガー」（指の力ゲージを見ながら緑ゾーンでタップして横移動）、クリアで第4関門「🪢 綱登り（ファイナル）」（ひたすらタップのみ、10秒で20m）が解放されます。綱登りクリアで完全制覇です。連続クリア記録・自己ベスト・解放状況は保存され、画面上部の「ステータスを開く」内の進捗バーと「ぬったんの記録」で確認できます。チャットで「なぞなぞ出して」「じゃんけんしよう」「数当てしよう」「クリフハンガー」「綱登り」と話しかけても遊べます（カードリーディングはしません）。かんちょ〜は時々だけ起こるレアイベントになりました。人権検問・アミダ・毛図鑑も、関門と同じ水準の見た目になりました（検問ゲートのスキャン演出、アミダの玉が辿る軌跡、毛の採取棚と進捗バー。ぬったん👑とほうきまるが見守ります。判定・賞・記録の仕組みは従来どおりです）。新ゲーム「🍩 もんまりキャッチ」は、ほうきまるが投げるおやつをドラッグ／左右タップで籠を動かしてキャッチする30秒ゲームです（スコア・コンボ・自己ベスト保存、デイリーミッションと実績にも連携）。音の確認は、画面上部の「ステータスを開く」をタップして開くヘッダーの「🔊 テスト」から。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🎯</span><div><h3>今日の機嫌・デイリーミッション・実績</h3><p>ぬったんの機嫌は日替わりで「絶好調／普通／眠い／空腹／ご機嫌ななめ」のどれかになり、挨拶・献上リアクション・ゲーム開始時のセリフに影響します（「ステータスを開く」内の進捗バーと記録画面で確認できます）。デイリーミッションは日替わりのお題3つ（献上3回、じゃんけんで1勝、壁を1回クリア、お散歩1回など）で、1つ達成で絆ポイント+3、全部達成でほうきまるの手土産確定＋絆ポイント+5です。進捗は保存され、日付が変わるとお題が更新されます。「ぬったんの記録」には実績バッジ（壁10回クリア、じゃんけん5連勝、完全制覇、献上100回など）と現在の称号も表示されます。解放状況・記録・ミッション・実績はJSON書き出し／読み込みの対象で、「すべての記憶を初期化」では消えません。</p></div></div>
@@ -4028,7 +4050,7 @@ if ('serviceWorker' in navigator) {
     <div class="guide-item"><span class="gi-icon">🧪</span><div><h3>実機チェック</h3><p>音声テスト、JSONエクスポート、カードの裏面とめくり、今日の1枚、カレンダー表示をスマホで確認するための専用画面です。トップ画面の「🧪 実機チェック」からも開けます。うまくいかない時は理由と対処が表示されます。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🧭</span><div><h3>はじめてガイド・配達イベント・思い出アルバム・背景</h3><p>初回起動時は、案内役が順に説明するステップ式ガイドが表示されます（APIキー設定も1画面ずつのウィザード形式。スキップ可能で、トップ画面の「🧭 はじめてガイド」からいつでも見返せます。既存ユーザーには再表示されません）。ほうきまる乱入時には低確率で「ウバ配達の寄り道イベント」が発生し、選択肢で結果が変わります。配達スタンプを5個ためると特別な手土産がもらえ、お供え図鑑・記録画面に反映されます。心に残る会話・特別なカードの組み合わせ・節目は「📔 思い出アルバム」に月ごとに自動で集まり、各メッセージの「📔 思い出に残す」から手動でも残せます（最大120件、JSON書き出し／読み込み対象）。チャットと宮殿の背景は季節・天気（Open-Meteoの取得結果）・時間帯（朝・昼・夕・夜）で変わります。読み上げの声はキャラ別に自動で変わります（ヌメノス＝落ち着いた低め・ゆっくり、ぬったん＝少し高め・やや早口、ほうきまる＝可愛い高音。声カスタム設定に相対調整が掛かります）。カードを引く時はシャッフル音が鳴り、大アルカナや特別な組み合わせでは光る演出、逆位置は上下からめくれる演出になります。引いたカードは大きく表示されたところで止まり、タップすると結果へ進みます（右下のSKIPで演出を省略もできます。演出に飽きてきたら、「⚙️ AI設定」の「🎴 カード演出」で控えめモードにすると、短く弱い演出になります）。</p></div></div>
     <div class="guide-item"><span class="gi-icon">🦝</span><div><h3>ほうきまるの着せ替え</h3><p>手下の狸ほうきまるの、頭の葉っぱの色・リボン・マフラー・帽子をコレクションして着せ替えできます。「📖 ぬったんの記録」の「🦝 ほうきまるの着せ替え」や、ゲームメニューの「着せ替え」から装備を選べます。入手方法は、ほうきまるの手土産の回数・配達スタンプ・季節イベント・なつき度の到達・もんまりキャッチの自己ベストなどです。装備は乱入時の姿、記録画面、関門・検問・アミダ・毛図鑑・もんまりキャッチの見守りの姿に反映され、保存とJSON書き出し／読み込みの対象です。</p></div></div>
-    <div class="guide-item"><span class="gi-icon">🐱</span><div><h3>くぅちゃんとクペ太郎</h3><p>サビ猫の「くぅちゃん」は穏やかでかわいい猫で、猫日記と記録画面（「ぬったんの記録」「カード図鑑・履歴」）の顔です。猫日記をアプリを開いてから最初に開いた時に登場演出が流れます（2回目以降は日記に姿だけ添えます）（「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／軽量／なしを選べ、タップやSKIPで省略できます）。同じ猫の別人格「クペ太郎」は、ちょいワルだけど憎めない愛嬌の持ち主で、ぬったんモードの会話中にほうきまるとは別に、低確率で乱入して一言残して去っていきます。乱入回数は「ぬったんの記録」に残ります。ぬったんモードの猫日記は、くぺたらう（クペ太郎）の日記として姿が変わります。</p></div></div>
+    <div class="guide-item"><span class="gi-icon">🐱</span><div><h3>くぅちゃんとクペ太郎</h3><p>サビ猫の「くぅちゃん」は穏やかでかわいい猫で、猫日記と記録画面（「ぬったんの記録」「カード図鑑・履歴」）の顔です。猫日記をアプリを開いてから最初に開いた時に登場演出が流れます（2回目以降は日記に姿だけ添えます）（「⚙️ AI設定」の「✨ 降臨アニメーション」で動画／初回だけ動画／軽量／なしを選べ、タップやSKIPで省略できます）。同じ猫の別人格「クペ太郎」は、ちょいワルだけど憎めない愛嬌の持ち主で、ぬったんモードの会話中にほうきまるとは別に、低確率で乱入して一言残して去っていきます。セリフは時間帯や今日の機嫌で変わり、くぅちゃんも猫日記・記録画面で時間帯に応じた一言を添えます。乱入回数は「ぬったんの記録」に残ります。ぬったんモードの猫日記は、くぺたらう（クペ太郎）の日記として姿が変わります。</p></div></div>
     <div class="guide-item"><span class="gi-icon">📓</span><div><h3>週次占い日誌・会話検索・見やすさ設定</h3><p>「📓 週次占い日誌」は、直近1週間のカード履歴・最近の会話の話題・ぬったんの機嫌・ゲームの進み具合を集計し、NUMENOSが日誌風にまとめます（トップ画面と、ステータスを開いたヘッダーから。APIキーがあればGeminiで文章生成、なければ集計テンプレート表示。履歴が少ない時はその旨と今ある記録を表示します）。「🔍 会話検索」は、現在保持されている会話（この画面を開いてからの分）からキーワードで探して、該当箇所へジャンプできます（検索対象の範囲は検索画面に明示されます）。文字サイズ（標準／大きめ／特大）とコントラスト（通常／くっきり）は「⚙️ AI設定」の「👀 見やすさ設定」で変更でき、この端末に保存されて次回も維持されます。BGMと効果音（カード演出・シャッフル・関門の音）の音量も、同じ「⚙️ AI設定」の「🎚️ 音量」で別々に調整でき、保存されます。カード演出の強さ（通常／控えめモード）も「🎴 カード演出」で選べて保存されます。</p></div></div>
 <button class="btn-ghost" id="guideOpenFirstGuide" style="width:100%;margin-bottom:10px">🧭 はじめてガイドを見る（APIキー設定ウィザード）</button>
 <button class="btn-ghost" id="guideOpenAlbum" style="width:100%;margin-bottom:10px">📔 思い出アルバムを開く</button>
@@ -4090,13 +4112,13 @@ if ('serviceWorker' in navigator) {
       <p class="gemini-usage-text">BGMと効果音（カード演出・シャッフル・関門の音）の音量を、別々に調整できます。設定はこの端末に保存され、次回も維持されます。読み上げの声の大きさは端末の音量で調整してください。</p>
       <div class="volume-row">
         <label for="bgmVolSettings">🎵 BGM音量</label>
-        <input type="range" id="bgmVolSettings" min="0" max="100" step="1" value="35" aria-label="BGM音量" />
-        <span class="volume-val" id="bgmVolSettingsVal">35%</span>
+        <input type="range" id="bgmVolSettings" min="0" max="100" step="1" value="32" aria-label="BGM音量" />
+        <span class="volume-val" id="bgmVolSettingsVal">32%</span>
       </div>
       <div class="volume-row">
         <label for="seVolSettings">✦ 効果音音量</label>
-        <input type="range" id="seVolSettings" min="0" max="100" step="1" value="70" aria-label="効果音音量" />
-        <span class="volume-val" id="seVolSettingsVal">70%</span>
+        <input type="range" id="seVolSettings" min="0" max="100" step="1" value="65" aria-label="効果音音量" />
+        <span class="volume-val" id="seVolSettingsVal">65%</span>
       </div>
       <button class="se-test-btn" id="seTestBtn" type="button">✦ 効果音を試しに鳴らす</button>
       <p class="gemini-model-note" id="volumeNote" role="status"></p>
@@ -4112,9 +4134,10 @@ if ('serviceWorker' in navigator) {
     </div>
     <div class="gemini-model-box" id="entranceModeBox">
       <p class="gm-title">✨ 降臨アニメーション</p>
-      <p class="gemini-usage-text">ヌメノス／ぬったんモードを選んだ時の登場演出、モード切替時の変身演出、ほうきまる・クペ太郎乱入時の登場演出、猫日記をはじめて開いた時のくぅちゃん登場演出をまとめて選べます。「動画（豪華）」は約5秒の動画で、読み込めない時は自動で軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのまま進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
+      <p class="gemini-usage-text">ヌメノス／ぬったんモードを選んだ時の登場演出、モード切替時の変身演出、ほうきまる・クペ太郎乱入時の登場演出、猫日記をはじめて開いた時のくぅちゃん登場演出をまとめて選べます。「動画（豪華）」は約5秒の動画で、読み込めない時は自動で軽量版になります。「初回だけ動画」は、それぞれの登場・変身・乱入の初回だけ動画で、同じ演出の2回目以降（アプリを開き直すまで）は短い軽量版になります。「軽量（アプリ内）」はアプリ内の短い演出で、「控えめモード」中はさらに短く弱くなります。「なし」は演出なしでそのまま進みます。どの演出もタップや右下のSKIPで省略できます。端末の「動きを減らす」設定がONの時は、選択にかかわらず演出は省略されます。設定はこの端末に保存され、次回も維持されます。</p>
       <div class="readability-opts" role="radiogroup" aria-label="降臨アニメーション">
         <label><input type="radio" name="entranceMode" value="video" checked /><span>動画（豪華）</span></label>
+ <label><input type="radio" name="entranceMode" value="first" /><span>初回だけ動画</span></label>
         <label><input type="radio" name="entranceMode" value="light" /><span>軽量（アプリ内）</span></label>
         <label><input type="radio" name="entranceMode" value="none" /><span>なし</span></label>
       </div>
@@ -5615,13 +5638,12 @@ class AudioEngine {
         const sv = Number(o.seVolume);
         return {
           on: o.on !== false,
-          volume: isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.35,
-          /* 効果音音量は後から追加した項目。旧保存データに無ければ控えめな既定値 */
-          seVolume: isFinite(sv) ? Math.min(1, Math.max(0, sv)) : 0.7
+          volume: isFinite(v)? Math.min(1, Math.max(0, v)): 0.32,/* 効果音音量は後から追加した項目。旧保存データに無ければ控えめな既定値 */
+          seVolume: isFinite(sv)? Math.min(1, Math.max(0, sv)): 0.65
         };
       }
     } catch (e) {}
-    return { on: true, volume: 0.35, seVolume: 0.7 }; /* 初期音量は小さめに（保存済みの設定はそのまま尊重する） */
+    return { on: true, volume: 0.32, seVolume: 0.65};/* 初期音量は小さめに（保存済みの設定はそのまま尊重する） */
   }
   saveBgmPref() {
     try { localStorage.setItem(BGM_SETTINGS_KEY, JSON.stringify({ on: this.bgmOnPref, volume: this.bgmVolume, seVolume: this.seVolume })); } catch (e) {}
@@ -5634,12 +5656,12 @@ class AudioEngine {
     this.applyBgmGain(0.05);
     this.saveBgmPref();
   }
-  /* 効果音全体の音量 = ユーザー音量 × マスタートリム0.82。
+  /* 効果音全体の音量 = ユーザー音量 × マスタートリム0.75（読み上げを主役に、演出音は一歩引く）。
      演出音・関門効果音・シャッフル音はすべて mainGain を通るため、
      ここで一括してBGMとバランスの取れた範囲に収める */
   applySeGain(tau) {
     if (!this.ctx || !this.mainGain) return;
-    try { this.mainGain.gain.setTargetAtTime(this.seVolume * 0.82, this.ctx.currentTime, tau || 0.05); } catch (e) {}
+    try { this.mainGain.gain.setTargetAtTime(this.seVolume * 0.75, this.ctx.currentTime, tau || 0.05);} catch (e) {}
   }
   setSeVolume(v) {
     const n = Number(v);
@@ -5647,12 +5669,11 @@ class AudioEngine {
     this.applySeGain(0.05);
     this.saveBgmPref();
   }
-  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.72 × ダッキング（読み上げ中 0.25）× タブ非表示（0）。
+  /* BGM全体の音量 = ユーザー音量 × マスタートリム0.62 × ダッキング（読み上げ中 0.18）× タブ非表示（0）。
      非表示かどうかは保持フラグでなく document.hidden を都度参照する */
   applyBgmGain(tau) {
     if (!this.ctx || !this.bgmGain) return;
-    const target = document.hidden ? 0 : this.bgmVolume * 0.72 * (this.ducked ? 0.25 : 1);
-    try { this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.1); } catch (e) {}
+    const target = document.hidden? 0: this.bgmVolume * 0.62 * (this.ducked? 0.18: 1);try { this.bgmGain.gain.setTargetAtTime(target, this.ctx.currentTime, tau || 0.1); } catch (e) {}
   }
   setDuck(on) {
     const v = !!on;
@@ -9986,15 +10007,13 @@ function buildCatDiary() {
       "夜明け前、宇宙の声が聞こえた気がして目が覚めたの。しっぽをゆっくり振りながら瞑想して、それから毛づくろいを三回。今日はなんだか良いことが起きる予感がするの。あたしの勘は、よく当たるのよ。",
       "今日は蝶々を追いかけて、お庭を一周したの。捕まえなかったのは、あたしの慈悲よ。夕方は一番好きな場所で丸くなって、人間たちの忙しさを眺めていたわ。平和な一日だったの。"
     ];
-    return "🐱 くぅちゃんの日記（" + dateStr + "）\n" + bodies[seed % bodies.length];
-  }
+    return "🐱 くぅちゃんの日記（" + dateStr + "）\n" + bodies[seed % bodies.length] + "\n" + kuuchanOneLine();}
   const bodies = [
     "今日は窓の外の鳥を三時間も監視したニャ。あたいのテリトリーに近づく勇気はなかったみたいだニャ。お昼寝のあと、ごはんが少し遅れたから抗議の鳴き声をあげてやったニャ。まったく、しょうがないニャ。",
     "朝からぬったんの膝の上を占領してやったニャ。あったかくて最高だったけど、あたいが自分から降りたんだから、別に甘えてたわけじゃないニャ。夕方は爪とぎでストレス発散だニャ。",
     "今日は新しい段ボール箱を発見したニャ。もちろん即座にあたいの別荘にしたニャ。夜はこっそりおやつの棚を偵察したけど、開かなかったニャ。次こそ開けてみせるニャ。"
   ];
-  return "🐱 くぺたらうの日記（" + dateStr + "）\n" + bodies[seed % bodies.length];
-}
+  return "🐱 くぺたらうの日記（" + dateStr + "）\n" + bodies[seed % bodies.length] + "\n😼 クペ太郎：日記は以上だニャ。あたいの日常は、そちには眩しすぎるニャ😼";}
 
 /* タロット・リーディング生成（長文） */
 function buildTarotReading(card) {
@@ -11220,7 +11239,7 @@ gainHoukimaruBond(2 + houkimaruKindBonus(actualText), "乱入中の会話", { no
   const randEvent = Math.random();
   if (randEvent < 0.25) {
      if (S.persona === "nu" && S.houkimaruTurnsLeft === 0) {
-/* ほうきまる登場演出（動画／軽量／なしを設定で選択）。乱入のセリフ・手土産・
+/* ほうきまる登場演出（動画／初回だけ動画／軽量／なしを設定で選択）。乱入のセリフ・手土産・
    読み上げは演出のフェード開始時に出し、返信生成も演出終了後に回して
    会話の順序を壊さない。タップ／SKIPで即スキップできる */
 S.busy = true; renderHeader(); renderMsgs();
@@ -11594,7 +11613,7 @@ async function drawCatDiary() {
   if (!checkToolbarAccess('cat')) return;
   S.busy = true; renderHeader(); renderMsgs();
   /* くぅちゃん登場演出：アプリを開いてから最初に猫日記を開いた時だけ流す
-     （2回目以降は日記に姿だけ添えて煩わしくしない）。動画／軽量／なしの
+     （2回目以降は日記に姿だけ添えて煩わしくしない）。動画／初回だけ動画／軽量／なしの
      降臨アニメーション設定に連動し、タップ／SKIPで即スキップできる。
      動画が読み込めない時は軽量版→絵文字表示へフォールバックする */
   if (!S.kuuchanEntranceShown && typeof playEntranceAsync === 'function') {
@@ -15871,8 +15890,8 @@ function prefersReducedMotion() {
   try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) { return false; }
 }
 function openOverlay(id) {
-  S.overlay = id;
-  const el = $(id); if (!el) return;
+S.overlay = id;
+if ((id === "nuttanRecordOv" || id === "tarotOv") && typeof refreshKuuchanLines === "function") refreshKuuchanLines();const el = $(id); if (!el) return;
   if (el._closeTimer) { clearTimeout(el._closeTimer); el._closeTimer = null; }
   el.classList.remove('closing');
   el.classList.add('open');
@@ -16728,8 +16747,7 @@ function applyVoiceCustom(u, persona, engine) {
   u.rate = Math.min(2, Math.max(0.5, profile.rate * custom.rate / 100));
   /* 読み上げは最大音量だと端末によって割れて聞こえるため、わずかに抑える。
      BGMは読み上げ中にダッキングするので、声は埋もれない */
-  try { u.volume = 0.95; } catch (e) {}
-}
+  try { u.volume = 1.0;} catch (e) {}}
 function renderVoiceCustomSettings() {
   const sel = $('voiceSelect'); if (!sel) return;
   const rateEl = $('voiceRate'), pitchEl = $('voicePitch'), note = $('voiceCustomNote'), testBtn = $('voiceCustomTestBtn');
@@ -17967,50 +17985,166 @@ img.onerror = function () { this.remove(); };
 fig.appendChild(img);
 return fig;
 }
+/* 時間帯（朝/昼/夜/深夜）と今日の機嫌でセリフが変わる。
+クペ太郎：ちょいワルだけど憎めない愛嬌。くぅちゃん：穏やか。 */
+function catTimeBand(d) {
+const h = (d || new Date()).getHours();
+return h >= 5 && h < 10? "morning": h >= 10 && h < 17? "day": h >= 17 && h < 23? "night": "late";
+}
+function kupetaroMoodId() {
+try { return (typeof nuttanMoodToday === "function")? nuttanMoodToday().id: "normal";}
+catch (e) { return "normal";}
+}
 function kupetaroEntranceLine() {
-return "😼 【クペ太郎乱入】" + pick([
+const base = [
 "「よぉ、来てやったぜニャ。あたいがクペ太郎。ちょいワルだけど、噛みつきはしないニャ😼」",
 "「へへ、宮殿の警備はザルだニャ。サングラスくいっと、あたい参上だニャ😼」",
 "「おぴめ様の膝はあたいの特等席だニャ。そちは立って見てなニャ😼」",
 "「夜の路地を肩で風切って来たニャ。おやつの匂いがしたからだニャ😼」",
 "「くぅちゃんはお昼寝中だニャ。今はあたいの時間だニャ。悪さは…ほどほどにするニャ😼」",
-"「よっ、そち。今日も真面目だニャ。たまにはサボる勇気も大事だニャ😼」"
-]);
+"「よっ、そち。今日も真面目だニャ。たまにはサボる勇気も大事だニャ😼」",
+"「爪は研いできたニャ。でも今日は引っ掻かないニャ。気分がいいからだニャ😼」",
+"「段ボールの別荘から出張だニャ。そちの顔、久しぶりに見たくなったニャ😼」",
+"「ほうきまるには内緒だニャ。あたいの乱入は、そちへの特別サービスだニャ😼」",
+"「ワルい猫は約束を守るニャ。今日も来てやるって、言ってなかったけど来たニャ😼」"
+];
+const byTime = {
+morning: [
+"「朝だニャ、そち。あたいはもう一仕事終えたニャ。…二度寝っていう仕事だニャ😼」",
+"「朝の光は眩しいニャ。サングラスが似合う理由が分かったかニャ😼」",
+"「おはよう、とは言わないニャ。ワルい猫は『よぉ』で済ますニャ。よぉ😼」"
+],
+day: [
+"「昼下がりの宮殿は平和すぎるニャ。あたいが少しだけ刺激を足してやるニャ😼」",
+"「昼寝の邪魔をしに来たニャ。そちも一緒にサボらないかニャ😼」",
+"「日向ぼっこの場所を譲ってやってもいいニャ。半分だけだニャ😼」"
+],
+night: [
+"「夜はあたいの本領だニャ。ネオンの路地から、そちに会いに来たニャ😼」",
+"「今夜の月はいいニャ。ワルい猫も、月見くらいはするニャ😼」",
+"「夜更かしはほどほどにだニャ。あたいは夜の猫だから平気だけど、そちは違うニャ😼」"
+],
+late: [
+"「こんな時間に起きてるのかニャ、そち。あたいと同類だニャ😼」",
+"「深夜の宮殿は静かだニャ。あたいの足音だけが響くニャ。…聞こえたかニャ😼」",
+"「寝る前に顔を見に来たニャ。悪夢は追い払ってやるから、安心して寝なニャ😼」"
+]};
+const byMood = {
+great: [
+"「おぴめ様が絶好調だニャ。あたいまで調子に乗って来ちまったニャ😼」",
+"「今日の宮殿はキラキラだニャ。あたいのサングラスも輝いてるニャ😼」"
+],
+normal: [
+"「いつも通りの宮殿だニャ。あたいが来れば、いつも通りじゃなくなるニャ😼」",
+"「平穏無事は退屈だニャ。少しだけ、ちょいワルを足してやるニャ😼」"
+],
+sleepy: [
+"「おぴめ様は眠そうだニャ。あたいが代わりに目を光らせてやるニャ😼」",
+"「眠い日は無理するなニャ。あたいの昼寝スポット、貸してやってもいいニャ😼」"
+],
+hungry: [
+"「おぴめ様が空腹だニャ。おやつの在庫、あたいが偵察してきたニャ😼」",
+"「腹が減ってはワルもできぬ、だニャ。そち、何か持ってないかニャ😼」"
+],
+grumpy: [
+"「おぴめ様はご機嫌ななめだニャ。あたいはそっと、でも堂々と来たニャ😼」",
+"「機嫌の悪い日は、あたいみたいに自由に振る舞うのが一番だニャ😼」"
+]};
+const pool = base.concat(byTime[catTimeBand()] || [], byMood[kupetaroMoodId()] || []);
+return "😼 " + variedPick(pool);
 }
 function kupetaroInterjectionLine(userText) {
 const t = String(userText || "");
-if (/クペ太郎/.test(t)) return "😼 クペ太郎: " + pick([
+if (/クペ太郎/.test(t)) return "😼 クペ太郎: " + variedPick([
 "「名前を呼ぶとは、なかなか見る目があるニャ。特別に尻尾を振ってやるニャ😼」",
-"「あたいを呼んだニャ？用件はおやつとセットで頼むニャ😼」"
+"「あたいを呼んだニャ？用件はおやつとセットで頼むニャ😼」",
+"「呼ばれたら来るのがワルい猫の礼儀だニャ。…今のは内緒だニャ😼」",
+"「そちに名前を呼ばれるのは、悪くない気分だニャ😼」"
 ]);
-if (/(おやつ|シュークリーム|もんまり|お供え|献上|ごはん)/.test(t)) return "😼 クペ太郎: " + pick([
+if (/(おやつ|シュークリーム|もんまり|お供え|献上|ごはん)/.test(t)) return "😼 クペ太郎: " + variedPick([
 "「おやつの話だニャ！？あたいの分は多めで頼むニャ。ワルい猫は我慢が苦手だニャ😼」",
-"「献上はいい心がけだニャ。ついでにあたいにも一口、どうだニャ😼」"
+"「献上はいい心がけだニャ。ついでにあたいにも一口、どうだニャ😼」",
+"「おぴめ様の分を横取りはしないニャ。あたいはワルいけど、筋は通すニャ😼」",
+"「匂いだけで満足…するわけないニャ。分け前を待ってるニャ😼」"
 ]);
-if (/(仕事|会社|疲れ|つらい|眠い)/.test(t)) return "😼 クペ太郎: " + pick([
+if (/(仕事|会社|疲れ|つらい|眠い)/.test(t)) return "😼 クペ太郎: " + variedPick([
 "「疲れた顔してるニャ。猫は寝るのが仕事だニャ。そちも少し真似しなニャ😼」",
-"「無理は禁物だニャ。あたいみたいに、堂々とサボる日も必要だニャ😼」"
+"「無理は禁物だニャ。あたいみたいに、堂々とサボる日も必要だニャ😼」",
+"「そちの肩、凝ってるニャ。あたいが乗ってほぐしてやろうかニャ😼」",
+"「今日はもう十分やったニャ。あとはあたいとゴロゴロする時間だニャ😼」"
 ]);
-if (/(ありがとう|好き|かわいい)/.test(t)) return "😼 クペ太郎: " + pick([
+if (/(ありがとう|好き|かわいい)/.test(t)) return "😼 クペ太郎: " + variedPick([
 "「へへ、照れるニャ。ワルい猫も褒められると弱いんだニャ😼」",
-"「かわいいは知ってるニャ。でも、ありがとうは素直に受け取るニャ😼」"
+"「かわいいは知ってるニャ。でも、ありがとうは素直に受け取るニャ😼」",
+"「そちにそう言われると、サングラスの下で目が笑っちまうニャ😼」",
+"「好きって言ったなニャ。あたいは聞き逃さないニャ。責任取っておやつだニャ😼」"
 ]);
-return "😼 クペ太郎: " + pick([
+const byTime = {
+morning: ["「朝からそちの声が聞けて、あたいの耳は上機嫌だニャ😼」", "「朝ごはんは食べたかニャ。ワルい猫は朝食を抜かないニャ😼」"],
+day: ["「昼の光の中で見るそちも、なかなか悪くないニャ😼」", "「この時間は眠くなるニャ。あたいの隣、空いてるニャ😼」"],
+night: ["「夜の話は長くなるニャ。あたいは聞き上手だニャ、たぶんニャ😼」", "「今夜は星が綺麗だニャ。そちと見るのも悪くないニャ😼」"],
+late: ["「深夜の本音は、あたいだけの秘密にしとくニャ😼」", "「そろそろ寝なニャ。あたいが見張っててやるニャ😼」"]
+};
+return "😼 クペ太郎: " + variedPick([
 "「ふん、なかなか面白い話だニャ。あたいは聞いてないフリで聞いてるニャ😼」",
 "「宮殿のソファはあたいの縄張りだニャ。座るなら許可が要るニャ😼」",
 "「爪とぎは芸術だニャ。そちにはまだ早いニャ😼」",
 "「ほうきまるには負けないニャ。もふもふ対決ならあたいの勝ちだニャ😼」",
 "「今日のあたいは機嫌がいいニャ。特別に近くにいてやるニャ😼」",
-"「段ボール箱を見たら入る。それが猫の掟だニャ😼」"
-]);
+"「段ボール箱を見たら入る。それが猫の掟だニャ😼」",
+"「そちの話、嫌いじゃないニャ。続きを聞かせなニャ😼」",
+"「あたいは自由な猫だニャ。でも今は、そちのそばがいいニャ😼」"
+].concat(byTime[catTimeBand()] || []));
 }
 function kupetaroExitLine() {
-return "😼 クペ太郎: " + pick([
+const byTime = {
+morning: ["「朝の巡回に戻るニャ。そち、今日も無理すんなニャ😼」（尻尾を揺らして去っていった…）"],
+day: ["「昼寝の時間だニャ。あたいの特等席は誰にも渡すなニャ😼」（あくびをしながら去っていった…）"],
+night: ["「夜の路地が呼んでるニャ。また気が向いたら現れるニャ😼」（サングラスをくいっと下げて去っていった…）"],
+late: ["「深夜の見回りは終わりだニャ。そちも寝なニャ、おやすみだニャ😼」（静かに闇へ溶けていった…）"]
+};
+return "😼 クペ太郎: " + variedPick([
 "「じゃあな、そち。あたいは夜の路地へ帰るニャ。また気が向いたら来てやるニャ😼」（サングラスをくいっと下げて去っていった…）",
 "「くぅちゃんが起きる時間だニャ。あたいは引っ込むニャ。おやつ、忘れるなニャ😼」（尻尾を揺らして去っていった…）",
 "「満足したニャ。今日の悪さはここまでだニャ。またなニャ😼」（気まぐれに去っていった…）",
-"「おぴめ様によろしくニャ。あたいは自由な猫だニャ😼」（窓からひらりと去っていった…）"
-]);
+"「おぴめ様によろしくニャ。あたいは自由な猫だニャ😼」（窓からひらりと去っていった…）",
+"「そちの顔、覚えたニャ。次に会ったら、もっとワルくしてやるニャ😼」（ニヤッと笑って去っていった…）",
+"「あたいは去るけど、そちのことは見てるニャ。頑張りすぎるなニャ😼」（屋根の向こうへ去っていった…）"
+].concat(byTime[catTimeBand()] || []));
+}
+/* くぅちゃんの一言（猫日記・記録画面）：時間帯で変わる、穏やかな見守り */
+function kuuchanOneLine() {
+const byTime = {
+morning: [
+"🐱 くぅちゃん：朝の光が気持ちいいの。今日もゆっくり始めましょうね。",
+"🐱 くぅちゃん：おはよう。毛づくろいをして、静かに見守っているの。",
+"🐱 くぅちゃん：朝ごはんのあとは、窓辺でまどろむのが好きなの。",
+"🐱 くぅちゃん：新しい一日ね。無理のないペースでいきましょう。"
+],
+day: [
+"🐱 くぅちゃん：昼下がりは穏やかね。そっとそばで見守っているの。",
+"🐱 くぅちゃん：日向ぼっこをしながら、記録を眺めているの。",
+"🐱 くぅちゃん：今日の記録も、大切にしまっておくわね。",
+"🐱 くぅちゃん：のんびりした時間ね。深呼吸して、ひと休みしましょう。"
+],
+night: [
+"🐱 くぅちゃん：夜は静かで好きなの。星明かりの中で見守っているわ。",
+"🐱 くぅちゃん：今日も一日お疲れさま。ゆっくり休んでね。",
+"🐱 くぅちゃん：夕方の風が心地いいの。穏やかな夜になりますように。",
+"🐱 くぅちゃん：記録を閉じたら、温かいお茶でもどうぞ。"
+],
+late: [
+"🐱 くぅちゃん：深夜ね。静かに丸くなって、そっと見守っているの。",
+"🐱 くぅちゃん：夜更かしはほどほどにね。夢の中でも一緒よ。",
+"🐱 くぅちゃん：星が綺麗な時間ね。眠る前に、深呼吸をひとつ。",
+"🐱 くぅちゃん：あたしはもう眠いの。おやすみなさい、良い夢を。"
+]};
+return variedPick(byTime[catTimeBand()] || byTime.day);
+}
+function refreshKuuchanLines() {
+try {
+document.querySelectorAll(".kuuchan-line").forEach(function (el) { el.textContent = kuuchanOneLine();});
+} catch (e) {}
 }
 function triggerKupetaroIntrusion() {
 ensureNuttanProgressState();
@@ -20558,18 +20692,18 @@ function onRevealCalmChange() {
   }
 }
 
-/* ---------- 降臨アニメーションの選択（動画／軽量／なし） ----------
+/* ---------- 降臨アニメーションの選択（動画／初回だけ動画／軽量／なし） ----------
    初期値は動画（豪華）。保存は新規の独立キー（既存の保存データ形式には触れない）。
    優先順位：端末の prefers-reduced-motion（省略）＞ この設定。
    既存の控えめモードは軽量版の中で連動する（短く弱い演出になる）。 */
 const ENTRANCE_MODE_KEY = "numenos_entrance_mode_v1";
 function entranceMode() {
-  try {
-    const v = localStorage.getItem(ENTRANCE_MODE_KEY);
-    return (v === "light" || v === "none") ? v : "video";
-  } catch (e) { return "video"; }
-}
-function setEntranceMode(v) {
+try {
+const v = localStorage.getItem(ENTRANCE_MODE_KEY);
+/* 既存の保存値（video/light/none）はそのまま読める。新規 "first"＝初回だけ動画 */
+return (v === "first" || v === "light" || v === "none")? v: "video";
+} catch (e) { return "video";}
+}function setEntranceMode(v) {
   try { localStorage.setItem(ENTRANCE_MODE_KEY, v); return true; } catch (e) { return false; }
 }
 function renderEntranceModeSettings() {
@@ -20578,18 +20712,21 @@ function renderEntranceModeSettings() {
 }
 function onEntranceModeChange() {
   const el = document.querySelector('input[name="entranceMode"]:checked');
-  const m = el && (el.value === "light" || el.value === "none") ? el.value : "video";
-  const ok = setEntranceMode(m);
+  const m = el && (el.value === "first" || el.value === "light" || el.value === "none")? el.value: "video";const ok = setEntranceMode(m);
   const note = $("entranceModeNote");
   if (note) {
-    note.textContent = ok
-      ? (m === "video"
-        ? "✅ 動画（豪華）に設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんで動画が流れます。"
-        : m === "light"
+    note.textContent = ok? (m === "video"
+? "✅ 動画（豪華）に設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんで動画が流れます。"
+: m === "first"
+? "✅ 初回だけ動画に設定し、この端末に保存しました。それぞれの登場・変身・乱入の初回は動画、同じ演出の2回目以降は短い軽量版になります（アプリを開き直すと初回に戻ります）。"
+: m === "light"
           ? "✅ 軽量（アプリ内）に設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんは短い演出になります。"
-          : "✅ なしに設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんの演出なしでそのまま進みます。")
-      : "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
-  }
+          : "✅ なしに設定し、この端末に保存しました。登場・変身・ほうきまる／クペ太郎乱入・猫日記のくぅちゃんの演出なしでそのまま進みます。"): "⚠️ 設定の保存に失敗しました。この端末のブラウザ設定をご確認ください（表示には反映されています）。";
+}
+if ((m === "video" || m === "first") && typeof scheduleEntrancePreload === "function") {
+entrancePreloadScheduled = false;
+scheduleEntrancePreload();
+}
 }
 
 /* ---------- キャラ登場演出（共通レイヤー） ----------
@@ -20743,7 +20880,7 @@ function playCharacterEntrance(options) {
   }
   return true;
 }
-/* ---------- 登場演出の振り分け（動画／軽量／なし） ----------
+/* ---------- 登場演出の振り分け（動画／初回だけ動画／軽量／なし） ----------
    kind ごとに動画パスと軽量演出の内容を持つ共通の表。
    全kindが同じ選択方式（設定・スキップ・フォールバック）に乗る。
    動画は assets/video/ 配下の相対パス参照のみ（未配置の間は軽量版へ落ちる）。
@@ -20855,8 +20992,73 @@ const CHARACTER_ENTRANCES = {
     }
   }
 };
-let videoEntranceState = null;
-function entranceReducedMotion() {
+/* ---------- 動画の先読み（段階制御・通信量配慮） ----------
+トップ表示後のアイドル時間に裏で温める。優先順位は
+モード選択の2本（ヌメノス降臨／ぬったん登場）→ 変身2本 → 乱入・猫日記。
+全動画を無条件に即時ダウンロードはしない：
+- 設定が軽量／なし・動きを減らす・データセーバーON では先読みしない
+- 遅い回線（2g系）ではメタデータ止まり（本編は再生時に取得）
+- 残りは metadata → アイドルで1本ずつ auto へ段階的に上げる
+- モードカードに触れた／フォーカスした時は、その1本だけ即 auto（意図の先読み）
+読み込み失敗（未配置など）は記録し、再生時は待ちなしで軽量版へ落ちる。 */
+const entrancePreloadState = {}; /* kind -> { status: loading|ready|failed, level, el} */
+const entranceVideoShownKinds = new Set(); /* 「初回だけ動画」：このセッションで動画を出したkind */
+let entrancePreloadScheduled = false;
+function entranceConnection() { try { return navigator.connection || null;} catch (e) { return null;}}
+function entranceSaveData() { const c = entranceConnection(); return!!(c && c.saveData);}
+function entranceSlowConnection() {
+const c = entranceConnection();
+return!!(c && /(^|-)2g$/.test(String(c.effectiveType || "")));
+}
+function entrancePreloadAllowed() {
+const m = entranceMode();
+return (m === "video" || m === "first") &&!entranceReducedMotion() &&!entranceSaveData();
+}
+function preloadEntranceVideo(kind, level) {
+const def = CHARACTER_ENTRANCES[kind];
+if (!def ||!def.videoSrc) return;
+let rec = entrancePreloadState[kind];
+if (rec && (rec.status === "ready" || rec.status === "failed" || rec.level === "auto")) return;
+if (!rec) {
+const el = document.createElement("video");
+el.muted = true; el.defaultMuted = true; el.playsInline = true;
+el.setAttribute("playsinline", ""); el.setAttribute("aria-hidden", "true");
+el.tabIndex = -1;
+el.style.cssText = "position:fixed;left:-2px;top:-2px;width:1px;height:1px;opacity:0;pointer-events:none";
+rec = { status: "loading", level: level, el: el};
+entrancePreloadState[kind] = rec;
+el.addEventListener("canplay", () => { rec.status = "ready";});
+el.addEventListener("error", () => { rec.status = "failed";}, true);
+el.preload = level;
+el.src = def.videoSrc;
+(document.body || document.documentElement).appendChild(el);
+try { el.load();} catch (e) {}
+} else if (level === "auto") {
+rec.level = "auto";
+rec.el.preload = "auto";
+try { rec.el.load();} catch (e) {}
+}
+}
+function scheduleEntrancePreload() {
+if (entrancePreloadScheduled ||!entrancePreloadAllowed()) return;
+entrancePreloadScheduled = true;
+const slow = entranceSlowConnection();
+const priority = ["numenos-descent", "nuttan-entrance"];
+const rest = ["numenos-to-nuttan", "nuttan-to-numenos", "houkimaru-entrance", "kupetaro-entrance", "kuuchan-entrance"];
+const later = (fn, ms) => setTimeout(() => { if (entrancePreloadAllowed()) fn();}, ms);
+const start = () => {
+priority.forEach((k, i) => later(() => preloadEntranceVideo(k, slow? "metadata": "auto"), i * 350));
+rest.forEach((k, i) => later(() => preloadEntranceVideo(k, "metadata"), 900 + i * 450));
+if (!slow) rest.forEach((k, i) => later(() => preloadEntranceVideo(k, "auto"), 5000 + i * 4000));
+/* 軽量版フォールバックのキャラ画像も温めておく（小さい静止画のみ） */
+["numenos", "nuttan", "hokimaru", "kuuchan", "kupetaro"].forEach((n) => {
+const im = new Image(); im.src = "assets/characters/" + n + ".webp";
+});
+};
+if (window.requestIdleCallback) requestIdleCallback(start, { timeout: 2500});
+else setTimeout(start, 800);
+}
+let videoEntranceState = null;function entranceReducedMotion() {
   try { return !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches); }
   catch (e) { return false; }
 }
@@ -20880,11 +21082,14 @@ function playEntrance(kind, callbacks) {
     onFadeStart: callbacks.onFadeStart,
     onDone: callbacks.onDone
   });
-  if (entranceMode() === "video" && def.videoSrc) {
-    /* 動画が読み込めなければ軽量版へフォールバックする */
-    return playVideoEntrance(kind, def, callbacks, () => playCharacterEntrance(lightOpts));
-  }
-  return playCharacterEntrance(lightOpts);
+   const mode = entranceMode();
+/* 「初回だけ動画」：kindごとにセッション初回だけ動画、2回目以降は軽量版 */
+const useVideo =!!def.videoSrc && (mode === "video" || (mode === "first" &&!entranceVideoShownKinds.has(kind)));
+if (useVideo) {
+entranceVideoShownKinds.add(kind);
+/* 動画が読み込めなければ軽量版へフォールバックする */
+return playVideoEntrance(kind, def, callbacks, () => playCharacterEntrance(lightOpts));
+}return playCharacterEntrance(lightOpts);
 }
 /* このkindの演出が実際に表示されるか（「なし」・動きを減らす設定では表示されない） */
 function entranceWillPlay(kind) {
@@ -20914,10 +21119,12 @@ function playEntranceAsync(kind, onFadeStart) {
    再生が始まった後の異常・安全タイマーでは、軽量版をやり直さずチャットへ進む。
    挨拶・天気・読み上げ・BGM は onFadeStart（＝演出終了のフェード開始）まで始まらない。 */
 function playVideoEntrance(kind, def, callbacks, fallback) {
-  const ov = document.getElementById("charEntranceOv");
-  const video = document.getElementById("ceVideo");
-  if (!ov || !video) { fallback(); return true; }
-  const state = {
+   const ov = document.getElementById("charEntranceOv");
+const video = document.getElementById("ceVideo");
+if (!ov ||!video) { fallback(); return true;}
+/* 先読みで失敗が確定している動画は、暗転で待たせず即・軽量版へ */
+const preloadRec = entrancePreloadState[kind];
+if (preloadRec && preloadRec.status === "failed") { fallback(); return true;}const state = {
     timers: [], listeners: [], done: false, fading: false, faded: false,
     playing: false, skipByPointer: false, onPointer: null, onKey: null
   };
@@ -21000,9 +21207,16 @@ function playVideoEntrance(kind, def, callbacks, fallback) {
     };
     document.addEventListener("keydown", state.onKey, true);
     try { ov.focus({ preventScroll: true }); } catch (e) { try { ov.focus(); } catch (e2) {} }
-    /* 読み込み待ちで固まらない：2.5秒で再生が始まらなければ軽量版へ */
-    state.timers.push(setTimeout(failToLight, 2500));
-    /* 安全網：途中停止など何があっても必ずチャットへ進む */
+     /* 読み込み待ちで固まらない：先読み済みなら短く、遅い回線でも早めに軽量版へ。
+1秒時点でデータが一切届いていなければ（遅い回線）待たずに切り替える */
+const waitMs = (preloadRec && preloadRec.status === "ready")? 1500
+: entranceSlowConnection()? 1400: 2000;
+state.timers.push(setTimeout(failToLight, waitMs));
+if (!(preloadRec && preloadRec.status === "ready")) {
+state.timers.push(setTimeout(() => {
+if (!state.playing && video.readyState === 0 &&!(video.buffered && video.buffered.length)) failToLight();
+}, 1000));
+}/* 安全網：途中停止など何があっても必ずチャットへ進む */
     state.timers.push(setTimeout(() => beginFade(false), 9500));
     if (video.getAttribute("src") !== def.videoSrc) video.src = def.videoSrc;
     try { video.currentTime = 0; } catch (e) {}
@@ -21023,7 +21237,7 @@ function primeEntranceAudio() {
     }
   } catch (e) {}
 }
-/* モード選択時：登場演出（動画／軽量／なしを設定で選択）→ チャット。
+/* モード選択時：登場演出（動画／初回だけ動画／軽量／なしを設定で選択）→ チャット。
    チャット開始（挨拶・天気・読み上げ・BGM）はフェードアウト開始時に
    レイヤーの下で実行し、演出中は始めない。 */
 function startWithEntrance(persona, kind) {
@@ -21070,8 +21284,19 @@ renderEntranceModeSettings();
 document.querySelectorAll('input[name="entranceMode"]').forEach(r => {
 r.addEventListener("change", onEntranceModeChange);
 });
-
-const diaryTop = $("diaryTopBtn");
+/* トップ表示後のアイドルで動画を段階的に先読み（設定・回線に配慮） */
+scheduleEntrancePreload();
+if (typeof refreshKuuchanLines === "function") refreshKuuchanLines();
+/* モードカードへの接触・フォーカス＝選ぶ意図。その1本だけ先に温める */
+[[".persona-card.numenos", "numenos-descent"], [".persona-card.nuttan", "nuttan-entrance"]].forEach(function (pair) {
+document.querySelectorAll(pair[0]).forEach(function (card) {
+["pointerenter", "focusin", "touchstart"].forEach(function (ev) {
+card.addEventListener(ev, function () {
+if (entrancePreloadAllowed()) preloadEntranceVideo(pair[1], "auto");
+}, { passive: true});
+});
+});
+});const diaryTop = $("diaryTopBtn");
 if (diaryTop) diaryTop.addEventListener("click", openWeeklyDiary);
 const diaryChat = $("diaryChatBtn");
 if (diaryChat) diaryChat.addEventListener("click", openWeeklyDiary);
